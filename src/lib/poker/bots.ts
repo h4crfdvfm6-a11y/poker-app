@@ -1,112 +1,370 @@
-import type { ActionType, EngineState } from "./engine";
-import { isAllInOrFold } from "./variants";
+import type { Card } from "./cards";
+import { potLimitMaxTo, type ActionType, type EngineState } from "./engine";
+import { bestHand } from "./eval";
+import { isAllInOrFold, isOmaha, isPotLimit } from "./variants";
 
+/**
+ * Bot personalities (the common player types):
+ * TAG, LAG, Nit/Rock, Calling Station, Maniac, Old Man Coffee, Short-Stack,
+ * Fish, Whale, Recreational, Regular, ABC and Shark.
+ *
+ * Every bot has a real-sounding name; the name decides its personality, so a
+ * player who sits with "Gary H." a few times can learn how Gary plays.
+ */
 export type BotStyle =
-  | "tight"
-  | "aggressive"
-  | "recreational"
-  | "tricky"
-  | "beginner"
-  | "strong";
+  | "tag"
+  | "lag"
+  | "nit"
+  | "station"
+  | "maniac"
+  | "omc"
+  | "shortstack"
+  | "fish"
+  | "whale"
+  | "rec"
+  | "reg"
+  | "abc"
+  | "shark";
 
-const STYLES: BotStyle[] = [
-  "tight",
-  "aggressive",
-  "recreational",
-  "tricky",
-  "beginner",
-  "strong",
+type Profile = {
+  /** label shown to the admin */
+  label: string;
+  /** smallest pre-flop strength (0–1) it plays a hand with */
+  enter: number;
+  /** pre-flop strength it raises with (instead of calling) */
+  raise: number;
+  /** strength it re-raises with when someone already raised */
+  reraise: number;
+  /** after the flop: strength it bets / raises for value */
+  value: number;
+  /** chance to bet or raise with nothing (bluff), or with a draw ×2 */
+  bluff: number;
+  /** after the flop: weakest hand it still calls with */
+  callFloor: number;
+  /** 0 = folds to big bets, 1 = calls almost anything */
+  sticky: number;
+  /** bet size as a part of the pot */
+  size: number;
+  /** plays more hands from the button and cut-off */
+  position: boolean;
+  /** chance of a random silly play */
+  mistakes: number;
+  /** buys in for the table minimum or maximum */
+  buyIn: "min" | "max";
+  /** how long it thinks (ms) before acting */
+  think: number;
+};
+
+export const PROFILES: Record<BotStyle, Profile> = {
+  tag: { label: "Tight-Aggressive (TAG)", enter: 0.4, raise: 0.42, reraise: 0.6, value: 0.55, bluff: 0.1, callFloor: 0.45, sticky: 0.25, size: 0.66, position: true, mistakes: 0, buyIn: "min", think: 650 },
+  lag: { label: "Loose-Aggressive (LAG)", enter: 0.3, raise: 0.33, reraise: 0.5, value: 0.5, bluff: 0.25, callFloor: 0.38, sticky: 0.35, size: 0.75, position: true, mistakes: 0, buyIn: "min", think: 500 },
+  nit: { label: "Tight-Passive (Nit / Rock)", enter: 0.48, raise: 0.6, reraise: 0.75, value: 0.72, bluff: 0.02, callFloor: 0.55, sticky: 0.2, size: 0.5, position: false, mistakes: 0, buyIn: "min", think: 800 },
+  station: { label: "Loose-Passive (Calling Station)", enter: 0.2, raise: 0.8, reraise: 0.92, value: 0.85, bluff: 0.02, callFloor: 0.14, sticky: 0.9, size: 0.5, position: false, mistakes: 0.05, buyIn: "min", think: 700 },
+  maniac: { label: "Maniac", enter: 0.15, raise: 0.2, reraise: 0.33, value: 0.35, bluff: 0.45, callFloor: 0.25, sticky: 0.7, size: 1, position: false, mistakes: 0.05, buyIn: "min", think: 350 },
+  omc: { label: "Old Man Coffee", enter: 0.55, raise: 0.6, reraise: 0.75, value: 0.75, bluff: 0, callFloor: 0.6, sticky: 0.15, size: 0.6, position: false, mistakes: 0, buyIn: "min", think: 1000 },
+  shortstack: { label: "Short-Stack", enter: 0.42, raise: 0.42, reraise: 0.55, value: 0.5, bluff: 0.05, callFloor: 0.5, sticky: 0.3, size: 1, position: true, mistakes: 0, buyIn: "min", think: 550 },
+  fish: { label: "Fish / Donkey", enter: 0.2, raise: 0.55, reraise: 0.8, value: 0.6, bluff: 0.08, callFloor: 0.22, sticky: 0.7, size: 0.4, position: false, mistakes: 0.15, buyIn: "min", think: 900 },
+  whale: { label: "Whale", enter: 0.18, raise: 0.4, reraise: 0.62, value: 0.5, bluff: 0.2, callFloor: 0.2, sticky: 0.8, size: 1.1, position: false, mistakes: 0.1, buyIn: "max", think: 600 },
+  rec: { label: "Recreational", enter: 0.28, raise: 0.5, reraise: 0.72, value: 0.58, bluff: 0.08, callFloor: 0.32, sticky: 0.45, size: 0.6, position: false, mistakes: 0.05, buyIn: "min", think: 750 },
+  reg: { label: "Regular (Reg)", enter: 0.36, raise: 0.4, reraise: 0.6, value: 0.52, bluff: 0.14, callFloor: 0.42, sticky: 0.3, size: 0.66, position: true, mistakes: 0, buyIn: "min", think: 600 },
+  abc: { label: "ABC Player", enter: 0.4, raise: 0.45, reraise: 0.65, value: 0.56, bluff: 0, callFloor: 0.48, sticky: 0.2, size: 0.66, position: false, mistakes: 0, buyIn: "min", think: 650 },
+  shark: { label: "Pro / Shark", enter: 0.34, raise: 0.38, reraise: 0.56, value: 0.5, bluff: 0.18, callFloor: 0.4, sticky: 0.35, size: 0.7, position: true, mistakes: 0, buyIn: "min", think: 600 },
+};
+
+/** Real-sounding names, three per personality (a table never repeats a name). */
+export const BOT_PERSONAS: Array<{ name: string; style: BotStyle }> = [
+  { name: "Gary H.", style: "tag" },
+  { name: "Priya S.", style: "tag" },
+  { name: "Tom W.", style: "tag" },
+  { name: "Marco R.", style: "lag" },
+  { name: "Jade K.", style: "lag" },
+  { name: "Liam O.", style: "lag" },
+  { name: "Brian F.", style: "nit" },
+  { name: "Susan P.", style: "nit" },
+  { name: "Keith D.", style: "nit" },
+  { name: "Dave C.", style: "station" },
+  { name: "Tina M.", style: "station" },
+  { name: "Steve B.", style: "station" },
+  { name: "Ricky V.", style: "maniac" },
+  { name: "Kayla J.", style: "maniac" },
+  { name: "Danny Z.", style: "maniac" },
+  { name: "Harold G.", style: "omc" },
+  { name: "Walter N.", style: "omc" },
+  { name: "Margaret L.", style: "omc" },
+  { name: "Jamal A.", style: "shortstack" },
+  { name: "Nina T.", style: "shortstack" },
+  { name: "Owen E.", style: "shortstack" },
+  { name: "Kevin L.", style: "fish" },
+  { name: "Chloe B.", style: "fish" },
+  { name: "Barry S.", style: "fish" },
+  { name: "Victor M.", style: "whale" },
+  { name: "Elena R.", style: "whale" },
+  { name: "Charles W.", style: "whale" },
+  { name: "Emma T.", style: "rec" },
+  { name: "Paul K.", style: "rec" },
+  { name: "Sophie D.", style: "rec" },
+  { name: "Mike P.", style: "reg" },
+  { name: "Aisha N.", style: "reg" },
+  { name: "Lee C.", style: "reg" },
+  { name: "Rachel F.", style: "abc" },
+  { name: "John S.", style: "abc" },
+  { name: "Hannah W.", style: "abc" },
+  { name: "Alex V.", style: "shark" },
+  { name: "Sam R.", style: "shark" },
+  { name: "Nadia K.", style: "shark" },
 ];
 
-/** Stable style from member/bot id so the same AI keeps a personality. */
-export function styleForBot(memberId: string): BotStyle {
+const STYLE_BY_NAME = new Map(BOT_PERSONAS.map((p) => [p.name, p.style]));
+const STYLES = Object.keys(PROFILES) as BotStyle[];
+
+/** A random name not already used at the table. */
+export function pickBotPersona(taken: string[], rnd: () => number = Math.random) {
+  const used = new Set(taken);
+  const free = BOT_PERSONAS.filter((p) => !used.has(p.name));
+  const pool = free.length ? free : BOT_PERSONAS;
+  return pool[Math.floor(rnd() * pool.length)]!;
+}
+
+/** Personality from the bot's name (or, for unnamed bots, its id). */
+export function styleForBot(memberId: string, name?: string): BotStyle {
+  const byName = name ? STYLE_BY_NAME.get(name) : undefined;
+  if (byName) return byName;
   let h = 0;
   for (let i = 0; i < memberId.length; i++) h = (h * 31 + memberId.charCodeAt(i)) >>> 0;
   return STYLES[h % STYLES.length]!;
 }
 
 export function botThinkMs(style: BotStyle): number {
-  const base =
-    style === "beginner" ? 900 : style === "strong" ? 650 : style === "aggressive" ? 400 : 550;
-  return base + Math.floor(Math.random() * 500);
+  return PROFILES[style].think + Math.floor(Math.random() * 500);
 }
+
+/* ---------------- hand strength (0 = rubbish, 1 = the nuts) ---------------- */
+
+/** Chen-style score for two cards, scaled 0–1. */
+function twoCardScore(a: Card, b: Card): number {
+  const hi = Math.max(a.r, b.r);
+  const lo = Math.min(a.r, b.r);
+  const base = (r: number) => (r === 14 ? 10 : r === 13 ? 8 : r === 12 ? 7 : r === 11 ? 6 : r / 2);
+  let s = base(hi);
+  if (hi === lo) s = Math.max(5, s * 2);
+  if (a.s === b.s) s += 2;
+  const gap = hi - lo - 1;
+  if (hi !== lo) {
+    s -= gap <= 0 ? 0 : gap === 1 ? 1 : gap === 2 ? 2 : gap === 3 ? 4 : 5;
+    if (gap <= 1 && hi < 12) s += 1;
+  }
+  return Math.max(0, Math.min(1, (s + 1) / 21));
+}
+
+function preflopStrength(hole: Card[], omaha: boolean): number {
+  if (hole.length < 2) return 0;
+  if (!omaha) return twoCardScore(hole[0]!, hole[1]!);
+  // Omaha: best two-card part plus how well all the cards work together
+  let best = 0;
+  let sum = 0;
+  let pairs = 0;
+  for (let i = 0; i < hole.length; i++) {
+    for (let j = i + 1; j < hole.length; j++) {
+      const v = twoCardScore(hole[i]!, hole[j]!);
+      best = Math.max(best, v);
+      sum += v;
+      pairs++;
+    }
+  }
+  return Math.min(1, best * 0.55 + (sum / pairs) * 0.6);
+}
+
+/** Flush draw / open-ended straight draw using at least one hole card. */
+function drawBonus(hole: Card[], board: Card[]): number {
+  if (board.length < 3 || board.length >= 5) return 0;
+  let bonus = 0;
+  for (let suit = 0; suit < 4; suit++) {
+    const mine = hole.filter((c) => c.s === suit).length;
+    const onBoard = board.filter((c) => c.s === suit).length;
+    if (mine >= 1 && mine + onBoard === 4) bonus = Math.max(bonus, 0.18);
+  }
+  const ranks = new Set([...hole, ...board].map((c) => c.r));
+  if (ranks.has(14)) ranks.add(1);
+  for (let lo = 1; lo <= 10; lo++) {
+    let run = 0;
+    for (let r = lo; r < lo + 4; r++) if (ranks.has(r)) run++;
+    if (run === 4 && hole.some((c) => c.r >= lo && c.r < lo + 4)) bonus = Math.max(bonus, 0.12);
+  }
+  return bonus;
+}
+
+function postflopStrength(state: EngineState, hole: Card[]): { made: number; draw: number } {
+  const board = state.board;
+  const { score } = bestHand(hole, board, state.gameType);
+  const cat = score[0] ?? 0;
+  const boardTop = Math.max(...board.map((c) => c.r));
+  const holeRanks = hole.map((c) => c.r);
+  let made: number;
+  switch (cat) {
+    case 0: // high card
+      made = holeRanks.filter((r) => r > boardTop).length >= 2 ? 0.2 : 0.08;
+      break;
+    case 1: {
+      const pairRank = score[1] ?? 0;
+      const usesHole = holeRanks.includes(pairRank);
+      if (!usesHole) made = 0.12;
+      else if (holeRanks.filter((r) => r === pairRank).length >= 2 && pairRank > boardTop) made = 0.62; // overpair
+      else if (pairRank >= boardTop) made = 0.52 + (Math.max(...holeRanks.filter((r) => r !== pairRank), 0) >= 11 ? 0.06 : 0);
+      else made = 0.36;
+      break;
+    }
+    case 2:
+      made = 0.7;
+      break;
+    case 3:
+      made = 0.8;
+      break;
+    case 4:
+      made = 0.85;
+      break;
+    case 5:
+      made = 0.88;
+      break;
+    case 6:
+      made = 0.94;
+      break;
+    default:
+      made = 0.99;
+  }
+  // in Omaha everyone has more; a hand is worth less unless it's very strong
+  if (isOmaha(state.gameType) && made < 0.9) made = Math.max(0.05, made - 0.12);
+  return { made, draw: drawBonus(hole, board) };
+}
+
+/* ------------------------------- decisions -------------------------------- */
+
+type Decision = { type: ActionType; amount?: number };
 
 export function decideBotAction(
   state: EngineState,
   seatNo: number,
-): { type: ActionType; amount?: number } {
+  rnd: () => number = Math.random,
+): Decision {
   const seat = state.seats.find((s) => s.seat === seatNo)!;
-  const style = styleForBot(seat.memberId);
+  const style = styleForBot(seat.memberId, seat.name);
+  const p = PROFILES[style];
   const toCall = Math.max(0, state.currentBet - seat.bet);
   const stackMax = seat.bet + seat.stack;
-  /**
-   * Put chips in when nobody has bet yet. Before the flop the big blind (or a
-   * straddler) already has the current bet in, so that's a raise, not a bet —
-   * the engine refuses a "bet" there ("Use raise").
-   */
-  const open = (to: number): { type: ActionType; amount?: number } => {
-    if (state.currentBet <= 0) return { type: "bet", amount: Math.min(stackMax, to) };
-    const raiseTo = Math.max(to, state.currentBet + state.minRaise);
-    return raiseTo >= stackMax
-      ? { type: "allin", amount: stackMax }
-      : { type: "raise", amount: raiseTo };
+  const pot = state.pots.reduce((a, x) => a + x.amount, 0) + state.seats.reduce((a, s) => a + s.bet, 0);
+  const omaha = isOmaha(state.gameType);
+  const preflop = state.board.length === 0;
+  const bbs = seat.stack / Math.max(1, state.bb);
+
+  /** Put chips in to `to` (bet if nobody has, otherwise raise), capped by the rules. */
+  const putIn = (to: number): Decision => {
+    let target = Math.max(to, state.currentBet > 0 ? state.currentBet + state.minRaise : seat.bet + state.bb);
+    if (isPotLimit(state.gameType)) target = Math.min(target, potLimitMaxTo(state, seatNo));
+    if (target >= stackMax) return { type: "allin", amount: stackMax };
+    if (state.currentBet <= 0) return { type: "bet", amount: target };
+    if (target < state.currentBet + state.minRaise) {
+      return toCall > 0 ? { type: "call", amount: Math.min(toCall, seat.stack) } : { type: "check" };
+    }
+    return { type: "raise", amount: target };
   };
-
-  if (isAllInOrFold(state.gameType)) {
-    const shoveChance =
-      style === "aggressive" ? 0.55 : style === "tight" ? 0.28 : style === "beginner" ? 0.4 : 0.42;
-    return Math.random() < shoveChance
+  const call = (): Decision =>
+    toCall >= seat.stack
       ? { type: "allin", amount: stackMax }
-      : { type: "fold" };
+      : { type: "call", amount: Math.min(toCall, seat.stack) };
+  const checkOrFold = (): Decision => (toCall === 0 ? { type: "check" } : { type: "fold" });
+
+  // a little noise so the same bot doesn't play like a machine
+  const noise = (rnd() - 0.5) * 0.08;
+  let strength: number;
+  let draw = 0;
+  if (preflop) {
+    strength = preflopStrength(seat.hole, omaha) + noise;
+    if (p.position && isLatePosition(state, seatNo)) strength += 0.06;
+  } else {
+    const ps = postflopStrength(state, seat.hole);
+    strength = ps.made + noise;
+    draw = ps.draw;
   }
 
-  if (state.cucurucho) {
-    const potChance =
-      style === "aggressive" ? 0.55 : style === "tight" ? 0.28 : style === "beginner" ? 0.4 : 0.42;
-    if (Math.random() >= potChance) return { type: "fold" };
-    if (toCall > 0) {
-      return toCall >= seat.stack
-        ? { type: "allin", amount: stackMax }
-        : { type: "call", amount: seat.bet + toCall };
+  // All-in or Fold, and the Cucurucho pot: one decision, shove or fold
+  if (isAllInOrFold(state.gameType) || state.cucurucho) {
+    const need = Math.max(p.enter - 0.05, 0.15);
+    if (strength + draw < need) return { type: "fold" };
+    if (state.cucurucho) {
+      if (toCall > 0) return call();
+      return seat.stack > 0 ? putIn(stackMax) : { type: "fold" };
     }
-    return seat.stack > 0 ? open(stackMax) : { type: "fold" };
+    return { type: "allin", amount: stackMax };
   }
 
+  // the odd silly play from fish, whales and stations
+  if (p.mistakes > 0 && rnd() < p.mistakes) {
+    if (toCall > 0 && toCall < seat.stack * 0.5) return call();
+    if (toCall === 0 && rnd() < 0.5 && seat.stack > state.bb) return putIn(seat.bet + Math.round(pot * p.size));
+  }
+
+  if (preflop) {
+    const raised = state.currentBet > state.bb;
+    // Short-stack: push or fold once 25 big blinds or less
+    if (style === "shortstack" && bbs <= 25) {
+      if (strength >= (raised ? p.reraise : p.raise)) return { type: "allin", amount: stackMax };
+      return toCall === 0 ? { type: "check" } : { type: "fold" };
+    }
+    if (strength >= p.reraise && raised) {
+      return putIn(state.currentBet * 3);
+    }
+    if (strength >= p.raise && !raised) {
+      return putIn(Math.round(state.bb * (style === "maniac" || style === "whale" ? 4 : 2.5)) + (state.currentBet > state.bb ? state.currentBet : 0));
+    }
+    if (strength >= p.enter) {
+      // facing a big raise, only call with hands near the raise line (sticky ones call more)
+      const bigRaise = toCall > state.bb * 6;
+      if (!bigRaise || strength >= p.raise - 0.05 || rnd() < p.sticky * 0.5) {
+        return toCall === 0 ? { type: "check" } : call();
+      }
+    }
+    // a free look from the big blind
+    if (toCall === 0) return { type: "check" };
+    // LAG / maniac / shark steal now and then
+    if (!raised && rnd() < p.bluff * 0.4 && seat.stack > state.bb * 3) {
+      return putIn(Math.round(state.bb * 2.5));
+    }
+    return { type: "fold" };
+  }
+
+  // ---------------- after the flop ----------------
+  const betSize = Math.max(state.bb, Math.round(pot * p.size));
   if (toCall === 0) {
-    if (style === "aggressive" && Math.random() < 0.35 && seat.stack > state.bb) {
-      return open(seat.bet + state.bb * (style === "aggressive" ? 3 : 2));
-    }
-    if (style === "tricky" && Math.random() < 0.2 && seat.stack > state.bb * 2) {
-      return open(seat.bet + state.bb * 2.5);
-    }
+    if (strength >= p.value) return putIn(seat.bet + betSize);
+    if (draw > 0 && rnd() < p.bluff * 2) return putIn(seat.bet + betSize);
+    if (rnd() < p.bluff) return putIn(seat.bet + betSize);
     return { type: "check" };
   }
 
-  const callOk =
-    style === "tight"
-      ? toCall <= state.bb * 1.5
-      : style === "aggressive"
-        ? toCall <= state.bb * 5
-        : style === "beginner"
-          ? toCall <= state.bb * 4
-          : style === "strong"
-            ? toCall <= state.bb * 3
-            : toCall <= state.bb * 2.5;
-
-  if (toCall >= seat.stack) return { type: "allin", amount: stackMax };
-
-  if (style === "aggressive" && Math.random() < 0.25 && seat.stack > toCall + state.bb) {
-    const raiseTo = Math.min(stackMax, state.currentBet + state.minRaise * 2);
-    if (raiseTo > state.currentBet) return { type: "raise", amount: raiseTo };
+  // facing a bet: what price is it?
+  const price = toCall / Math.max(1, pot + toCall);
+  if (strength >= Math.max(p.value + 0.2, 0.8)) {
+    return putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * p.size)));
   }
-
-  if (callOk || (style === "recreational" && Math.random() < 0.35)) {
-    return { type: "call", amount: Math.min(toCall, seat.stack) };
+  if (strength >= p.value && rnd() < p.bluff + 0.15) {
+    return putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * p.size)));
   }
-
-  if (style === "beginner" && Math.random() < 0.2) {
-    return { type: "call", amount: Math.min(toCall, seat.stack) };
+  const needed = p.callFloor + price * (1 - p.sticky) * 0.6;
+  if (strength + draw >= needed) return call();
+  if (draw > 0 && price < 0.3 && rnd() < 0.6) return call();
+  if (rnd() < p.bluff * 0.3 && seat.stack > toCall * 3) {
+    return putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * 0.8)));
   }
+  return checkOrFold();
+}
 
-  return { type: "fold" };
+/** Button or the seat just before it (cut-off). */
+function isLatePosition(state: EngineState, seatNo: number): boolean {
+  const live = state.seats
+    .filter((s) => !s.sittingOut && s.hole.length > 0)
+    .map((s) => s.seat)
+    .sort((a, b) => a - b);
+  const bi = live.indexOf(state.button);
+  if (bi < 0) return seatNo === state.button;
+  const cutoff = live[(bi - 1 + live.length) % live.length];
+  return seatNo === state.button || seatNo === cutoff;
 }
