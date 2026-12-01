@@ -43,6 +43,18 @@ function money(v: string | number) {
   return Number(v).toLocaleString();
 }
 
+/** Big 3D gold text for the Bad Beat Jackpot board (styles inside the lobby page). */
+function Gold3d({ text }: { text: string }) {
+  return (
+    <span className="g3d">
+      <span className="back" aria-hidden="true">
+        {text}
+      </span>
+      <span className="front">{text}</span>
+    </span>
+  );
+}
+
 export default function LobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null);
   const [error, setError] = useState("");
@@ -137,9 +149,9 @@ export default function LobbyPage() {
         />
         <div
           className="absolute flex items-end justify-between gap-2"
-          style={{ left: "5%", right: "5%", top: "44%", bottom: "12%" }}
+          style={{ left: "5%", right: "5%", top: "42%", bottom: "12%" }}
         >
-          <div className="bbjp-big">{money(data.bbjp.balance)}</div>
+          <Gold3d text={money(data.bbjp.balance)} />
           <div className="text-right">
             <div
               style={{
@@ -148,30 +160,46 @@ export default function LobbyPage() {
                 fontWeight: 700,
                 fontSize: 10,
                 lineHeight: 1.2,
+                letterSpacing: "0.04em",
                 textShadow: "0 1px 2px rgba(0,0,0,0.8)",
               }}
             >
               {data.bbjp.enabled ? "LOSING HAND" : "BBJP"}
             </div>
-            <div className="bbjp-big">
-              {data.bbjp.enabled ? data.bbjp.minimum_hand || data.bbjp.trigger_hand : "OFF"}
-            </div>
+            <Gold3d
+              text={data.bbjp.enabled ? data.bbjp.minimum_hand || data.bbjp.trigger_hand : "OFF"}
+            />
           </div>
         </div>
-        {/* gold letters like the board's title, nearly as big */}
+        {/* 3D gold letters like the board's title: a dark gold "side" behind, a
+            shiny gold face in front */}
         <style>{`
-          .bbjp-big {
-            font-family: Georgia, "Times New Roman", serif;
-            font-weight: 800;
+          .g3d {
+            position: relative;
+            display: inline-block;
+            font-family: "Times New Roman", Georgia, serif;
+            font-weight: 700;
             font-size: clamp(24px, 8.4vw, 42px);
             line-height: 1;
-            letter-spacing: 0.02em;
+            letter-spacing: 0.03em;
             white-space: nowrap;
-            background: linear-gradient(180deg, #fff3b0 0%, #ffd34d 45%, #c58a1c 100%);
+          }
+          .g3d .back {
+            position: absolute;
+            left: 0;
+            top: 0;
+            color: #7a4e0e;
+            text-shadow: 0 1px 0 #6d440c, 0 2px 0 #5e3a09, 0 3px 0 #4f3007,
+              1px 4px 2px rgba(0, 0, 0, 0.75), 2px 6px 6px rgba(0, 0, 0, 0.6);
+          }
+          .g3d .front {
+            position: relative;
+            background: linear-gradient(180deg, #fff9d6 0%, #ffe48a 22%, #f2bf3c 46%,
+              #b8800f 52%, #f7d468 70%, #fff0b0 84%, #a8700c 100%);
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
-            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
+            -webkit-text-stroke: 0.6px rgba(110, 70, 10, 0.9);
           }
         `}</style>
       </div>
