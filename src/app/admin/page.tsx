@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BrandMark } from "../brand-mark";
-import { HANDS_PER_STEP, LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
+import { LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
 import { TournamentsPanel } from "./tournaments-panel";
 
 type Overview = {
@@ -58,6 +58,8 @@ type Bbjp = {
   minimum_hand: string;
   frozen?: boolean;
   rake_share_pct?: number;
+  drop_every?: number;
+  next_drop_in?: number | null;
   club_rake_percent?: number | null;
   club_rake_cap_bb?: number | null;
   topups: Array<{ id: string; amount: string; created_at: string }>;
@@ -103,6 +105,7 @@ export default function AdminPage() {
   const [bbjpAmount, setBbjpAmount] = useState("1000");
   // BBJP: choose the losing hand by hand, and the rake / jackpot share
   const [pickHand, setPickHand] = useState("");
+  const [dropEvery, setDropEvery] = useState("");
   const [rakeForm, setRakeForm] = useState<{ pct: string; cap: string; share: string } | null>(
     null,
   );
@@ -759,8 +762,9 @@ export default function AdminPage() {
               {bbjp.frozen ? " · FROZEN" : ""}
             </p>
             <p className="bbjp-meta mt-1 text-sm">
-              Qualifying hands since last win: {bbjp.cycle_collections ?? 0} (the
-              ladder moves 1 step every {HANDS_PER_STEP})
+              {bbjp.frozen
+                ? "Frozen: the money keeps adding, the hand stays."
+                : `Drops one level every ${money(bbjp.drop_every ?? 50)} added to the jackpot · next drop in ${money(bbjp.next_drop_in ?? 0)}`}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {bbjp.enabled ? (
@@ -786,8 +790,9 @@ export default function AdminPage() {
               </button>
             </div>
             <p className="bbjp-meta mt-2 text-xs">
-              Freeze holds the losing hand where it is (it stops dropping, and stays
-              after a jackpot win) until you tap Unfreeze.
+              Freeze holds the losing hand where it is while the jackpot keeps
+              growing (it stays after a jackpot win too) until you tap Unfreeze.
+              Unfreeze carries on dropping from that hand.
             </p>
           </div>
 
@@ -802,7 +807,7 @@ export default function AdminPage() {
             <p className="text-sm text-[var(--muted)]">
               Set the hand yourself. {bbjp.frozen
                 ? "It's frozen, so it stays on the hand you pick."
-                : `It carries on dropping 1 step every ${HANDS_PER_STEP} qualifying hands from there (freeze it to hold it).`}
+                : `It carries on dropping one level for every ${money(bbjp.drop_every ?? 50)} that goes into the jackpot from there (freeze it to hold it).`}
             </p>
             <select
               className="field"
@@ -817,6 +822,45 @@ export default function AdminPage() {
             </select>
             <button className="btn btn-gold" type="submit" disabled={!pickHand}>
               Set this hand
+            </button>
+          </form>
+
+          <form
+            className="panel grid gap-3 p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = Number(dropEvery || bbjp.drop_every || 50);
+              void bbjpAction("dropEvery", { dropEvery: n }).then(() => setDropEvery(""));
+            }}
+          >
+            <h2 className="brand text-xl">How fast the hand drops</h2>
+            <p className="text-sm text-[var(--muted)]">
+              The losing hand drops one level each time this many chips go into the
+              jackpot from pots. Top-ups don&apos;t make it drop. Lower = faster.
+            </p>
+            <div className="flex gap-2">
+              {[25, 50, 100].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`btn !py-2 !text-sm ${Number(bbjp.drop_every ?? 50) === n ? "btn-gold" : "btn-ghost"}`}
+                  onClick={() => void bbjpAction("dropEvery", { dropEvery: n })}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <label className="label">Or your own amount per level</label>
+            <input
+              className="field"
+              type="number"
+              min="1"
+              step="1"
+              value={dropEvery || String(bbjp.drop_every ?? 50)}
+              onChange={(e) => setDropEvery(e.target.value)}
+            />
+            <button className="btn btn-gold" type="submit">
+              Save
             </button>
           </form>
 
@@ -914,14 +958,15 @@ export default function AdminPage() {
           <div className="panel p-4">
             <h2 className="brand mb-2 text-xl">Jackpot ladder</h2>
             <p className="mb-3 text-sm text-[var(--muted)]">
-              The minimum losing hand drops 1 step every {HANDS_PER_STEP} qualifying
-              hands (pots of 10 big blinds or more), through every full house down
-              to 22233, until someone wins. Current:{" "}
+              Starting from AAAKK after a jackpot win, the minimum losing hand drops
+              one level for every {money(bbjp.drop_every ?? 50)} that goes into the
+              jackpot, through every full house down to 22233, until someone wins.
+              Current:{" "}
               {ladderName(bbjp.minimum_hand || bbjp.trigger_hand)}
             </p>
             <div className="grid gap-1 text-sm" style={{ maxHeight: 260, overflowY: "auto" }}>
-              {bbjpLadderBands().map(({ min, max, hand }) => [
-                max == null ? `${min}+` : `${min}–${max} hands`,
+              {bbjpLadderBands(bbjp.drop_every ?? 50).map(({ min, max, hand }) => [
+                max == null ? `${money(min)}+` : `${money(min)}–${money(max)} in`,
                 hand,
               ]).map(([band, hand]) => (
                 <div
