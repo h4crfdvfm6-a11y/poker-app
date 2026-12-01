@@ -72,6 +72,18 @@ export async function manageTestBots(tableId: string, viewerId: string | null) {
   if (!table || table.format === "tournament" || table.status !== "open") return;
   if (!(await betweenHands(tableId))) return;
 
+  // Bots that ran out of chips stood up as "Sitting out" and kept the seat for
+  // good (bomb pots, with an ante every hand, emptied the table of live bots).
+  // They leave between hands; a fresh bot with chips takes the seat below.
+  const broke = await sql<{ member_id: string }>(
+    `select member_id from table_seats
+     where table_id = $1 and is_bot and member_id is not null and stack <= 0`,
+    [tableId],
+  );
+  for (const b of broke) {
+    await leaveTable(tableId, b.member_id).catch(() => undefined);
+  }
+
   const seats = await seatsOf(tableId);
   const viewerSeated = Boolean(viewerId && seats.some((s) => s.member_id === viewerId));
   const empty = seats.filter((s) => !s.member_id);
