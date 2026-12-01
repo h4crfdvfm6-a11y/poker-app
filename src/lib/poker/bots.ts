@@ -202,6 +202,66 @@ export function botThinkMs(style: BotStyle): number {
   return PROFILES[style].think + Math.floor(Math.random() * 500);
 }
 
+/** Same number for the same key on every server, so all pollers agree on the wait. */
+function seeded(key: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * How long a bot "thinks" before acting, like a person: quick folds and checks,
+ * longer over a big bet or on the river, now and then a snap or a long tank.
+ * Slow players (Old Man Coffee, Nit, Fish) take longer, Maniacs act fast.
+ * `key` identifies this decision (hand, seat, table version) so every poll
+ * gets the same answer.
+ */
+export function botDecisionMs(state: EngineState, seatNo: number, key: string): number {
+  const seat = state.seats.find((s) => s.seat === seatNo);
+  if (!seat) return 1500;
+  const r = seeded(key);
+  const style = styleForBot(seat.memberId, seat.name);
+  const speed = PROFILES[style].think / 650; // 0.55 (maniac) … 1.55 (OMC)
+  const toCall = Math.max(0, state.currentBet - seat.bet);
+  const pot =
+    state.pots.reduce((a, x) => a + x.amount, 0) + state.seats.reduce((a, s) => a + s.bet, 0);
+  const between = (lo: number, hi: number) => lo + r() * (hi - lo);
+
+  let ms: number;
+  const preflop = state.board.length === 0;
+  const bigSpot =
+    toCall >= seat.stack ||
+    (preflop ? toCall >= state.bb * 6 : toCall >= pot * 0.6);
+  if (toCall === 0) {
+    ms = between(1200, 3200); // check or bet with nothing to pay
+  } else if (bigSpot) {
+    ms = between(4000, 8500); // big decision: all-in, a big raise or a big bet to call
+  } else if (preflop && toCall <= state.bb) {
+    ms = between(900, 2600); // normal pre-flop spot: fold, call or raise the blind
+  } else {
+    ms = between(2000, 5000);
+  }
+  if (state.board.length === 5) ms *= 1.25; // the river takes a bit longer
+  ms *= speed;
+  const roll = r();
+  if (roll < 0.1) ms = between(600, 1300); // snap decision
+  else if (roll > 0.92) ms += between(3500, 7000); // tanks
+  // stay well inside a player's own clock (10 s pre-flop, 15 s after)
+  const cap = state.board.length === 0 ? 8500 : 13000;
+  return Math.round(Math.max(600, Math.min(cap, ms)));
+}
+
+/** Open Face: placing cards takes a few seconds. */
+export function ofcBotDecisionMs(key: string): number {
+  const r = seeded(key);
+  return Math.round(2500 + r() * 4500);
+}
+
 /* ---------------- hand strength (0 = rubbish, 1 = the nuts) ---------------- */
 
 /** Chen-style score for two cards, scaled 0–1. */
