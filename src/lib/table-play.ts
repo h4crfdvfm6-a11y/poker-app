@@ -32,7 +32,7 @@ import {
   type OfcPlacement,
   type OfcState,
 } from "./poker/ofc";
-import { botThinkMs, decideBotAction, styleForBot } from "./poker/bots";
+import { PROFILES, botThinkMs, decideBotAction, pickBotPersona, styleForBot } from "./poker/bots";
 import { describeMadeHand } from "./poker/hand-display";
 import {
   isAllInOrFold,
@@ -873,7 +873,7 @@ async function maybeRunBots(
     if (!actor?.isBot) break;
     // Natural delay so bots don't snap-act; personality drives timing.
     const expectedVersion = current.version;
-    const delay = Math.min(botThinkMs(styleForBot(actor.memberId)), 400);
+    const delay = Math.min(botThinkMs(styleForBot(actor.memberId, actor.name)), 400);
     await new Promise((r) => setTimeout(r, delay));
     // Another poller may have acted during the delay.
     current = await readRuntime(tableId);
@@ -1355,11 +1355,16 @@ export async function addBot(tableId: string, seatNo?: number) {
   const seat =
     seatNo != null ? open.find((s) => s.seat_no === seatNo) : open[0];
   if (!seat) throw new Error("Seat not free");
-  const buyIn = num(table.buyin_min);
+  // A real-sounding name not already at this table; the name sets how it plays.
+  const persona = pickBotPersona(
+    (await getSeats(tableId)).filter((s) => s.member_id).map((s) => s.display_name),
+  );
+  const buyIn =
+    PROFILES[persona.style].buyIn === "max" ? num(table.buyin_max) : num(table.buyin_min);
   // Fund AI stacks from the club bot float so wins cannot mint unbacked chips.
   await debitBotFloat(buyIn, `bot_buyin:${tableId}`);
   const botId = id("bot");
-  const botName = `AI ${seat.seat_no + 1}`;
+  const botName = persona.name;
   try {
     await sql(
       `insert into members (id, club_id, display_name, role, chip_balance)
