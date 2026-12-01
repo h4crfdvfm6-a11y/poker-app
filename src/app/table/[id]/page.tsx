@@ -68,6 +68,8 @@ type TableView = {
     blindMinutes: number;
     prizePool: number;
     winnerMemberId: string | null;
+    /** the admin paused the tournament: no new deal, blinds clock stopped */
+    paused?: boolean;
   };
   seats: Array<{
     seat: number;
@@ -555,7 +557,15 @@ export default function TablePage() {
   useEffect(() => {
     const handNo = view?.hand?.handNo ?? null;
     if (handNo != null && lastHandNo.current !== handNo) {
-      if (lastHandNo.current != null) playSound("deal");
+      if (lastHandNo.current != null) {
+        playSound("deal");
+        // Bomb pot (and Cucurucho): everyone's ante goes in and the flop is
+        // dealt straight away, so play the chips going in and the flop too.
+        if (view?.hand?.mode !== "ofc" && (view?.hand?.board?.length ?? 0) > 0) {
+          setTimeout(() => playSound("collect"), 350);
+          setTimeout(() => playSound("turn"), 800);
+        }
+      }
       lastHandNo.current = handNo;
     }
     if (
@@ -1115,6 +1125,12 @@ export default function TablePage() {
               Level <b>{view.tournament?.blindLevel ?? 1}</b>
               <br />
               Prize {fmt(view.tournament?.prizePool ?? 0)}
+              {view.tournament?.paused ? (
+                <>
+                  <br />
+                  <b>PAUSED</b>
+                </>
+              ) : null}
               {view.rebuyWaiting ? (
                 <>
                   <br />
