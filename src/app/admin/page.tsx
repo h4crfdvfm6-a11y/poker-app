@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BrandMark } from "../brand-mark";
-import { HANDS_PER_STEP, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
+import { HANDS_PER_STEP, LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
 import { TournamentsPanel } from "./tournaments-panel";
 
 type Overview = {
@@ -56,6 +56,10 @@ type Bbjp = {
   trigger_hand: string;
   cycle_collections: number;
   minimum_hand: string;
+  frozen?: boolean;
+  rake_share_pct?: number;
+  club_rake_percent?: number | null;
+  club_rake_cap_bb?: number | null;
   topups: Array<{ id: string; amount: string; created_at: string }>;
 };
 
@@ -97,6 +101,11 @@ export default function AdminPage() {
   });
 
   const [bbjpAmount, setBbjpAmount] = useState("1000");
+  // BBJP: choose the losing hand by hand, and the rake / jackpot share
+  const [pickHand, setPickHand] = useState("");
+  const [rakeForm, setRakeForm] = useState<{ pct: string; cap: string; share: string } | null>(
+    null,
+  );
 
   const refresh = useCallback(async () => {
     const ov = await fetch("/api/admin/overview", { cache: "no-store" });
@@ -114,6 +123,15 @@ export default function AdminPage() {
     setMembers(m.members || []);
     setTables(t.tables || []);
     setBbjp(b);
+    // fill the rake boxes once with the saved values
+    setRakeForm(
+      (f) =>
+        f ?? {
+          pct: String(b.club_rake_percent ?? 5),
+          cap: String(b.club_rake_cap_bb ?? 5),
+          share: String(b.rake_share_pct ?? 25),
+        },
+    );
     if (!sendMemberId && m.members?.[0]) setSendMemberId(m.members[0].id);
   }, [sendMemberId]);
 
@@ -736,14 +754,15 @@ export default function AdminPage() {
               {money(bbjp.balance)}
             </div>
             <p className="bbjp-meta mt-2 text-sm">
-              {bbjp.enabled ? "Enabled" : "Disabled"} · minimum{" "}
-              {bbjp.minimum_hand || bbjp.trigger_hand}
+              {bbjp.enabled ? "Enabled" : "Disabled"} · losing hand{" "}
+              <b>{bbjp.minimum_hand || bbjp.trigger_hand}</b>
+              {bbjp.frozen ? " · FROZEN" : ""}
             </p>
             <p className="bbjp-meta mt-1 text-sm">
               Qualifying hands since last win: {bbjp.cycle_collections ?? 0} (the
               ladder moves 1 step every {HANDS_PER_STEP})
             </p>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               {bbjp.enabled ? (
                 <button
                   className="btn btn-ghost"
@@ -759,8 +778,115 @@ export default function AdminPage() {
                   Turn on
                 </button>
               )}
+              <button
+                className={`btn ${bbjp.frozen ? "btn-gold" : "btn-ghost"}`}
+                onClick={() => bbjpAction(bbjp.frozen ? "unfreeze" : "freeze")}
+              >
+                {bbjp.frozen ? "Unfreeze" : "Freeze hand"}
+              </button>
             </div>
+            <p className="bbjp-meta mt-2 text-xs">
+              Freeze holds the losing hand where it is (it stops dropping, and stays
+              after a jackpot win) until you tap Unfreeze.
+            </p>
           </div>
+
+          <form
+            className="panel grid gap-3 p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pickHand) void bbjpAction("trigger", { triggerHand: pickHand });
+            }}
+          >
+            <h2 className="brand text-xl">Choose the losing hand</h2>
+            <p className="text-sm text-[var(--muted)]">
+              Set the hand yourself. {bbjp.frozen
+                ? "It's frozen, so it stays on the hand you pick."
+                : `It carries on dropping 1 step every ${HANDS_PER_STEP} qualifying hands from there (freeze it to hold it).`}
+            </p>
+            <select
+              className="field"
+              value={pickHand || bbjp.minimum_hand || bbjp.trigger_hand}
+              onChange={(e) => setPickHand(e.target.value)}
+            >
+              {LADDER.map((s) => (
+                <option key={s.label} value={s.label}>
+                  {s.label} · {ladderName(s.label)}
+                </option>
+              ))}
+            </select>
+            <button className="btn btn-gold" type="submit" disabled={!pickHand}>
+              Set this hand
+            </button>
+          </form>
+
+          <form
+            className="panel grid gap-3 p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!rakeForm) return;
+              void bbjpAction("rake", {
+                rakePercent: Number(rakeForm.pct),
+                rakeCapBb: Number(rakeForm.cap),
+                sharePct: Number(rakeForm.share),
+              });
+            }}
+          >
+            <h2 className="brand text-xl">Rake and jackpot share</h2>
+            <p className="text-sm text-[var(--muted)]">
+              Rake taken from each pot on every cash table, and how much of that rake
+              goes into the Bad Beat Jackpot (from pots of 10 big blinds or more, the
+              ones that count for the jackpot). Applies to all cash tables from their
+              next hand.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="label">Rake % of each pot</label>
+                <input
+                  className="field"
+                  type="number"
+                  step="0.1"
+                  value={rakeForm?.pct ?? ""}
+                  onChange={(e) => setRakeForm((f) => f && { ...f, pct: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label">Capped at (big blinds)</label>
+                <input
+                  className="field"
+                  type="number"
+                  step="0.5"
+                  value={rakeForm?.cap ?? ""}
+                  onChange={(e) => setRakeForm((f) => f && { ...f, cap: e.target.value })}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="label">% of the rake that goes to the BBJP</label>
+              <input
+                className="field"
+                type="number"
+                step="1"
+                value={rakeForm?.share ?? ""}
+                onChange={(e) => setRakeForm((f) => f && { ...f, share: e.target.value })}
+              />
+            </div>
+            {rakeForm ? (
+              <p className="text-sm text-[var(--gold)]">
+                {(() => {
+                  // worked example at 25/50 with a 1,000 pot
+                  const pct = Number(rakeForm.pct) || 0;
+                  const cap = (Number(rakeForm.cap) || 0) * 50;
+                  const rake = Math.min(cap, Math.floor(1000 * pct) / 100);
+                  const jp = Math.floor(rake * (Number(rakeForm.share) || 0)) / 100;
+                  return `Example at 25/50, pot 1,000: rake ${money(rake)} → ${money(jp)} to the jackpot, ${money(rake - jp)} to the club.`;
+                })()}
+              </p>
+            ) : null}
+            <button className="btn btn-gold" type="submit">
+              Save for all cash tables
+            </button>
+          </form>
 
           <form
             className="panel grid gap-3 p-4"
