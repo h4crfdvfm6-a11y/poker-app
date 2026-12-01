@@ -139,11 +139,11 @@ export default function LobbyPage() {
           lobby refreshes every 10 s, so it follows the ladder as it goes down. */}
       <div
         className="relative mb-4"
-        // dark wood colour shows if the phone won't play the video (e.g. iPhone Low Power Mode)
-        style={{ aspectRatio: "944 / 272", background: "#3b200f", borderRadius: 6 }}
+        // dark sea-wood colour shows if the phone won't play the video (e.g. iPhone Low Power Mode)
+        style={{ aspectRatio: "944 / 272", background: "#10233a", borderRadius: 6 }}
       >
         <video
-          src="/banners/Bad_Beat_Jack_Pot_1888x544.mp4"
+          src="/banners/Shark_Club_Sea_Jackpot_Gold_Rain.mp4"
           autoPlay
           muted
           loop
