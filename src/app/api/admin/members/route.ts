@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/admin-audit";
 import { addMember, listMembers } from "@/lib/club";
 import { removeMember } from "@/lib/admin-actions";
 import { requireAdmin } from "@/lib/session";
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
       body.displayName,
       Number(body.startingChips ?? 5000),
     );
+    await logAdmin("Add player", `${member?.display_name} · ${Number(body.startingChips ?? 5000)} chips`);
     return Response.json({ member });
   } catch (error) {
     return Response.json(
@@ -49,6 +51,7 @@ export async function DELETE(request: Request) {
   if (!memberId) return Response.json({ error: "id required" }, { status: 400 });
   try {
     await removeMember(memberId);
+    await logAdmin("Remove player", memberId);
     return Response.json({ ok: true });
   } catch (error) {
     return Response.json(

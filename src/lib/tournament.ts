@@ -46,6 +46,8 @@ export type TournamentRuntime = Tournament & {
   level_started_at: string | null;
   prize_pool: string | number;
   winner_member_id: string | null;
+  /** set while the admin has the tournament paused */
+  paused_at?: string | null;
 };
 
 export async function getTournamentByTable(
@@ -259,6 +261,8 @@ export async function maybeAdvanceTournamentBlinds(tableId: string) {
   const tournament = await getTournamentByTable(tableId);
   if (!tournament || tournament.status !== "running") return null;
   if (!tournament.level_started_at) return tournament;
+  // paused by the admin: the blinds clock stands still
+  if (tournament.paused_at) return tournament;
 
   const minutes = Math.max(1, tournament.blind_minutes);
   const startedAt = new Date(tournament.level_started_at).getTime();

@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/admin-audit";
 import { sendChips } from "@/lib/club";
 import { requireAdmin } from "@/lib/session";
 import { assertSameOrigin } from "@/lib/csrf";
@@ -20,6 +21,10 @@ export async function POST(request: Request) {
       body.memberId,
       Number(body.amount),
       body.reason || "admin_send",
+    );
+    await logAdmin(
+      Number(body.amount) > 0 ? "Add chips" : "Remove chips",
+      `${member.display_name} ${Number(body.amount) > 0 ? "+" : ""}${Number(body.amount)} → ${member.chip_balance}`,
     );
     return Response.json({ member });
   } catch (error) {

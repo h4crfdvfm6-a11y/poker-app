@@ -44,6 +44,7 @@ import {
 import { getMemberCosmetics } from "./shop";
 import { countHandPlayed } from "./time-bank";
 import { applyPendingAddOns, pendingAddOn } from "./table-addon";
+import { isTournamentPaused } from "./admin-tools";
 import {
   hasRebuyDecision,
   offerTournamentRebuys,
@@ -821,6 +822,7 @@ export async function getTableView(
           blindMinutes: tournament.blind_minutes,
           prizePool: num(tournament.prize_pool ?? 0),
           winnerMemberId: tournament.winner_member_id ?? null,
+          paused: Boolean(tournament.paused_at),
         }
       : null,
     seats: seats.map((s) => ({
@@ -948,6 +950,8 @@ async function beginNextHand(tableId: string) {
     return;
   if (table.format === "tournament" && (await hasRebuyDecision(tableId)))
     return;
+  // paused by the admin: the hand being played finished, no new deal until resumed
+  if (table.format === "tournament" && (await isTournamentPaused(tableId))) return;
   if (table.format !== "tournament" && (await applyPendingAddOns(tableId))) {
     runtime = await readRuntime(tableId);
   }

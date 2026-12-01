@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/admin-audit";
 import { getBotFloat, topUpBotFloat } from "@/lib/club";
 import { assertSameOrigin } from "@/lib/csrf";
 import { requireAdmin } from "@/lib/session";
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { amount?: number };
   try {
     await topUpBotFloat(Number(body.amount ?? 0));
+    await logAdmin("Top up bot fund", `+${Number(body.amount ?? 0)}`);
     return Response.json({ botFloat: await getBotFloat() });
   } catch (error) {
     return Response.json(

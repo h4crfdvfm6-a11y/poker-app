@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/admin-audit";
 import { assertSameOrigin } from "@/lib/csrf";
 import { requireAdmin } from "@/lib/session";
 import { cancelScheduledTournament } from "@/lib/tournament-cancel";
@@ -13,7 +14,9 @@ export async function DELETE(
   if (denied) return denied;
   const { id } = await context.params;
   try {
-    return Response.json(await cancelScheduledTournament(id));
+    const out = await cancelScheduledTournament(id);
+    await logAdmin("Cancel tournament", id);
+    return Response.json(out);
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Failed" },

@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/admin-audit";
 import { closeTable, createTable, listTables } from "@/lib/club";
 import { deleteTable } from "@/lib/admin-actions";
 import { requireAdmin } from "@/lib/session";
@@ -59,6 +60,10 @@ export async function POST(request: Request) {
       straddle: Boolean(body.straddleEnabled),
       mississippi: Boolean(body.mississippiEnabled),
     });
+    await logAdmin(
+      "Open table",
+      `${table.title} · ${table.game_type} ${table.sb}/${table.bb} · rake ${table.rake_percent}% cap ${table.rake_cap_bb} BB`,
+    );
     return Response.json({ table: { ...table, straddle_enabled: straddle.straddle, mississippi_enabled: straddle.mississippi } });
   } catch (error) {
     return Response.json(
@@ -85,6 +90,7 @@ export async function PATCH(request: Request) {
     mississippi:
       typeof body.mississippiEnabled === "boolean" ? body.mississippiEnabled : undefined,
   });
+  await logAdmin("Straddle settings", `${body.id} · straddle ${flags.straddle ? "on" : "off"} · Mississippi ${flags.mississippi ? "on" : "off"}`);
   return Response.json(flags);
 }
 
@@ -101,5 +107,6 @@ export async function DELETE(request: Request) {
   // ?delete=1 removes the table for good; otherwise it is just closed
   if (searchParams.get("delete") === "1") await deleteTable(tableId);
   else await closeTable(tableId);
+  await logAdmin(searchParams.get("delete") === "1" ? "Delete table" : "Close table", tableId);
   return Response.json({ ok: true });
 }

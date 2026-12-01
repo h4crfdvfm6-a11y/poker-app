@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BrandMark } from "../brand-mark";
 import { LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
 import { TournamentsPanel } from "./tournaments-panel";
+import { ToolsPanel } from "./tools-panel";
 
 type Overview = {
   club: { name: string; invite_code: string };
@@ -72,7 +73,7 @@ function money(v: string | number) {
 export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [pin, setPin] = useState("");
-  const [tab, setTab] = useState<"overview" | "players" | "tables" | "tournaments" | "bbjp">(
+  const [tab, setTab] = useState<"overview" | "players" | "tables" | "tournaments" | "bbjp" | "tools">(
     "overview",
   );
   const [error, setError] = useState("");
@@ -381,6 +382,7 @@ export default function AdminPage() {
             ["tables", "Tables"],
             ["tournaments", "Tournaments"],
             ["bbjp", "BBJP"],
+            ["tools", "Tools"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -746,6 +748,8 @@ export default function AdminPage() {
       ) : null}
 
       {tab === "tournaments" ? <TournamentsPanel /> : null}
+
+      {tab === "tools" ? <ToolsPanel /> : null}
 
       {tab === "bbjp" && bbjp ? (
         <section className="grid gap-4">
