@@ -137,9 +137,13 @@ export default function LobbyPage() {
       {/* Bad Beat Jackpot: the owner's wooden board video (one board), with the
           jackpot and the current losing hand written on the lower half of it. The
           lobby refreshes every 10 s, so it follows the ladder as it goes down. */}
-      <div className="relative mb-4" style={{ aspectRatio: "944 / 272" }}>
+      <div
+        className="relative mb-4"
+        // dark wood colour shows if the phone won't play the video (e.g. iPhone Low Power Mode)
+        style={{ aspectRatio: "944 / 272", background: "#3b200f", borderRadius: 6 }}
+      >
         <video
-          src="/banners/bbjp-banner.mp4"
+          src="/banners/Bad_Beat_Jack_Pot_1888x544.mp4"
           autoPlay
           muted
           loop
