@@ -122,13 +122,10 @@ export default function LobbyPage() {
         </div>
       </div>
 
-      {/* Bad Beat Jackpot: the owner's wooden banner video, with the jackpot and the
-          current minimum hand under it (the lobby refreshes every 10 s, so it follows
-          the ladder as it goes down) */}
-      <div
-        className="mb-4 overflow-hidden"
-        style={{ borderRadius: 14, border: "2px solid #c9a048", background: "#2a160b" }}
-      >
+      {/* Bad Beat Jackpot: the owner's wooden board video (one board), with the
+          jackpot and the current losing hand written on the lower half of it. The
+          lobby refreshes every 10 s, so it follows the ladder as it goes down. */}
+      <div className="relative mb-4" style={{ aspectRatio: "944 / 272" }}>
         <video
           src="/banners/bbjp-banner.mp4"
           autoPlay
@@ -136,20 +133,24 @@ export default function LobbyPage() {
           loop
           playsInline
           aria-label="Bad Beat Jackpot"
-          style={{ display: "block", width: "100%", aspectRatio: "944 / 148" }}
+          style={{ display: "block", width: "100%", height: "100%", borderRadius: 6 }}
         />
         <div
-          className="flex items-center justify-between gap-3 px-3 py-2.5"
-          style={{
-            borderTop: "2px solid #c9a048",
-            background:
-              "linear-gradient(180deg, #5a3218 0%, #3b200f 55%, #2a160b 100%)",
-            fontFamily: "Georgia, 'Times New Roman', serif",
-          }}
+          className="absolute flex items-end justify-between gap-2"
+          style={{ left: "5%", right: "5%", top: "44%", bottom: "12%" }}
         >
           <div className="bbjp-big">{money(data.bbjp.balance)}</div>
           <div className="text-right">
-            <div style={{ color: "#ffe6aa", fontSize: 11, opacity: 0.85, lineHeight: 1 }}>
+            <div
+              style={{
+                color: "#ffe6aa",
+                fontFamily: "Georgia, 'Times New Roman', serif",
+                fontWeight: 700,
+                fontSize: 10,
+                lineHeight: 1.2,
+                textShadow: "0 1px 2px rgba(0,0,0,0.8)",
+              }}
+            >
               {data.bbjp.enabled ? "LOSING HAND" : "BBJP"}
             </div>
             <div className="bbjp-big">
@@ -157,12 +158,12 @@ export default function LobbyPage() {
             </div>
           </div>
         </div>
-        {/* gold letters like the banner, nearly as big as its title */}
+        {/* gold letters like the board's title, nearly as big */}
         <style>{`
           .bbjp-big {
             font-family: Georgia, "Times New Roman", serif;
             font-weight: 800;
-            font-size: clamp(26px, 8.6vw, 42px);
+            font-size: clamp(24px, 8.4vw, 42px);
             line-height: 1;
             letter-spacing: 0.02em;
             white-space: nowrap;
@@ -170,7 +171,7 @@ export default function LobbyPage() {
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
-            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.75));
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
           }
         `}</style>
       </div>
