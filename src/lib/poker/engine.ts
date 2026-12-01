@@ -288,20 +288,32 @@ function finishUncontested(state: EngineState) {
   pushLog(state, `${winner.name} wins ${net} uncontested`);
 }
 
+/**
+ * Admin's "% of the rake that goes to the BBJP". The club code sets it every
+ * time it reads the jackpot settings (always right before a new hand is dealt),
+ * and each hand keeps its own copy in its state.
+ */
+let defaultBbjpRakeShare: number | undefined;
+export function setDefaultBbjpRakeShare(pct: number | undefined) {
+  defaultBbjpRakeShare = pct;
+}
+
 function takeFees(state: EngineState, pot: number) {
   let remaining = pot;
   const cap = state.rakeCapBb * state.bb;
   if (state.bbjpRakeShare != null) {
-    // Rake = table % of the pot, capped at the table's big-blind cap. The admin's
-    // jackpot share of that rake goes to the Bad Beat Jackpot; the rest is club rake.
+    // Rake = table % of the pot, capped at the table's big-blind cap. On pots of
+    // 10 big blinds or more (the ones that count for the jackpot) the admin's share
+    // of that rake goes to the Bad Beat Jackpot; the rest is club rake.
     const totalRake = Math.min(
       remaining,
       Math.min(cap, Math.floor(remaining * (state.rakePercent / 100) * 100) / 100),
     );
     const share = Math.max(0, Math.min(100, state.bbjpRakeShare));
-    const bbjpFee = state.bbjpEnabled
-      ? Math.floor(totalRake * (share / 100) * 100) / 100
-      : 0;
+    const bbjpFee =
+      state.bbjpEnabled && totalPot(state) >= state.bb * 10
+        ? Math.floor(totalRake * (share / 100) * 100) / 100
+        : 0;
     remaining -= totalRake;
     return { net: Math.max(0, remaining), rake: totalRake - bbjpFee, bbjpFee };
   }
@@ -547,7 +559,7 @@ export function startHand(
     rakeCapBb: opts.rakeCapBb,
     bbjpEnabled: opts.bbjpEnabled,
     bbjpTrigger: opts.bbjpTrigger,
-    bbjpRakeShare: opts.bbjpRakeShare,
+    bbjpRakeShare: opts.bbjpRakeShare ?? defaultBbjpRakeShare,
     dealtIn: [],
     endedAt: null,
     gameType,
