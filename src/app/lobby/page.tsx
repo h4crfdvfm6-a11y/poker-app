@@ -43,6 +43,18 @@ function money(v: string | number) {
   return Number(v).toLocaleString();
 }
 
+/** Big 3D gold text for the Bad Beat Jackpot board (styles inside the lobby page). */
+function Gold3d({ text }: { text: string }) {
+  return (
+    <span className="g3d">
+      <span className="back" aria-hidden="true">
+        {text}
+      </span>
+      <span className="front">{text}</span>
+    </span>
+  );
+}
+
 export default function LobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null);
   const [error, setError] = useState("");
@@ -57,6 +69,11 @@ export default function LobbyPage() {
 
   useEffect(() => {
     void load();
+    // keep the jackpot amount and its minimum hand up to date while the lobby is open
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 10_000);
+    return () => clearInterval(t);
   }, [load]);
 
   // a table you just left was mid-hand: your chips come back when it ends
@@ -117,24 +134,78 @@ export default function LobbyPage() {
         </div>
       </div>
 
-      <div className="bbjp-panel mb-4 flex items-center justify-between px-4 py-3">
-        <div>
-          <div className="bbjp-label text-xs uppercase tracking-wider">
-            Bad Beat Jackpot
-          </div>
-          <div className="brand bbjp-amount text-2xl">
-            {money(data.bbjp.balance)}
+      {/* Bad Beat Jackpot: the owner's wooden board video (one board), with the
+          jackpot and the current losing hand written on the lower half of it. The
+          lobby refreshes every 10 s, so it follows the ladder as it goes down. */}
+      <div
+        className="relative mb-4"
+        // dark wood colour shows if the phone won't play the video (e.g. iPhone Low Power Mode)
+        style={{ aspectRatio: "944 / 272", background: "#3b200f", borderRadius: 6 }}
+      >
+        <video
+          src="/banners/Bad_Beat_Jack_Pot_1888x544.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-label="Bad Beat Jackpot"
+          style={{ display: "block", width: "100%", height: "100%", borderRadius: 6 }}
+        />
+        <div
+          className="absolute flex items-end justify-between gap-2"
+          style={{ left: "5%", right: "5%", top: "42%", bottom: "12%" }}
+        >
+          <Gold3d text={money(data.bbjp.balance)} />
+          <div className="text-right">
+            <div
+              style={{
+                color: "#ffe6aa",
+                fontFamily: "Georgia, 'Times New Roman', serif",
+                fontWeight: 700,
+                fontSize: 10,
+                lineHeight: 1.2,
+                letterSpacing: "0.04em",
+                textShadow: "0 1px 2px rgba(0,0,0,0.8)",
+              }}
+            >
+              {data.bbjp.enabled ? "LOSING HAND" : "BBJP"}
+            </div>
+            <Gold3d
+              text={data.bbjp.enabled ? data.bbjp.minimum_hand || data.bbjp.trigger_hand : "OFF"}
+            />
           </div>
         </div>
-        <div className="bbjp-meta text-right text-xs">
-          <div>{data.bbjp.enabled ? "Live" : "Off"}</div>
-          <div>
-            Min {data.bbjp.minimum_hand || data.bbjp.trigger_hand}
-          </div>
-          <div>
-            Cycle {money(data.bbjp.cycle_collections ?? 0)}
-          </div>
-        </div>
+        {/* 3D gold letters like the board's title: a dark gold "side" behind, a
+            shiny gold face in front */}
+        <style>{`
+          .g3d {
+            position: relative;
+            display: inline-block;
+            font-family: "Times New Roman", Georgia, serif;
+            font-weight: 700;
+            font-size: clamp(24px, 8.4vw, 42px);
+            line-height: 1;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+          }
+          .g3d .back {
+            position: absolute;
+            left: 0;
+            top: 0;
+            color: #7a4e0e;
+            text-shadow: 0 1px 0 #6d440c, 0 2px 0 #5e3a09, 0 3px 0 #4f3007,
+              1px 4px 2px rgba(0, 0, 0, 0.75), 2px 6px 6px rgba(0, 0, 0, 0.6);
+          }
+          .g3d .front {
+            position: relative;
+            background: linear-gradient(180deg, #fff9d6 0%, #ffe48a 22%, #f2bf3c 46%,
+              #b8800f 52%, #f7d468 70%, #fff0b0 84%, #a8700c 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-stroke: 0.6px rgba(110, 70, 10, 0.9);
+          }
+        `}</style>
       </div>
 
       {data.me ? (
