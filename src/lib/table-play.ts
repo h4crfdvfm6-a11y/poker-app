@@ -1355,10 +1355,11 @@ export async function addBot(tableId: string, seatNo?: number) {
   const seat =
     seatNo != null ? open.find((s) => s.seat_no === seatNo) : open[0];
   if (!seat) throw new Error("Seat not free");
-  // A real-sounding name not already at this table; the name sets how it plays.
-  const persona = pickBotPersona(
-    (await getSeats(tableId)).filter((s) => s.member_id).map((s) => s.display_name),
+  // A screen name not in use at ANY table in the club; the name sets how it plays.
+  const inUse = await sql<{ display_name: string }>(
+    `select display_name from table_seats where member_id is not null`,
   );
+  const persona = pickBotPersona(inUse.map((s) => s.display_name));
   const buyIn =
     PROFILES[persona.style].buyIn === "max" ? num(table.buyin_max) : num(table.buyin_min);
   // Fund AI stacks from the club bot float so wins cannot mint unbacked chips.

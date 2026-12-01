@@ -4,13 +4,15 @@ import { BOT_PERSONAS, PROFILES, decideBotAction, pickBotPersona, styleForBot } 
 import { applyAction, startHand } from "./engine";
 import { GAME_TYPES, isOfc, maxSeatsFor } from "./variants";
 
-test("every personality has three real-sounding names, all different", () => {
+test("100 names, all different, every personality used at least 6 times", () => {
   const names = BOT_PERSONAS.map((p) => p.name);
+  assert.equal(names.length, 100);
   assert.equal(new Set(names).size, names.length);
   for (const style of Object.keys(PROFILES)) {
-    assert.equal(BOT_PERSONAS.filter((p) => p.style === style).length, 3, style);
+    assert.ok(BOT_PERSONAS.filter((p) => p.style === style).length >= 6, style);
   }
-  assert.equal(styleForBot("bot_x", "Ricky V."), "maniac");
+  assert.ok(names.every((n) => n.length <= 12), "names fit the name plates");
+  assert.equal(styleForBot("bot_x", "cassOnTilt"), "maniac");
   const taken = BOT_PERSONAS.slice(0, BOT_PERSONAS.length - 1).map((p) => p.name);
   assert.equal(pickBotPersona(taken).name, BOT_PERSONAS[BOT_PERSONAS.length - 1]!.name);
 });
@@ -53,7 +55,7 @@ for (const game of GAME_TYPES.filter((g) => !isOfc(g))) {
 test("personalities really play differently (NLH, how often they play a hand)", () => {
   const played: Record<string, { hands: number; in: number }> = {};
   for (let h = 0; h < 600; h++) {
-    const names = ["Brian F.", "Ricky V.", "Dave C.", "Gary H.", "Harold G.", "Marco R."];
+    const names = ["foldedAgain", "cassOnTilt", "nahJustCall", "flufbun", "AuntyJam", "M3gaFizz"];
     let s = startHand(
       names.map((name, i) => ({ seat: i, memberId: `bot_${i}`, name, stack: 5000, isBot: true, sittingOut: false })),
       { handNo: h + 1, button: h % 6, sb: 25, bb: 50, rakePercent: 0, rakeCapBb: 0, bbjpEnabled: false, bbjpTrigger: "AAAKK", gameType: "NLH" },
@@ -73,7 +75,7 @@ test("personalities really play differently (NLH, how often they play a hand)", 
   }
   const vpip = (n: string) => played[n]!.in / played[n]!.hands;
   // the maniac and the calling station play far more hands than the nit and Old Man Coffee
-  assert.ok(vpip("Ricky V.") > vpip("Brian F.") * 2, `maniac ${vpip("Ricky V.")} vs nit ${vpip("Brian F.")}`);
-  assert.ok(vpip("Dave C.") > vpip("Harold G.") * 2, `station ${vpip("Dave C.")} vs omc ${vpip("Harold G.")}`);
+  assert.ok(vpip("cassOnTilt") > vpip("foldedAgain") * 2, `maniac ${vpip("cassOnTilt")} vs nit ${vpip("foldedAgain")}`);
+  assert.ok(vpip("nahJustCall") > vpip("AuntyJam") * 2, `station ${vpip("nahJustCall")} vs omc ${vpip("AuntyJam")}`);
   console.log(Object.fromEntries(Object.keys(played).map((n) => [n, Math.round(vpip(n) * 100) + "%"])));
 });
