@@ -139,11 +139,11 @@ export default function LobbyPage() {
           lobby refreshes every 10 s, so it follows the ladder as it goes down. */}
       <div
         className="relative mb-4"
-        // dark wood colour shows if the phone won't play the video (e.g. iPhone Low Power Mode)
-        style={{ aspectRatio: "944 / 272", background: "#3b200f", borderRadius: 6 }}
+        // dark sea-wood colour shows if the phone won't play the video (e.g. iPhone Low Power Mode)
+        style={{ aspectRatio: "944 / 272", background: "#10233a", borderRadius: 6 }}
       >
         <video
-          src="/banners/Bad_Beat_Jack_Pot_1888x544.mp4"
+          src="/banners/Shark_Club_Sea_Jackpot_Gold_Rain.mp4"
           autoPlay
           muted
           loop
@@ -159,7 +159,7 @@ export default function LobbyPage() {
           <div className="text-right">
             <div
               style={{
-                color: "#ffe6aa",
+                color: "#e4cf9e",
                 fontFamily: "Georgia, 'Times New Roman', serif",
                 fontWeight: 700,
                 fontSize: 10,
@@ -192,18 +192,19 @@ export default function LobbyPage() {
             position: absolute;
             left: 0;
             top: 0;
-            color: #7a4e0e;
-            text-shadow: 0 1px 0 #6d440c, 0 2px 0 #5e3a09, 0 3px 0 #4f3007,
-              1px 4px 2px rgba(0, 0, 0, 0.75), 2px 6px 6px rgba(0, 0, 0, 0.6);
+            color: #5a4220;
+            text-shadow: 0 1px 0 #4f3a1c, 0 2px 0 #433118, 0 3px 0 #372813,
+              1px 4px 2px rgba(0, 0, 0, 0.8), 2px 7px 7px rgba(0, 0, 0, 0.65);
           }
           .g3d .front {
             position: relative;
-            background: linear-gradient(180deg, #fff9d6 0%, #ffe48a 22%, #f2bf3c 46%,
-              #b8800f 52%, #f7d468 70%, #fff0b0 84%, #a8700c 100%);
+            /* weathered brass, like the board's title */
+            background: linear-gradient(180deg, #f7e0a2 0%, #dcbb7c 18%, #b8955a 42%,
+              #8f7040 52%, #b08e55 66%, #d2b072 82%, #7d6035 100%);
             -webkit-background-clip: text;
             background-clip: text;
             color: transparent;
-            -webkit-text-stroke: 0.6px rgba(110, 70, 10, 0.9);
+            -webkit-text-stroke: 0.6px rgba(70, 50, 22, 0.9);
           }
         `}</style>
       </div>
