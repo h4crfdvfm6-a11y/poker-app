@@ -783,18 +783,17 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
   };
 }
 
-/** Add to pool + jackpot-cycle collections (top-ups count toward the ladder). */
+/** Add money to the pool. Top-ups don't move the ladder — only played hands do. */
 export async function topUpBbjp(amount: number) {
   if (!Number.isFinite(amount) || amount < 100) {
     throw new Error("BBJP top-up must be at least 100 chips");
   }
   await ensureClubSeeded();
-  const hand = await bumpBbjpCollections(amount);
   await sql(
     `update bbjp_settings
-     set balance = balance + $1, trigger_hand = $2, updated_at = now()
-     where club_id = $3`,
-    [amount, hand, DEFAULT_CLUB_ID],
+     set balance = balance + $1, updated_at = now()
+     where club_id = $2`,
+    [amount, DEFAULT_CLUB_ID],
   );
   await sql(
     "insert into bbjp_topups (id, club_id, amount) values ($1, $2, $3)",
@@ -824,15 +823,19 @@ export async function setBbjpTrigger(_triggerHand: string) {
   return getBbjp();
 }
 
-/** Increment jackpot-cycle collections and return the new ladder hand. */
-export async function bumpBbjpCollections(amount: number, clubId = DEFAULT_CLUB_ID) {
+/**
+ * One more qualifying hand (a pot that paid into the jackpot) this cycle.
+ * `cycle_collections` now counts HANDS, not chips: the ladder moves one step
+ * every 50 of them at any blind level (see bbjp-ladder.ts).
+ */
+export async function bumpBbjpCollections(_fee: number, clubId = DEFAULT_CLUB_ID) {
   const [row] = await sql<{ cycle_collections: string }>(
     `update bbjp_settings
-     set cycle_collections = coalesce(cycle_collections, 0) + $1,
+     set cycle_collections = coalesce(cycle_collections, 0) + 1,
          updated_at = now()
-     where club_id = $2
+     where club_id = $1
      returning cycle_collections`,
-    [amount, clubId],
+    [clubId],
   );
   const collections = num(row?.cycle_collections ?? 0);
   const hand = minimumHandFromCollections(collections);
