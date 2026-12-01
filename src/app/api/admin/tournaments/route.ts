@@ -1,3 +1,4 @@
+import { logAdmin } from "@/lib/admin-audit";
 import { createTournament, listTournaments } from "@/lib/club";
 import { requireAdmin } from "@/lib/session";
 import { assertSameOrigin } from "@/lib/csrf";
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
       gameType,
       rebuyUntilLevel: Number(body.rebuyUntilLevel ?? 0),
     });
+    await logAdmin("Create tournament", `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}`);
     return Response.json({ tournament });
   } catch (error) {
     return Response.json(
