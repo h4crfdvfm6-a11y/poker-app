@@ -1,6 +1,7 @@
 import type { Card } from "./cards";
 import type { GameType } from "./variants";
 import { isOmaha } from "./variants";
+import { ladderValue } from "../bbjp-ladder";
 
 /** Lower score is worse. Returns [category, ...kickers] comparable lexicographically. */
 export type HandScore = number[];
@@ -354,29 +355,14 @@ export function cmpHands(
   return cmpScore(a, b);
 }
 
-/** AAAJJ+ means full house aces over jacks or better (full house A over Q/K, quads, SF). */
+/** Loser's hand is at least the ladder hand (a full house as good or better; quads / SF always). */
 export function meetsBbjpTrigger(score: HandScore, trigger: string): boolean {
   const cat = score[0] ?? -1;
   if (cat > CAT.fullHouse) return true; // quads / SF
   if (cat < CAT.fullHouse) return false;
   const trip = score[1] ?? 0;
   const pair = score[2] ?? 0;
-  const map: Record<string, [number, number]> = {
-    AAA22: [14, 2],
-    AAA33: [14, 3],
-    AAA44: [14, 4],
-    AAA55: [14, 5],
-    AAA66: [14, 6],
-    AAA77: [14, 7],
-    AAA88: [14, 8],
-    AAA99: [14, 9],
-    AAA1010: [14, 10],
-    AAATT: [14, 10],
-    AAAJJ: [14, 11],
-    AAAQQ: [14, 12],
-    AAAKK: [14, 13],
-  };
-  const need = map[trigger] ?? [14, 13];
+  const need = ladderValue(trigger);
   if (trip > need[0]) return true;
   if (trip < need[0]) return false;
   return pair >= need[1];

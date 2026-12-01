@@ -6,6 +6,7 @@ import {
   bestOmaha,
   bestOmahaLow,
   cmpScoreShortDeck,
+  evaluateFive,
   evaluateFiveShortDeck,
   handName,
   meetsBbjpTrigger,
@@ -68,4 +69,15 @@ test("premium and hand display", () => {
   assert.equal(detectPremium([C("As"), C("Kh")]), "AK");
   const made = describeMadeHand(["As", "Ah"], ["Kd", "Kc", "2s"], "NLH");
   assert.equal(made?.label, "TWO PAIR");
+});
+
+test("BBJP ladder: full houses below Aces full, quads always", () => {
+  const kkkaa = evaluateFive([C("Kh"), C("Kd"), C("Kc"), C("Ah"), C("Ad")]);
+  const aaa22 = evaluateFive([C("Ah"), C("Ad"), C("Ac"), C("2h"), C("2d")]);
+  const quads = evaluateFive([C("2h"), C("2d"), C("2c"), C("2s"), C("Ad")]);
+  assert.equal(meetsBbjpTrigger(kkkaa, "AAA22"), false);
+  assert.equal(meetsBbjpTrigger(kkkaa, "KKKAA"), true);
+  assert.equal(meetsBbjpTrigger(aaa22, "AAA1010"), false);
+  assert.equal(meetsBbjpTrigger(aaa22, "22233"), true);
+  assert.equal(meetsBbjpTrigger(quads, "AAAKK"), true);
 });
