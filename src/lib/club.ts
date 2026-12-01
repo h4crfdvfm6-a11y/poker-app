@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { HANDS_PER_STEP, LADDER, minimumHandFromCollections } from "./bbjp-ladder";
+import { LADDER, handFromBalance, ladderIndex } from "./bbjp-ladder";
 import { sql, withTransaction } from "./db";
 import { id } from "./ids";
 import {
@@ -761,19 +761,39 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
     rake_share_pct: string;
     club_rake_percent: string | null;
     club_rake_cap_bb: string | null;
+    drop_every: string;
+    ladder_base_idx: number;
+    ladder_base_balance: string;
   }>(
     `select balance, enabled, trigger_hand, coalesce(cycle_collections, 0) as cycle_collections,
-            frozen, frozen_hand, rake_share_pct, club_rake_percent, club_rake_cap_bb
+            frozen, frozen_hand, rake_share_pct, club_rake_percent, club_rake_cap_bb,
+            drop_every, ladder_base_idx, ladder_base_balance
      from bbjp_settings where club_id = $1`,
     [clubId],
   );
   const collections = num(row?.cycle_collections ?? 0);
   // new hands take the admin's jackpot share of the rake (see engine takeFees)
   setDefaultBbjpRakeShare(num(row?.rake_share_pct ?? 25));
-  // frozen: the admin holds the ladder on a hand of their choice
+  if (row && Number(row.ladder_base_idx) < 0) {
+    // first read after the switch to the jackpot-driven ladder: start from today's hand
+    row.ladder_base_idx = ladderIndex(row.trigger_hand);
+    await sql(`update bbjp_settings set ladder_base_idx = $1 where club_id = $2`, [
+      row.ladder_base_idx,
+      clubId,
+    ]);
+  }
+  const dropEvery = num(row?.drop_every ?? 50) || 50;
+  // frozen: the admin holds the ladder on a hand of their choice (money keeps adding)
   const frozen = Boolean(row?.frozen && row.frozen_hand);
-  const minimumHand = frozen ? row!.frozen_hand! : minimumHandFromCollections(collections);
-  // Keep stored trigger aligned with the collections ladder.
+  const minimumHand = frozen
+    ? row!.frozen_hand!
+    : handFromBalance(
+        num(row?.balance ?? 0),
+        dropEvery,
+        Number(row?.ladder_base_idx ?? 0),
+        num(row?.ladder_base_balance ?? 0),
+      );
+  // Keep the stored trigger aligned with the jackpot ladder.
   if (row && row.trigger_hand !== minimumHand) {
     await sql(
       `update bbjp_settings set trigger_hand = $1, updated_at = now() where club_id = $2`,
@@ -791,6 +811,16 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
     cycle_collections: collections,
     minimum_hand: minimumHand,
     frozen,
+    /** the losing hand drops one level for every this many chips in the jackpot */
+    drop_every: dropEvery,
+    /** chips still to go into the jackpot before the hand drops one more level */
+    next_drop_in: frozen
+      ? null
+      : (() => {
+          const extra = Math.max(0, num(row?.balance ?? 0) - num(row?.ladder_base_balance ?? 0));
+          const done = extra > 0 ? Math.floor((extra - 1e-9) / dropEvery) : 0;
+          return Math.round(((done + 1) * dropEvery - extra) * 100) / 100;
+        })(),
     /** % of the rake that goes into the jackpot */
     rake_share_pct: num(row?.rake_share_pct ?? 25),
     /** last rake set for all cash tables from the BBJP tab (null = never set) */
@@ -800,15 +830,19 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
   };
 }
 
-/** Add money to the pool. Top-ups don't move the ladder — only played hands do. */
+/** Add money to the pool. Top-ups don't move the ladder — only money from pots does. */
 export async function topUpBbjp(amount: number) {
   if (!Number.isFinite(amount) || amount < 100) {
     throw new Error("BBJP top-up must be at least 100 chips");
   }
   await ensureClubSeeded();
   await sql(
+    // A top-up adds money but doesn't make the hand drop: the ladder counts
+    // from the new total (ladder_base_balance moves up by the same amount).
     `update bbjp_settings
-     set balance = balance + $1, updated_at = now()
+     set balance = balance + $1,
+         ladder_base_balance = ladder_base_balance + $1,
+         updated_at = now()
      where club_id = $2`,
     [amount, DEFAULT_CLUB_ID],
   );
@@ -836,8 +870,8 @@ export async function setBbjpEnabled(enabled: boolean) {
 }
 
 /**
- * Admin picks the losing hand. The ladder carries on dropping from that step
- * (every 50 qualifying hands) unless it is frozen.
+ * Admin picks the losing hand. Unless frozen, it carries on dropping from that
+ * hand: one level for every `drop_every` chips added to the jackpot from now.
  */
 export async function setBbjpTrigger(triggerHand: string) {
   const idx = LADDER.findIndex((s) => s.label === triggerHand);
@@ -845,12 +879,30 @@ export async function setBbjpTrigger(triggerHand: string) {
   await ensureClubSeeded();
   await sql(
     `update bbjp_settings
-     set cycle_collections = $1,
+     set ladder_base_idx = $1,
+         ladder_base_balance = balance,
          trigger_hand = $2,
          frozen_hand = case when frozen then $2 else frozen_hand end,
          updated_at = now()
      where club_id = $3`,
-    [idx === 0 ? 0 : idx * HANDS_PER_STEP + 1, triggerHand, DEFAULT_CLUB_ID],
+    [idx, triggerHand, DEFAULT_CLUB_ID],
+  );
+  return getBbjp();
+}
+
+/** How many chips in the jackpot make the losing hand drop one level. */
+export async function setBbjpDropEvery(amount: number) {
+  if (!Number.isFinite(amount) || amount < 1 || amount > 1_000_000) {
+    throw new Error("Enter how many chips make it drop a level (1 or more)");
+  }
+  await ensureClubSeeded();
+  // keep today's hand; the new size counts from the jackpot as it is now
+  const current = await getBbjp();
+  await sql(
+    `update bbjp_settings
+     set drop_every = $1, ladder_base_idx = $2, ladder_base_balance = balance, updated_at = now()
+     where club_id = $3`,
+    [amount, ladderIndex(current.minimum_hand), DEFAULT_CLUB_ID],
   );
   return getBbjp();
 }
@@ -859,13 +911,16 @@ export async function setBbjpTrigger(triggerHand: string) {
 export async function setBbjpFrozen(frozen: boolean) {
   await ensureClubSeeded();
   const current = await getBbjp();
+  // Unfreezing carries on from the frozen hand, counting from the jackpot as it is now.
   await sql(
     `update bbjp_settings
      set frozen = $1,
          frozen_hand = case when $1 then $2 else null end,
+         ladder_base_idx = case when $1 then ladder_base_idx else $3 end,
+         ladder_base_balance = case when $1 then ladder_base_balance else balance end,
          updated_at = now()
-     where club_id = $3`,
-    [frozen, current.minimum_hand, DEFAULT_CLUB_ID],
+     where club_id = $4`,
+    [frozen, current.minimum_hand, ladderIndex(current.minimum_hand), DEFAULT_CLUB_ID],
   );
   return getBbjp();
 }
@@ -906,33 +961,41 @@ export async function setBbjpRake(input: {
 }
 
 /**
- * One more qualifying hand (a pot that paid into the jackpot) this cycle.
- * `cycle_collections` now counts HANDS, not chips: the ladder moves one step
- * every 50 of them at any blind level (see bbjp-ladder.ts).
+ * A pot paid `fee` into the jackpot. Returns the losing hand once that fee is in:
+ * one level down for every `drop_every` chips paid in (see bbjp-ladder.ts).
+ * `cycle_collections` still counts the hands, for information only.
  */
 export async function bumpBbjpCollections(
-  _fee: number,
+  fee: number,
   clubId = DEFAULT_CLUB_ID,
-  /** false for small pots: they add money but don't move the ladder */
+  /** false for small pots (only counted, the ladder follows the jackpot amount) */
   counts = true,
 ) {
   const [row] = await sql<{
-    cycle_collections: string;
+    balance: string;
     frozen: boolean;
     frozen_hand: string | null;
+    drop_every: string;
+    ladder_base_idx: number;
+    ladder_base_balance: string;
   }>(
     `update bbjp_settings
      set cycle_collections = coalesce(cycle_collections, 0) + $2,
          updated_at = now()
      where club_id = $1
-     returning cycle_collections, frozen, frozen_hand`,
+     returning balance, frozen, frozen_hand, drop_every, ladder_base_idx, ladder_base_balance`,
     [clubId, counts ? 1 : 0],
   );
-  const collections = num(row?.cycle_collections ?? 0);
+  // the hand for the jackpot once this fee is in it (the caller adds the fee next)
   const hand =
     row?.frozen && row.frozen_hand
       ? row.frozen_hand
-      : minimumHandFromCollections(collections);
+      : handFromBalance(
+          num(row?.balance ?? 0) + (Number(fee) || 0),
+          num(row?.drop_every ?? 50),
+          Math.max(0, Number(row?.ladder_base_idx ?? 0)),
+          num(row?.ladder_base_balance ?? 0),
+        );
   await sql(
     `update bbjp_settings set trigger_hand = $1 where club_id = $2`,
     [hand, clubId],
@@ -948,6 +1011,8 @@ export async function resetBbjpCollectionsCycle(clubId = DEFAULT_CLUB_ID) {
   await sql(
     `update bbjp_settings
      set cycle_collections = 0,
+         ladder_base_idx = 0,
+         ladder_base_balance = 0,
          trigger_hand = case when frozen and frozen_hand is not null then frozen_hand else $1 end,
          updated_at = now()
      where club_id = $2`,
