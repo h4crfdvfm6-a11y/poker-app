@@ -1,4 +1,11 @@
-import { getBbjp, setBbjpEnabled, setBbjpTrigger, topUpBbjp } from "@/lib/club";
+import {
+  getBbjp,
+  setBbjpEnabled,
+  setBbjpFrozen,
+  setBbjpRake,
+  setBbjpTrigger,
+  topUpBbjp,
+} from "@/lib/club";
 import { requireAdmin } from "@/lib/session";
 import { assertSameOrigin } from "@/lib/csrf";
 
@@ -14,9 +21,12 @@ export async function POST(request: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "topup" | "enable" | "disable" | "trigger";
+    action?: "topup" | "enable" | "disable" | "trigger" | "freeze" | "unfreeze" | "rake";
     amount?: number;
     triggerHand?: string;
+    rakePercent?: number;
+    rakeCapBb?: number;
+    sharePct?: number;
   };
   try {
     if (body.action === "topup") {
@@ -30,6 +40,18 @@ export async function POST(request: Request) {
     }
     if (body.action === "trigger" && body.triggerHand) {
       return Response.json(await setBbjpTrigger(body.triggerHand));
+    }
+    if (body.action === "freeze" || body.action === "unfreeze") {
+      return Response.json(await setBbjpFrozen(body.action === "freeze"));
+    }
+    if (body.action === "rake") {
+      return Response.json(
+        await setBbjpRake({
+          rakePercent: Number(body.rakePercent),
+          rakeCapBb: Number(body.rakeCapBb),
+          sharePct: Number(body.sharePct),
+        }),
+      );
     }
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch (error) {

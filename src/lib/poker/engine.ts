@@ -40,6 +40,8 @@ export type HandResult = {
   winners: Array<{ seat: number; amount: number; hand?: string }>;
   rake: number;
   bbjpFee: number;
+  /** pot of 10 big blinds or more: counts towards the jackpot ladder */
+  bbjpQualified?: boolean;
   bbjpHit?: {
     loserSeat: number;
     winnerSeat: number;
@@ -72,6 +74,11 @@ export type EngineState = {
   rakeCapBb: number;
   bbjpEnabled: boolean;
   bbjpTrigger: string;
+  /**
+   * % of the rake that goes into the Bad Beat Jackpot (admin setting).
+   * Missing on hands dealt before this setting existed: old fixed ½ BB fee.
+   */
+  bbjpRakeShare?: number;
   dealtIn: number[];
   endedAt: number | null;
   gameType: GameType;
@@ -273,6 +280,7 @@ function finishUncontested(state: EngineState) {
     winners: [{ seat: winner.seat, amount: net }],
     rake,
     bbjpFee,
+    bbjpQualified: state.bbjpEnabled && pot >= state.bb * 10,
   };
   state.street = "showdown";
   state.toAct = null;
@@ -282,12 +290,27 @@ function finishUncontested(state: EngineState) {
 
 function takeFees(state: EngineState, pot: number) {
   let remaining = pot;
+  const cap = state.rakeCapBb * state.bb;
+  if (state.bbjpRakeShare != null) {
+    // Rake = table % of the pot, capped at the table's big-blind cap. The admin's
+    // jackpot share of that rake goes to the Bad Beat Jackpot; the rest is club rake.
+    const totalRake = Math.min(
+      remaining,
+      Math.min(cap, Math.floor(remaining * (state.rakePercent / 100) * 100) / 100),
+    );
+    const share = Math.max(0, Math.min(100, state.bbjpRakeShare));
+    const bbjpFee = state.bbjpEnabled
+      ? Math.floor(totalRake * (share / 100) * 100) / 100
+      : 0;
+    remaining -= totalRake;
+    return { net: Math.max(0, remaining), rake: totalRake - bbjpFee, bbjpFee };
+  }
+  // older hands: fixed ½ big blind from pots of 10 big blinds or more
   let bbjpFee = 0;
   if (state.bbjpEnabled && pot >= state.bb * 10) {
     bbjpFee = Math.min(remaining, Math.round(state.bb * 0.5 * 100) / 100);
     remaining -= bbjpFee;
   }
-  const cap = state.rakeCapBb * state.bb;
   const rake = Math.min(
     remaining,
     Math.min(cap, Math.floor(remaining * (state.rakePercent / 100) * 100) / 100),
@@ -416,6 +439,7 @@ function showdown(state: EngineState) {
     winners: [...merged.values()],
     rake: totalRake,
     bbjpFee: totalBbjpFee,
+    bbjpQualified: state.bbjpEnabled && totalPot(state) >= state.bb * 10,
   };
 
   // BBJP hit detection
@@ -476,6 +500,8 @@ export function startHand(
     rakeCapBb: number;
     bbjpEnabled: boolean;
     bbjpTrigger: string;
+    /** % of the rake that goes to the Bad Beat Jackpot */
+    bbjpRakeShare?: number;
     gameType?: GameType;
     /** Optional Squid ante taken after blinds / bomb ante. */
     squidAnte?: number;
@@ -521,6 +547,7 @@ export function startHand(
     rakeCapBb: opts.rakeCapBb,
     bbjpEnabled: opts.bbjpEnabled,
     bbjpTrigger: opts.bbjpTrigger,
+    bbjpRakeShare: opts.bbjpRakeShare,
     dealtIn: [],
     endedAt: null,
     gameType,
