@@ -6,6 +6,7 @@ import { LobbyWater } from "../lobby-water";
 import { LobbyTournaments, type LobbyTournament } from "./lobby-tournaments";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isGameType } from "@/lib/poker/variants";
+import { ladderName } from "@/lib/bbjp-ladder";
 
 type LobbyData = {
   leaving?: number;
@@ -57,6 +58,11 @@ export default function LobbyPage() {
 
   useEffect(() => {
     void load();
+    // keep the jackpot amount and its minimum hand up to date while the lobby is open
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 10_000);
+    return () => clearInterval(t);
   }, [load]);
 
   // a table you just left was mid-hand: your chips come back when it ends
@@ -117,22 +123,60 @@ export default function LobbyPage() {
         </div>
       </div>
 
-      <div className="bbjp-panel mb-4 flex items-center justify-between px-4 py-3">
-        <div>
-          <div className="bbjp-label text-xs uppercase tracking-wider">
-            Bad Beat Jackpot
-          </div>
-          <div className="brand bbjp-amount text-2xl">
+      {/* Bad Beat Jackpot: the owner's wooden banner video, with the jackpot and the
+          current minimum hand under it (the lobby refreshes every 10 s, so it follows
+          the ladder as it goes down) */}
+      <div
+        className="mb-4 overflow-hidden"
+        style={{ borderRadius: 14, border: "2px solid #c9a048", background: "#2a160b" }}
+      >
+        <video
+          src="/banners/bbjp-banner.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-label="Bad Beat Jackpot"
+          style={{ display: "block", width: "100%", aspectRatio: "944 / 148" }}
+        />
+        <div
+          className="flex items-center justify-between gap-3 px-3 py-2"
+          style={{
+            borderTop: "2px solid #c9a048",
+            background:
+              "linear-gradient(180deg, #5a3218 0%, #3b200f 55%, #2a160b 100%)",
+            fontFamily: "Georgia, 'Times New Roman', serif",
+          }}
+        >
+          <div
+            style={{
+              color: "#ffd666",
+              fontWeight: 800,
+              fontSize: "clamp(20px, 6.5vw, 30px)",
+              textShadow: "0 2px 3px rgba(0,0,0,0.7)",
+              lineHeight: 1.1,
+            }}
+          >
             {money(data.bbjp.balance)}
           </div>
-        </div>
-        <div className="bbjp-meta text-right text-xs">
-          <div>{data.bbjp.enabled ? "Live" : "Off"}</div>
-          <div>
-            Min {data.bbjp.minimum_hand || data.bbjp.trigger_hand}
-          </div>
-          <div>
-            Cycle {money(data.bbjp.cycle_collections ?? 0)}
+          <div
+            className="text-right"
+            style={{
+              color: "#ffe6aa",
+              fontWeight: 700,
+              fontSize: "clamp(12px, 3.6vw, 16px)",
+              textShadow: "0 1px 2px rgba(0,0,0,0.7)",
+              lineHeight: 1.25,
+            }}
+          >
+            {data.bbjp.enabled ? (
+              <>
+                <div style={{ fontSize: "0.78em", opacity: 0.8 }}>Losing hand needed</div>
+                {ladderName(data.bbjp.minimum_hand || data.bbjp.trigger_hand)} or better
+              </>
+            ) : (
+              "Off"
+            )}
           </div>
         </div>
       </div>
