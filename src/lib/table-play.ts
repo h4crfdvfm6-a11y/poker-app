@@ -32,7 +32,7 @@ import {
   type OfcPlacement,
   type OfcState,
 } from "./poker/ofc";
-import { PROFILES, botThinkMs, decideBotAction, pickBotPersona, styleForBot } from "./poker/bots";
+import { PROFILES, botDecisionMs, decideBotAction, ofcBotDecisionMs, pickBotPersona } from "./poker/bots";
 import { describeMadeHand } from "./poker/hand-display";
 import {
   isAllInOrFold,
@@ -342,15 +342,18 @@ async function readRuntime(tableId: string) {
     phase: string;
     settled_hand_no: number;
     state_json: string;
+    idle_ms: string | number | null;
   }>(
-    "select hand_no, button_seat, version, phase, settled_hand_no, state_json from table_runtime where table_id = $1",
+    `select hand_no, button_seat, version, phase, settled_hand_no, state_json,
+            extract(epoch from (now() - updated_at)) * 1000 as idle_ms
+     from table_runtime where table_id = $1`,
     [tableId],
   );
   const state =
     row.state_json && row.state_json !== "{}"
       ? (JSON.parse(row.state_json) as RuntimeState)
       : null;
-  return { ...row, state };
+  return { ...row, idleMs: Number(row.idle_ms ?? 0), state };
 }
 
 async function writeRuntime(
@@ -873,19 +876,14 @@ async function maybeRunBots(
     if (!state || state.toAct == null || state.street === "showdown") break;
     const actor = state.seats.find((s) => s.seat === state.toAct);
     if (!actor?.isBot) break;
-    // Natural delay so bots don't snap-act; personality drives timing.
-    const expectedVersion = current.version;
-    const delay = Math.min(botThinkMs(styleForBot(actor.memberId, actor.name)), 400);
-    await new Promise((r) => setTimeout(r, delay));
-    // Another poller may have acted during the delay.
-    current = await readRuntime(tableId);
-    if (
-      current.version !== expectedVersion ||
-      !current.state ||
-      current.state.toAct !== actor.seat
-    ) {
-      break;
-    }
+    // Think like a person: the bot only acts once its thinking time has passed
+    // since the table last changed. Nobody sleeps on the server; a later poll
+    // (every ~1 s) acts when the time is up, and all polls agree on the time.
+    const key = `${tableId}:${state.handNo}:${actor.seat}:${current.version}`;
+    const thinkMs = isOfcState(state)
+      ? ofcBotDecisionMs(key)
+      : botDecisionMs(state as EngineState, actor.seat, key);
+    if (current.idleMs < thinkMs) break;
     if (isOfcState(current.state)) {
       const decision = decideOfcBot(current.state, actor.seat);
       const next = applyOfcSet(
