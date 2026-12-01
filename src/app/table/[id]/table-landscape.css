@@ -460,12 +460,14 @@
   font-size: 17px;
   box-shadow: 0 5px 12px #0008;
 }
-.cs-show-card {
+/* .cs-room prefix: the table's general "button { color: inherit }" rule made
+   black suits (clubs, spades) white on white, so the SHOW button looked blank */
+.cs-room .cs-show-card {
   background: #fff;
   color: #111;
   font-family: Georgia, "Times New Roman", serif;
 }
-.cs-show-card.red { color: #c8102e; }
+.cs-room .cs-show-card.red { color: #c8102e; }
 .cs-show-card.on { border-color: #ffd34d; box-shadow: 0 0 10px rgba(255, 211, 77, 0.8); }
 .cs-show-all {
   background: linear-gradient(#1f6fd1, #124b93);
