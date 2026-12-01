@@ -1,5 +1,6 @@
 import {
   getBbjp,
+  setBbjpDropEvery,
   setBbjpEnabled,
   setBbjpFrozen,
   setBbjpRake,
@@ -21,12 +22,13 @@ export async function POST(request: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
   const body = (await request.json().catch(() => ({}))) as {
-    action?: "topup" | "enable" | "disable" | "trigger" | "freeze" | "unfreeze" | "rake";
+    action?: "topup" | "enable" | "disable" | "trigger" | "freeze" | "unfreeze" | "rake" | "dropEvery";
     amount?: number;
     triggerHand?: string;
     rakePercent?: number;
     rakeCapBb?: number;
     sharePct?: number;
+    dropEvery?: number;
   };
   try {
     if (body.action === "topup") {
@@ -43,6 +45,9 @@ export async function POST(request: Request) {
     }
     if (body.action === "freeze" || body.action === "unfreeze") {
       return Response.json(await setBbjpFrozen(body.action === "freeze"));
+    }
+    if (body.action === "dropEvery") {
+      return Response.json(await setBbjpDropEvery(Number(body.dropEvery)));
     }
     if (body.action === "rake") {
       return Response.json(

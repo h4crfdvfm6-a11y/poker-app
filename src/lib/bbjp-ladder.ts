@@ -1,6 +1,10 @@
 /**
  * Bad Beat Jackpot ladder.
  *
+ * ONLINE (what the app uses now): the hand drops one level for every
+ * `drop_every` chips that go into the jackpot from pots — see handFromBalance.
+ * The hands-based version below is kept for reference (live game).
+ *
  * The minimum losing hand starts at Aces full of Kings and moves ONE step down
  * every 50 qualifying hands (pots of 10 big blinds or more, the ones that pay
  * into the jackpot) since the jackpot was last won — the same speed at every
@@ -79,14 +83,50 @@ export function ladderName(label: string): string {
   return `${name[trip]![0]} full of ${name[pair]![1]}`;
 }
 
-export function bbjpLadderBands(): Array<{
+/**
+ * Online ladder: the losing hand drops one level for every `dropEvery` chips that
+ * go into the jackpot (the admin sets it). `baseIdx` / `baseBalance` remember where
+ * the admin last set or unfroze it, so it carries on from there: e.g. set to KKKAA
+ * when the jackpot holds 3,000 with dropEvery 50, it stays KKKAA up to 3,050, then
+ * KKKQQ up to 3,100, and so on.
+ */
+export function handFromBalance(
+  balance: number,
+  dropEvery: number,
+  baseIdx = 0,
+  baseBalance = 0,
+): BbjpLadderHand {
+  const step = Math.max(1, Number(dropEvery) || 50);
+  const extra = Math.max(0, (Number(balance) || 0) - (Number(baseBalance) || 0));
+  const drops = extra > 0 ? Math.floor((extra - 1e-9) / step) : 0;
+  const idx = Math.min(LADDER.length - 1, Math.max(0, Math.floor(baseIdx)) + drops);
+  return LADDER[idx]!.label;
+}
+
+/** Position of a hand on the ladder (0 = AAAKK). */
+export function ladderIndex(label: string | null | undefined): number {
+  if (!label) return 0;
+  const i = LADDER.findIndex((s) => s.label === label);
+  if (i >= 0) return i;
+  try {
+    const [trip, pair] = ladderValue(label);
+    const j = LADDER.findIndex((s) => s.trip === trip && s.pair === pair);
+    return j < 0 ? 0 : j;
+  } catch {
+    return 0;
+  }
+}
+
+/** The ladder in jackpot chips added, starting at AAAKK. */
+export function bbjpLadderBands(dropEvery = 50): Array<{
   min: number;
   max: number | null;
   hand: BbjpLadderHand;
 }> {
+  const step = Math.max(1, Number(dropEvery) || 50);
   return LADDER.map((s, i) => ({
-    min: i === 0 ? 0 : i * HANDS_PER_STEP + 1,
-    max: i === LADDER.length - 1 ? null : (i + 1) * HANDS_PER_STEP,
+    min: i * step,
+    max: i === LADDER.length - 1 ? null : (i + 1) * step,
     hand: s.label,
   }));
 }
