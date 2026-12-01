@@ -8,6 +8,7 @@ import {
   maxSeatsFor,
   type GameType,
 } from "./poker/variants";
+import { setDefaultBbjpRakeShare } from "./poker/engine";
 import { ensureOnce, hasColumns } from "./schema-once";
 import { ensureRebuySchema } from "./tournament-rebuy";
 import { ensureTablePlaySchema } from "./table-schema";
@@ -767,6 +768,8 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
     [clubId],
   );
   const collections = num(row?.cycle_collections ?? 0);
+  // new hands take the admin's jackpot share of the rake (see engine takeFees)
+  setDefaultBbjpRakeShare(num(row?.rake_share_pct ?? 25));
   // frozen: the admin holds the ladder on a hand of their choice
   const frozen = Boolean(row?.frozen && row.frozen_hand);
   const minimumHand = frozen ? row!.frozen_hand! : minimumHandFromCollections(collections);
