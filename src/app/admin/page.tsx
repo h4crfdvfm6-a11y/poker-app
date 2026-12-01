@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BrandMark } from "../brand-mark";
+import { HANDS_PER_STEP, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
 import { TournamentsPanel } from "./tournaments-panel";
 
 type Overview = {
@@ -739,8 +740,8 @@ export default function AdminPage() {
               {bbjp.minimum_hand || bbjp.trigger_hand}
             </p>
             <p className="bbjp-meta mt-1 text-sm">
-              Cycle collections {money(bbjp.cycle_collections ?? 0)} (ladder, not
-              balance)
+              Qualifying hands since last win: {bbjp.cycle_collections ?? 0} (the
+              ladder moves 1 step every {HANDS_PER_STEP})
             </p>
             <div className="mt-4 flex gap-2">
               {bbjp.enabled ? (
@@ -770,8 +771,8 @@ export default function AdminPage() {
           >
             <h2 className="brand text-xl">Top up BBJP</h2>
             <p className="text-sm text-[var(--muted)]">
-              Minimum 100 chips. Top-ups raise the pool and the collections
-              ladder. After an award the ladder resets toward AAAKK.
+              Minimum 100 chips. Top-ups add to the pool only; they don&apos;t
+              move the ladder. After a jackpot win the ladder resets to AAAKK.
             </p>
             <input
               className="field"
@@ -785,21 +786,18 @@ export default function AdminPage() {
           </form>
 
           <div className="panel p-4">
-            <h2 className="brand mb-2 text-xl">Collections ladder</h2>
+            <h2 className="brand mb-2 text-xl">Jackpot ladder</h2>
             <p className="mb-3 text-sm text-[var(--muted)]">
-              Minimum losing hand follows jackpot-cycle collections (£50 bands).
-              Current: {bbjp.minimum_hand || bbjp.trigger_hand}
+              The minimum losing hand drops 1 step every {HANDS_PER_STEP} qualifying
+              hands (pots of 10 big blinds or more), through every full house down
+              to 22233, until someone wins. Current:{" "}
+              {ladderName(bbjp.minimum_hand || bbjp.trigger_hand)}
             </p>
-            <div className="grid gap-1 text-sm">
-              {[
-                ["0–50", "AAAKK"],
-                ["51–100", "AAAQQ"],
-                ["101–150", "AAAJJ"],
-                ["151–200", "AAA1010"],
-                ["201–250", "AAA99"],
-                ["251–300", "AAA88"],
-                ["…", "down to AAA22"],
-              ].map(([band, hand]) => (
+            <div className="grid gap-1 text-sm" style={{ maxHeight: 260, overflowY: "auto" }}>
+              {bbjpLadderBands().map(({ min, max, hand }) => [
+                max == null ? `${min}+` : `${min}–${max} hands`,
+                hand,
+              ]).map(([band, hand]) => (
                 <div
                   key={band}
                   className={`flex justify-between rounded-lg px-3 py-2 ${
@@ -809,7 +807,7 @@ export default function AdminPage() {
                   }`}
                 >
                   <span className="text-[var(--muted)]">{band}</span>
-                  <span className="font-semibold">{hand}</span>
+                  <span className="font-semibold">{ladderName(hand)}</span>
                 </div>
               ))}
             </div>
