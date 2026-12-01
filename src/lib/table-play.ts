@@ -1144,43 +1144,53 @@ export async function sitAtTable(
       );
     }
   }
-  const already = await sql<SeatRow>(
-    `select * from table_seats where table_id = $1 and member_id = $2`,
-    [tableId, memberId],
-  );
-  if (already.length) throw new Error("Already seated");
 
-  const [member] = await sql<{ display_name: string; chip_balance: string }>(
-    `select display_name, chip_balance from members where id = $1`,
-    [memberId],
-  );
-  if (!member) throw new Error("Player not found");
-  if (num(member.chip_balance) < buyIn)
-    throw new Error("Not enough club chips");
-
-  // Debit first, then claim the seat already funded. Never leave a stack=0
-  // "pending" seat that close can wipe while buy-in is still in flight.
-  await sendChips(memberId, -buyIn, `table_buyin:${tableId}`);
-  const claimed = await sql<SeatRow>(
-    `update table_seats s
-     set member_id = $3,
-         display_name = $4,
-         stack = $5,
-         is_bot = false,
-         sitting_out = false
-     from cash_tables t
-     where s.table_id = $1
-       and s.seat_no = $2
-       and s.member_id is null
-       and t.id = s.table_id
-       and t.status = 'open'
-     returning s.*`,
-    [tableId, seatNo, memberId, member.display_name, buyIn],
-  );
-  if (!claimed.length) {
-    await sendChips(memberId, buyIn, `table_buyin_refund:${tableId}`);
-    throw new Error("Seat taken");
-  }
+  // All or nothing, in one database transaction: either the seat is taken AND the
+  // club chips are paid (with a ledger line), or nothing changes at all. Locking the
+  // table row makes two taps / two phones queue up, so a player can never sit twice
+  // or pay twice, and a crash can never leave chips taken without a seat.
+  await withTransaction(async (q) => {
+    const [open] = await q<{ status: string }>(
+      "select status from cash_tables where id = $1 for update",
+      [tableId],
+    );
+    if (!open || open.status !== "open") throw new Error("Table not open");
+    const [rt] = await q<{ phase: string }>(
+      "select phase from table_runtime where table_id = $1 for update",
+      [tableId],
+    );
+    if (rt?.phase === "hand") throw new Error("Wait for the hand to finish");
+    const already = await q(
+      "select 1 from table_seats where table_id = $1 and member_id = $2",
+      [tableId, memberId],
+    );
+    if (already.length) throw new Error("Already seated");
+    const [member] = await q<{ display_name: string; chip_balance: string; club_id: string }>(
+      "select display_name, chip_balance, club_id from members where id = $1 for update",
+      [memberId],
+    );
+    if (!member) throw new Error("Player not found");
+    if (num(member.chip_balance) < buyIn) throw new Error("Not enough club chips");
+    const claimed = await q(
+      `update table_seats
+       set member_id = $3, display_name = $4, stack = $5, is_bot = false, sitting_out = false
+       where table_id = $1 and seat_no = $2 and member_id is null
+       returning seat_no`,
+      [tableId, seatNo, memberId, member.display_name, buyIn],
+    );
+    if (!claimed.length) throw new Error("Seat taken");
+    const paid = await q(
+      `update members set chip_balance = chip_balance - $2
+       where id = $1 and chip_balance >= $2 returning id`,
+      [memberId, buyIn],
+    );
+    if (!paid.length) throw new Error("Not enough club chips");
+    await q(
+      `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+       values ($1, $2, $3, $4, $5, 'player')`,
+      [id("led"), member.club_id || DEFAULT_CLUB_ID, memberId, -buyIn, `table_buyin:${tableId}`],
+    );
+  });
 
   return getTableView(tableId, memberId);
 }
@@ -1221,72 +1231,94 @@ export async function leaveTable(tableId: string, memberId: string) {
   ) {
     throw new Error("Wait for the hand to finish");
   }
-  // Capture pre-clear stack/is_bot — RETURNING * after SET would always be 0/false.
-  const claimed = await sql<{
-    stack: string | number;
-    is_bot: boolean;
-    seat_no: number;
-  }>(
-    `with old as (
-       select table_id, seat_no, member_id, stack, is_bot
-       from table_seats
-       where table_id = $1 and member_id = $2
-     ),
-     upd as (
-       update table_seats t
-       set member_id = null, display_name = '', stack = 0, is_bot = false, sitting_out = false
-       from old
-       where t.table_id = old.table_id
-         and t.seat_no = old.seat_no
-         and t.member_id = old.member_id
-       returning t.seat_no
-     )
-     select old.stack, old.is_bot, old.seat_no
-     from old
-     join upd on upd.seat_no = old.seat_no`,
-    [tableId, memberId],
-  );
-  if (!claimed.length) throw new Error("Not seated");
-  const seat = claimed[0]!;
-  const stateSeat = runtime.state?.seats.find((s) => s.memberId === memberId);
-  const stateStack = Number(stateSeat?.stack ?? 0);
-  const stack = Math.max(num(seat.stack), stateStack);
-  const wasBot = seat.is_bot;
   const isTournament = table.format === "tournament";
-  // Tournament chips are not club chips — leaving forfeits the stack.
-  if (!isTournament && !wasBot && stack > 0) {
-    await sendChips(memberId, stack, `table_cashout:${tableId}`);
-  }
-  // Bot stacks return to the club AI float — never cash out to a player.
-  if (!isTournament && wasBot && stack > 0) {
-    await creditBotFloat(stack, `bot_cashout:${tableId}`);
-  }
-  // Drop the leaver from showdown state so closeTable cannot refund them again.
-  if (runtime.state?.street === "showdown" && stateSeat) {
-    stateSeat.stack = 0;
-    stateSeat.memberId = "";
-    if (!isOfcState(runtime.state)) {
-      const holdemSeat = stateSeat as EngineState["seats"][number];
-      holdemSeat.bet = 0;
-      holdemSeat.sittingOut = true;
-      holdemSeat.hole = [];
-    } else {
-      const ofcSeat = stateSeat as OfcState["seats"][number];
-      ofcSeat.front = [];
-      ofcSeat.middle = [];
-      ofcSeat.back = [];
-    }
-    await sql(
-      `update table_runtime r
-       set state_json = $2, updated_at = now()
-       from cash_tables t
-       where r.table_id = $1
-         and t.id = r.table_id
-         and t.status = 'open'
-         and r.hand_no = $3
-         and r.phase = 'showdown'`,
-      [tableId, JSON.stringify(runtime.state), runtime.state.handNo],
+  // All or nothing, in one database transaction, with the table and its hand
+  // locked: check no hand is running, empty the seat, pay the chips back (with a
+  // ledger line) and drop the player from the finished hand. Two taps can never
+  // pay twice, a crash can never empty the seat without paying, and the version
+  // bump stops a next deal that was being prepared at the same moment from
+  // dealing the player in after they left.
+  const out = await withTransaction(async (q) => {
+    await q("select id from cash_tables where id = $1 for update", [tableId]);
+    const [rt] = await q<{ phase: string; hand_no: number; state_json: string }>(
+      "select phase, hand_no, state_json from table_runtime where table_id = $1 for update",
+      [tableId],
     );
+    const live =
+      rt?.state_json && rt.state_json !== "{}"
+        ? (JSON.parse(rt.state_json) as RuntimeState)
+        : null;
+    if (live && !betweenHands(live.street)) throw new Error("Wait for the hand to finish");
+    if (live && live.street === "showdown" && live.handNo !== handNoAtLeave) {
+      throw new Error("Wait for the hand to finish");
+    }
+    // Capture pre-clear stack/is_bot — RETURNING * after SET would always be 0/false.
+    const cleared = await q<{ stack: string | number; is_bot: boolean; seat_no: number }>(
+      `with old as (
+         select table_id, seat_no, member_id, stack, is_bot
+         from table_seats
+         where table_id = $1 and member_id = $2
+       ),
+       upd as (
+         update table_seats t
+         set member_id = null, display_name = '', stack = 0, is_bot = false, sitting_out = false
+         from old
+         where t.table_id = old.table_id
+           and t.seat_no = old.seat_no
+           and t.member_id = old.member_id
+         returning t.seat_no
+       )
+       select old.stack, old.is_bot, old.seat_no
+       from old
+       join upd on upd.seat_no = old.seat_no`,
+      [tableId, memberId],
+    );
+    if (!cleared.length) throw new Error("Not seated");
+    const seatRow = cleared[0]!;
+    const stateSeat = live?.seats.find((s) => s.memberId === memberId);
+    const stack = Math.max(num(seatRow.stack), Number(stateSeat?.stack ?? 0));
+    const bot = seatRow.is_bot;
+    // Tournament chips are not club chips — leaving forfeits the stack.
+    if (!isTournament && !bot && stack > 0) {
+      const [member] = await q<{ club_id: string }>(
+        "update members set chip_balance = chip_balance + $2 where id = $1 returning club_id",
+        [memberId, stack],
+      );
+      if (!member) throw new Error("Player not found");
+      await q(
+        `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+         values ($1, $2, $3, $4, $5, 'player')`,
+        [id("led"), member.club_id || DEFAULT_CLUB_ID, memberId, stack, `table_cashout:${tableId}`],
+      );
+    }
+    // Drop the leaver from the finished hand so closeTable cannot refund them again.
+    if (live && live.street === "showdown" && stateSeat) {
+      stateSeat.stack = 0;
+      stateSeat.memberId = "";
+      if (!isOfcState(live)) {
+        const holdemSeat = stateSeat as EngineState["seats"][number];
+        holdemSeat.bet = 0;
+        holdemSeat.sittingOut = true;
+        holdemSeat.hole = [];
+      } else {
+        const ofcSeat = stateSeat as OfcState["seats"][number];
+        ofcSeat.front = [];
+        ofcSeat.middle = [];
+        ofcSeat.back = [];
+      }
+    }
+    await q(
+      `update table_runtime
+       set state_json = $2, version = version + 1, updated_at = now()
+       where table_id = $1`,
+      [tableId, live ? JSON.stringify(live) : rt?.state_json ?? "{}"],
+    );
+    return { stack, bot };
+  });
+  const wasBot = out.bot;
+  // Bot stacks return to the club AI float — never cash out to a player.
+  if (!isTournament && wasBot && out.stack > 0) {
+    await creditBotFloat(out.stack, `bot_cashout:${tableId}`);
   }
   if (isTournament) {
     await maybeFinishTournament(tableId);
