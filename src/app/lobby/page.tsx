@@ -6,7 +6,6 @@ import { LobbyWater } from "../lobby-water";
 import { LobbyTournaments, type LobbyTournament } from "./lobby-tournaments";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isGameType } from "@/lib/poker/variants";
-import { ladderName } from "@/lib/bbjp-ladder";
 
 type LobbyData = {
   leaving?: number;
@@ -140,7 +139,7 @@ export default function LobbyPage() {
           style={{ display: "block", width: "100%", aspectRatio: "944 / 148" }}
         />
         <div
-          className="flex items-center justify-between gap-3 px-3 py-2"
+          className="flex items-center justify-between gap-3 px-3 py-2.5"
           style={{
             borderTop: "2px solid #c9a048",
             background:
@@ -148,37 +147,32 @@ export default function LobbyPage() {
             fontFamily: "Georgia, 'Times New Roman', serif",
           }}
         >
-          <div
-            style={{
-              color: "#ffd666",
-              fontWeight: 800,
-              fontSize: "clamp(20px, 6.5vw, 30px)",
-              textShadow: "0 2px 3px rgba(0,0,0,0.7)",
-              lineHeight: 1.1,
-            }}
-          >
-            {money(data.bbjp.balance)}
-          </div>
-          <div
-            className="text-right"
-            style={{
-              color: "#ffe6aa",
-              fontWeight: 700,
-              fontSize: "clamp(12px, 3.6vw, 16px)",
-              textShadow: "0 1px 2px rgba(0,0,0,0.7)",
-              lineHeight: 1.25,
-            }}
-          >
-            {data.bbjp.enabled ? (
-              <>
-                <div style={{ fontSize: "0.78em", opacity: 0.8 }}>Losing hand needed</div>
-                {ladderName(data.bbjp.minimum_hand || data.bbjp.trigger_hand)} or better
-              </>
-            ) : (
-              "Off"
-            )}
+          <div className="bbjp-big">{money(data.bbjp.balance)}</div>
+          <div className="text-right">
+            <div style={{ color: "#ffe6aa", fontSize: 11, opacity: 0.85, lineHeight: 1 }}>
+              {data.bbjp.enabled ? "LOSING HAND" : "BBJP"}
+            </div>
+            <div className="bbjp-big">
+              {data.bbjp.enabled ? data.bbjp.minimum_hand || data.bbjp.trigger_hand : "OFF"}
+            </div>
           </div>
         </div>
+        {/* gold letters like the banner, nearly as big as its title */}
+        <style>{`
+          .bbjp-big {
+            font-family: Georgia, "Times New Roman", serif;
+            font-weight: 800;
+            font-size: clamp(26px, 8.6vw, 42px);
+            line-height: 1;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            background: linear-gradient(180deg, #fff3b0 0%, #ffd34d 45%, #c58a1c 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.75));
+          }
+        `}</style>
       </div>
 
       {data.me ? (
