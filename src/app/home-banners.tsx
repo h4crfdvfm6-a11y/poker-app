@@ -9,17 +9,15 @@ import "./home.css";
 const HOME_PICTURES = [
   // smaller shark, built into the picture (owner uploads it)
   "/banners/shark-club-home-small.jpg",
-  "/banners/home-background.gif",
-  "/banners/shark-club-home.webp",
   "/banners/913264387_1634729197943554_7988411377112276360_n.jpg",
 ];
 
 /** Moving-water version of the picture; the smaller-shark one first when uploaded. */
-const HOME_VIDEOS = ["/banners/home-water-small.mp4", "/banners/home-water.mp4"];
+const HOME_VIDEOS = ["/banners/home-water-small.mp4"];
 
 /**
  * Reward tiles, best first: see-through animated WebP (no background at all,
- * works on every phone), then MP4, then the original GIF.
+ * works on every phone), then MP4.
  */
 const BANNERS = [
   {
@@ -27,19 +25,17 @@ const BANNERS = [
     files: [
       "/banners/bad-beat-jackpot.webp",
       "/banners/bad-beat-jackpot.mp4",
-      "/banners/Bad_Beat_Jackpot.gif",
     ],
   },
   {
     alt: "High Hand",
-    files: ["/banners/high-hand.webp", "/banners/high-hand.mp4", "/banners/High_Hand.gif"],
+    files: ["/banners/high-hand.webp", "/banners/high-hand.mp4"],
   },
   {
     alt: "Hand of the Day",
     files: [
       "/banners/hand-of-the-day.webp",
       "/banners/hand-of-the-day.mp4",
-      "/banners/Hand_of_the_Day.gif",
     ],
   },
 ];

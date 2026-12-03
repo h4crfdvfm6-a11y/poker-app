@@ -2,7 +2,7 @@ import Link from "next/link";
 import "./brand-mark.css";
 
 /** The owner's Shark Club logo (two sharks + SHARK CLUB), used in page headers. */
-export const LOGO_NAME_SRC = "/banners/logo-gap65.png";
+export const LOGO_NAME_SRC = "/banners/logo-gap65.webp";
 
 export function BrandMark({
   href = "/",

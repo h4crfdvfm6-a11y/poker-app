@@ -253,7 +253,7 @@ a {
   content: "";
   width: min(44cqw, 180px);
   aspect-ratio: 1983 / 793;
-  background: url("/banners/logo-gap65.png") center / contain no-repeat;
+  background: url("/banners/logo-gap65.webp") center / contain no-repeat;
   text-shadow: none;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
 }
@@ -295,17 +295,17 @@ html[data-felt="teal"] .cs-room {
    blue Shark Club back); players can pick another in the table menu
    (looks-menu.tsx sets <html data-deck>). */
 .cs-room .cs-card.back {
-  background: #1d1d1f url("/_next/image?url=%2Fbanners%2FMonochrome%20compass%20scrollwork%20card%20back-1.png&w=128&q=75") center / cover no-repeat;
+  background: #1d1d1f url("/_next/image?url=%2Fbanners%2FMonochrome%20compass%20scrollwork%20card%20back-1.webp&w=128&q=75") center / cover no-repeat;
   border: none;
 }
 html[data-deck="silver"] .cs-room .cs-card.back {
-  background: #fff url("/_next/image?url=%2Fbanners%2FSilver%20compass%20scrollwork%20card%20back-2.png&w=128&q=75") center / cover no-repeat;
+  background: #fff url("/_next/image?url=%2Fbanners%2FSilver%20compass%20scrollwork%20card%20back-2.webp&w=128&q=75") center / cover no-repeat;
 }
 html[data-deck="coral"] .cs-room .cs-card.back {
-  background: #fff url("/_next/image?url=%2Fbanners%2FCoral%20Victorian%20Compass%20Card%20Back-2.png&w=128&q=75") center / cover no-repeat;
+  background: #fff url("/_next/image?url=%2Fbanners%2FCoral%20Victorian%20Compass%20Card%20Back-2.webp&w=128&q=75") center / cover no-repeat;
 }
 html[data-deck="amber"] .cs-room .cs-card.back {
-  background: #fff url("/_next/image?url=%2Fbanners%2FAmber%20Victorian%20compass%20card%20back-3.png&w=128&q=75") center / cover no-repeat;
+  background: #fff url("/_next/image?url=%2Fbanners%2FAmber%20Victorian%20compass%20card%20back-3.webp&w=128&q=75") center / cover no-repeat;
 }
 
 /* chosen avatars fill the round picture next to each player */

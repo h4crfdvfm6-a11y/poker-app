@@ -26,8 +26,8 @@ html[data-room="ship"][data-felt="purple"] .cs-room { background: linear-gradien
 html[data-room="ship"][data-felt="teal"] .cs-room { background: linear-gradient(to bottom, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.18)), url("/banners/room-ship-teal.jpg") center top / cover no-repeat, #000; }
 
 /* Green and blue card backs (made from the Amber design). */
-html[data-deck="green"] .cs-room .cs-card.back { background: #fff url("/_next/image?url=%2Fbanners%2Fcard-back-green.png&w=128&q=75") center / cover no-repeat; }
-html[data-deck="blue"] .cs-room .cs-card.back { background: #fff url("/_next/image?url=%2Fbanners%2Fcard-back-blue.png&w=128&q=75") center / cover no-repeat; }
+html[data-deck="green"] .cs-room .cs-card.back { background: #fff url("/_next/image?url=%2Fbanners%2Fcard-back-green.webp&w=128&q=75") center / cover no-repeat; }
+html[data-deck="blue"] .cs-room .cs-card.back { background: #fff url("/_next/image?url=%2Fbanners%2Fcard-back-blue.webp&w=128&q=75") center / cover no-repeat; }
 
 /* ---------- Card fronts (GG-style): rank top-left, small suit under it, big suit
    bottom-right. Styles chosen in the ☰ menu (looks-menu.tsx sets <html data-face>):

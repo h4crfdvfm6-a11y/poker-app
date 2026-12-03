@@ -33,8 +33,8 @@ export const metadata: Metadata = {
     "Private club poker with friends — Texas Hold'em and Omaha, free club chips.",
   icons: {
     // the owner's app icon (512×512, uploaded to public/banners)
-    icon: "/banners/app-icon.png",
-    apple: "/banners/app-icon.png",
+    icon: "/banners/app-icon.webp",
+    apple: "/banners/app-icon.webp",
   },
   appleWebApp: {
     capable: true,

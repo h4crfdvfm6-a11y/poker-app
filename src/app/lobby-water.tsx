@@ -8,7 +8,7 @@
 import "./lobby-water.css";
 
 // the owner's picture: sharks above, the wooden SHARK CLUB sign underneath
-const LOBBY_PICTURE = "/banners/Shark%20Club%20Beneath%20Schooling%20Fish.png";
+const LOBBY_PICTURE = "/banners/Shark%20Club%20Beneath%20Schooling%20Fish.webp";
 
 export function LobbyWater() {
   return (
