@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { botDecisionMs, ofcBotDecisionMs } from "./bots";
+import { BOT_PERSONAS, botDecisionMs, ofcBotDecisionMs } from "./bots";
 import { startHand } from "./engine";
 
 test("bots think like people: varied, never instant, inside the clock, same on every poll", () => {
-  const names = ["AuntyJam", "cassOnTilt", "flufbun", "nahJustCall", "foldedAgain", "M3gaFizz"];
+  const nameOf = (style: string) => BOT_PERSONAS.find((p) => p.style === style)!.name;
+  const OMC = nameOf("omc");
+  const MANIAC = nameOf("maniac");
+  const names = [OMC, MANIAC, nameOf("tag"), nameOf("station"), nameOf("nit"), nameOf("lag")];
   const times: number[] = [];
   const byName: Record<string, number[]> = {};
   for (let h = 0; h < 400; h++) {
@@ -23,7 +26,7 @@ test("bots think like people: varied, never instant, inside the clock, same on e
   }
   const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
   assert.ok(Math.max(...times) - Math.min(...times) > 3000, "a real mix of quick and slow");
-  assert.ok(avg(byName["AuntyJam"]!) > avg(byName["cassOnTilt"]!), "Old Man Coffee is slower than the Maniac");
+  assert.ok(avg(byName[OMC]!) > avg(byName[MANIAC]!), "Old Man Coffee is slower than the Maniac");
   const o = ofcBotDecisionMs("x");
   assert.ok(o >= 2500 && o <= 7000);
 });

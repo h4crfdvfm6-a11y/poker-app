@@ -103,6 +103,16 @@ export async function applyShownCards(tableId: string, hand: ViewHand, mySeat: n
     if (s) s.hole = s.hole.map(() => "xx");
   }
 
+  // bots sometimes show their cards after folding or winning without a showdown
+  for (const real of state.seats) {
+    if (!real.isBot || !real.hole.length || picks.has(real.seat) || real.seat === mySeat) continue;
+    const uncontested = live.length === 1 && live[0]!.seat === real.seat;
+    if (!real.folded && !uncontested) continue; // a real showdown shows them anyway
+    let h = 0;
+    for (const ch of `${tableId}:${state.handNo}:${real.seat}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    if (h % 100 < (uncontested ? 30 : 12)) picks.set(real.seat, serializeCards(real.hole));
+  }
+
   for (const [seatNo, picked] of picks) {
     if (seatNo === mySeat) continue;
     const s = hand.seats.find((x) => x.seat === seatNo);
