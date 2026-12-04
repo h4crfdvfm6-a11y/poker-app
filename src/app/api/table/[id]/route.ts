@@ -1,6 +1,6 @@
 import { actionClock, enforceActionTimeout } from "@/lib/action-timeout";
 import { applyShownCards } from "@/lib/hand-shows";
-import { markSeen, processPendingLeaves } from "@/lib/seat-presence";
+import { markSeen, processPendingLeaves, recentLeave } from "@/lib/seat-presence";
 import { straddleView } from "@/lib/straddle-settings";
 import { getTableView } from "@/lib/table-play";
 import { manageTestBots, TEST_BOTS } from "@/lib/test-bots";
@@ -36,7 +36,10 @@ export async function GET(
     const timeBank = playerId && view.meSeat != null ? await timeBankCards(playerId).catch(() => null) : null;
     // straddle settings for this table and your ticks
     const straddle = await straddleView(id, playerId).catch(() => null);
+    // you were taken off this table (went to the lobby, away too long, sat out too long)
+    const left = playerId && view.meSeat == null ? await recentLeave(id, playerId) : null;
     return Response.json({
+      leftReason: left ? `${left.reason}@${left.at}` : null,
       ...view,
       // you can tap SIT at any time: during a hand you are dealt in from the next one
       botFill: true,
