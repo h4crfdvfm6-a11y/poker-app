@@ -7,7 +7,38 @@ import { getTableView, leaveTable } from "./table-play";
  * off too. Mid-hand they're marked to leave and go as soon as the hand ends;
  * their chips go back to their club balance.
  */
-const AWAY_SECONDS = 60;
+// generous: a phone that switches app or locks for a minute shouldn't lose its seat
+const AWAY_SECONDS = 180;
+
+export type LeaveReason = "lobby" | "away" | "sitout";
+
+/** Why a player was taken off a table, so their screen can tell them. */
+async function recordLeave(tableId: string, memberId: string, reason: LeaveReason) {
+  await sql(
+    `create table if not exists seat_leaves (
+       table_id text not null, member_id text not null, reason text not null,
+       created_at timestamptz not null default now(), primary key (table_id, member_id))`,
+  );
+  await sql(
+    `insert into seat_leaves (table_id, member_id, reason) values ($1, $2, $3)
+     on conflict (table_id, member_id) do update set reason = excluded.reason, created_at = now()`,
+    [tableId, memberId, reason],
+  );
+}
+
+/** The reason this player was taken off this table in the last 10 minutes (if any). */
+export async function recentLeave(tableId: string, memberId: string) {
+  try {
+    const [row] = await sql<{ reason: LeaveReason; at: string }>(
+      `select reason, created_at::text as at from seat_leaves
+       where table_id = $1 and member_id = $2 and created_at > now() - interval '10 minutes'`,
+      [tableId, memberId],
+    );
+    return row ?? null;
+  } catch {
+    return null; // table not created yet: nobody has been taken off
+  }
+}
 
 let ready: Promise<void> | null = null;
 export function ensurePresenceSchema() {
@@ -80,6 +111,7 @@ async function playOutHand(tableId: string, maxMs = 10_000) {
 async function tryLeave(tableId: string, memberId: string) {
   try {
     await leaveTable(tableId, memberId);
+    await recordLeave(tableId, memberId, "lobby").catch(() => undefined);
     await resetEmptySeats(tableId);
     return "left" as const;
   } catch (error) {
@@ -184,8 +216,10 @@ export async function setSitOut(tableId: string, memberId: string, out: boolean)
 /** On every table poll: take off players who asked to leave, went away or sat out too long. */
 export async function processPendingLeaves(tableId: string) {
   await ensurePresenceSchema();
-  const rows = await sql<{ member_id: string }>(
-    `select s.member_id from table_seats s
+  const rows = await sql<{ member_id: string; leave_requested: boolean; sitting_out: boolean; away: boolean }>(
+    `select s.member_id, s.leave_requested, s.sitting_out,
+            coalesce(s.last_seen_at < now() - interval '${AWAY_SECONDS} seconds', false) as away
+     from table_seats s
      join cash_tables t on t.id = s.table_id
      where s.table_id = $1 and s.member_id is not null and not s.is_bot
        and coalesce(t.format, 'ring') <> 'tournament'
@@ -200,6 +234,8 @@ export async function processPendingLeaves(tableId: string) {
     try {
       await leaveTable(tableId, r.member_id); // only works between hands
       left = true;
+      const reason: LeaveReason = r.leave_requested ? "lobby" : r.away ? "away" : "sitout";
+      await recordLeave(tableId, r.member_id, reason).catch(() => undefined);
     } catch {
       // hand still running — try again on the next poll
     }
@@ -213,6 +249,3 @@ export async function wantsToLeave(tableId: string, memberId: string) {
   const [r] = await sql<{ leave_requested: boolean }>(
     `select leave_requested from table_seats where table_id = $1 and member_id = $2`,
     [tableId, memberId],
-  );
-  return Boolean(r?.leave_requested);
-}
