@@ -107,9 +107,11 @@ async function ensureRuntime(tableId: string) {
     [tableId],
   );
   if (!rows.length) {
+    // Two players opening a new table at the same moment must not clash.
     await sql(
       `insert into table_runtime (table_id, hand_no, button_seat, version, phase, state_json)
-       values ($1, 0, 0, 0, 'waiting', '{}')`,
+       values ($1, 0, 0, 0, 'waiting', '{}')
+       on conflict (table_id) do nothing`,
       [tableId],
     );
   }
