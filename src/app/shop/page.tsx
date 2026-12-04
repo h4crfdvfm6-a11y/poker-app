@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { gbp } from "@/lib/money";
 
 type Item = {
   id: string;
@@ -111,7 +112,7 @@ export default function ShopPage() {
           <div>
             <div className="text-xs text-[var(--muted)]">Club chips</div>
             <div className="brand text-2xl text-[var(--gold)]">
-              {Number(me.chip_balance).toLocaleString()}
+              {gbp(me.chip_balance)}
             </div>
           </div>
         </div>

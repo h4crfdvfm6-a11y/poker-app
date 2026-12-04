@@ -6,6 +6,7 @@ import { LobbyWater } from "../lobby-water";
 import { LobbyTournaments, type LobbyTournament } from "./lobby-tournaments";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isGameType } from "@/lib/poker/variants";
+import { gbp } from "@/lib/money";
 
 type LobbyData = {
   leaving?: number;
@@ -40,7 +41,7 @@ type LobbyData = {
 };
 
 function money(v: string | number) {
-  return Number(v).toLocaleString();
+  return gbp(v);
 }
 
 /** Big 3D gold text for the Bad Beat Jackpot board (styles inside the lobby page). */
