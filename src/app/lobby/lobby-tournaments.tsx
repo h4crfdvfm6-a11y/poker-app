@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { gameTypeLabel, type GameType } from "@/lib/poker/variants";
+import { effectivePayouts, payoutLabel } from "@/lib/payouts";
 
 export type LobbyTournament = {
   id: string;
@@ -19,6 +20,7 @@ export type LobbyTournament = {
   table_id?: string | null;
   prize_pool?: string | number;
   spin_multiplier?: string | number | null;
+  payouts_json?: string | null;
 };
 
 function money(v: string | number) {
@@ -74,8 +76,14 @@ export function LobbyTournaments({
                 <span className="chip">{playing ? "Playing" : `${entries}/${t.max_players}`}</span>
               </div>
               <p className="text-sm text-[var(--muted)]">
-                {spin ? "Spin & Gold" : "Sit & Go"} · {gameTypeLabel((t.game_type || "NLH") as GameType)}
+                {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"} ·{" "}
+                {gameTypeLabel((t.game_type || "NLH") as GameType)}
               </p>
+              {!spin ? (
+                <p className="text-sm text-[var(--muted)]">
+                  Pays {payoutLabel(effectivePayouts({ kind: t.kind, payoutsJson: t.payouts_json, players: Math.max(2, entries) }))}
+                </p>
+              ) : null}
               <p className="text-sm text-[var(--muted)]">
                 Buy-in {money(t.buy_in)} + {money(t.fee)} · Stack {money(t.starting_stack)}
                 {spin ? " · Prize: buy-in × random multiplier" : ` · Blinds up every ${t.blind_minutes} min`}
