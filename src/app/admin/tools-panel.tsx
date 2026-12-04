@@ -50,6 +50,8 @@ export function ToolsPanel() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [keepName, setKeepName] = useState("Fernando");
+  const [confirmWord, setConfirmWord] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/tools", { cache: "no-store" });
@@ -68,6 +70,39 @@ export function ToolsPanel() {
     }, 10000);
     return () => clearInterval(t);
   }, [load]);
+
+  async function reset() {
+    if (
+      !window.confirm(
+        `Reset the club? Everyone except ${keepName.trim()} goes to 0 chips, every table closes, open tournaments are cancelled, rake and jackpot go to 0. This can't be undone.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    setNote("");
+    try {
+      const res = await fetch("/api/admin/tools", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "reset", keepName, confirm: confirmWord.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Failed");
+        return;
+      }
+      setConfirmWord("");
+      setNote(
+        `Done. ${json.keeper} has ${money(json.keeperBalance)} chips${
+          json.backFromTables ? ` (${money(json.backFromTables)} came back from tables)` : ""
+        }. ${json.playersReset} other players set to 0 · ${json.tablesClosed} tables closed · ${json.tournamentsCancelled} tournaments cancelled · rake, jackpot and bot fund reset.`,
+      );
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(body: Record<string, string>, confirmText: string) {
     if (!window.confirm(confirmText)) return;
@@ -241,6 +276,36 @@ export function ToolsPanel() {
             ))
           )}
         </div>
+      </div>
+
+      <div className="panel grid gap-3 p-4">
+        <h2 className="brand text-xl">Reset club for a test</h2>
+        <p className="text-sm text-[var(--muted)]">
+          One player keeps their chips (and gets back any chips at a cash table). Everyone else
+          goes to 0, every table closes, open tournaments are cancelled, the club rake and the
+          bad beat jackpot go to 0 and the bot fund goes back to {money(250000)}. Can&apos;t be undone.
+        </p>
+        <div>
+          <label className="label" htmlFor="keep-name">Keeps their chips</label>
+          <input id="keep-name" className="field" value={keepName} onChange={(e) => setKeepName(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="reset-word">Type RESET to confirm</label>
+          <input
+            id="reset-word"
+            className="field"
+            autoCapitalize="characters"
+            value={confirmWord}
+            onChange={(e) => setConfirmWord(e.target.value)}
+          />
+        </div>
+        <button
+          className="btn btn-danger !py-2 !text-sm"
+          disabled={busy || confirmWord.trim() !== "RESET" || !keepName.trim()}
+          onClick={() => void reset()}
+        >
+          Reset club
+        </button>
       </div>
 
       <div className="panel grid gap-2 p-4">
