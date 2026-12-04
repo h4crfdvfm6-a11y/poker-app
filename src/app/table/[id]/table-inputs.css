@@ -24,9 +24,9 @@ main.cs-room .cs-bet span {
   padding: 1px 6px 2px;
 }
 
-/* TOTAL POT: grey box, white amount, easy to read on any felt */
+/* TOTAL POT: grey with a touch of navy, white amount, easy to read on any felt */
 main.cs-room .cs-center .cs-pot-box {
-  background: rgba(78, 84, 94, 0.95);
+  background: rgba(58, 68, 96, 0.95);
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: #f1f3f6;
 }
