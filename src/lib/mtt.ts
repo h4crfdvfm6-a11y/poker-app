@@ -1,0 +1,307 @@
+import { sql } from "./db";
+import { id } from "./ids";
+import { effectivePayouts, readPayoutInput } from "./payouts";
+
+/**
+ * Multi-table tournaments: which tournament a table belongs to, paying the
+ * places, moving players to balance the tables and breaking tables as players
+ * bust, until everyone left is at the final table.
+ */
+
+type Q = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
+
+/** SQL for "the tournament of table $n" (older tables only have tournaments.table_id). */
+export function tourneyOf(param = "$1") {
+  return `(select coalesce(c.tournament_id, (select x.id from tournaments x where x.table_id = c.id limit 1))
+           from cash_tables c where c.id = ${param})`;
+}
+
+/** SQL condition on cash_tables `c`: belongs to tournament $n. */
+export function tablesOf(param = "$1") {
+  return `(c.tournament_id = ${param} or c.id = (select x.table_id from tournaments x where x.id = ${param}))`;
+}
+
+const num = (v: unknown) => Number(v ?? 0) || 0;
+
+type TournamentRow = {
+  id: string;
+  club_id: string;
+  title: string;
+  kind: string | null;
+  prize_pool: string | number;
+  payouts_json: string | null;
+  table_id: string | null;
+};
+
+async function payPlace(
+  q: Q,
+  t: TournamentRow,
+  memberId: string,
+  isBot: boolean,
+  place: number,
+  amount: number,
+) {
+  await q(
+    `update tournament_entries set finish_place = $3, prize = $4, busted_at = now()
+     where tournament_id = $1 and member_id = $2`,
+    [t.id, memberId, place, amount],
+  );
+  if (amount > 0 && !isBot) {
+    await q("update members set chip_balance = chip_balance + $2 where id = $1", [memberId, amount]);
+    await q(
+      `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+       values ($1,$2,$3,$4,$5,'system')`,
+      [id("led"), t.club_id, memberId, amount, `mtt_prize:${t.id}:${place}`],
+    );
+  }
+}
+
+async function paidSoFar(q: Q, tournamentId: string) {
+  const [row] = await q<{ paid: string | null }>(
+    "select sum(prize) as paid from tournament_entries where tournament_id = $1",
+    [tournamentId],
+  );
+  return num(row?.paid);
+}
+
+async function entrantCount(q: Q, tournamentId: string) {
+  const [row] = await q<{ n: number }>(
+    "select count(*)::int as n from tournament_entries where tournament_id = $1",
+    [tournamentId],
+  );
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Players on this table who are out (no chips, no rebuy waiting) get their
+ * finishing place and prize and leave the table. Several out in the same hand:
+ * the one who started the hand with more chips finishes higher.
+ */
+export async function settleBusts(q: Q, t: TournamentRow, tableId: string) {
+  const busted = await q<{ member_id: string; is_bot: boolean }>(
+    `select s.member_id, s.is_bot from table_seats s
+     join tournament_entries e on e.tournament_id = $2 and e.member_id = s.member_id
+     where s.table_id = $1 and s.member_id is not null and s.stack <= 0
+       and (s.rebuy_deadline is null or s.rebuy_deadline <= now())
+       and e.finish_place is null`,
+    [tableId, t.id],
+  );
+  if (!busted.length) return;
+  // chips each had at the start of the last hand (what they put in, as they ended on 0)
+  const [rt] = await q<{ state_json: string }>(
+    "select state_json from table_runtime where table_id = $1",
+    [tableId],
+  );
+  const started = new Map<string, number>();
+  try {
+    const st = JSON.parse(rt?.state_json || "{}") as { seats?: Array<{ memberId: string; contributed?: number }> };
+    for (const s of st.seats ?? []) started.set(s.memberId, num(s.contributed));
+  } catch {
+    /* no hand */
+  }
+  busted.sort((a, b) => (started.get(b.member_id) ?? 0) - (started.get(a.member_id) ?? 0));
+  // places count down from the number of players not placed yet, so two tables
+  // settling at nearly the same time never give out the same place
+  const [unplaced] = await q<{ n: number }>(
+    "select count(*)::int as n from tournament_entries where tournament_id = $1 and finish_place is null",
+    [t.id],
+  );
+  const worst = Number(unplaced?.n ?? 0);
+  const pcts = effectivePayouts({
+    kind: t.kind,
+    payoutsJson: t.payouts_json,
+    players: await entrantCount(q, t.id),
+  });
+  const pool = num(t.prize_pool);
+  for (let i = 0; i < busted.length; i++) {
+    const b = busted[i]!;
+    const place = worst - (busted.length - 1 - i);
+    let amount = 0;
+    if (place > 1 && place <= pcts.length) {
+      amount = Math.floor(pool * pcts[place - 1]! ) / 100;
+      amount = Math.max(0, Math.min(amount, pool - (await paidSoFar(q, t.id))));
+    }
+    await payPlace(q, t, b.member_id, b.is_bot, place, amount);
+    await q(
+      `update table_seats set member_id = null, display_name = '', stack = 0, is_bot = false,
+       sitting_out = false, rebuy_deadline = null where table_id = $1 and member_id = $2`,
+      [tableId, b.member_id],
+    );
+  }
+}
+
+/** The winner gets what is left of the prize pool; every table closes. */
+export async function finishTournament(q: Q, t: TournamentRow) {
+  const [winner] = await q<{ member_id: string; is_bot: boolean }>(
+    `select s.member_id, s.is_bot from table_seats s join cash_tables c on c.id = s.table_id
+     where ${tablesOf("$1")} and c.status = 'open' and s.member_id is not null and s.stack > 0
+     order by s.stack desc limit 1`,
+    [t.id],
+  );
+  const winnerId = winner?.member_id ?? null;
+  const pool = num(t.prize_pool);
+  const left = Math.max(0, Math.round((pool - (await paidSoFar(q, t.id))) * 100) / 100);
+  if (winner) await payPlace(q, t, winner.member_id, winner.is_bot, 1, left);
+  await q("update tournaments set status = 'finished', winner_member_id = $2 where id = $1", [
+    t.id,
+    winnerId,
+  ]);
+  const tables = await q<{ id: string }>(
+    `select c.id from cash_tables c where ${tablesOf("$1")} and c.status = 'open'`,
+    [t.id],
+  );
+  for (const tb of tables) await closeTable(q, tb.id);
+  return { tournamentId: t.id, winnerId, prizePool: left };
+}
+
+async function closeTable(q: Q, tableId: string) {
+  await q("update cash_tables set status = 'closed' where id = $1", [tableId]);
+  await q(
+    `update table_seats set member_id = null, display_name = '', stack = 0, is_bot = false,
+     sitting_out = false, rebuy_deadline = null where table_id = $1`,
+    [tableId],
+  );
+  await q(
+    `update table_runtime set phase = 'finished', state_json = '{}', version = version + 1,
+     updated_at = now() where table_id = $1`,
+    [tableId],
+  );
+}
+
+/** Put a player in a free seat at another table of the tournament. */
+async function seatAt(
+  q: Q,
+  destId: string,
+  p: { member_id: string; display_name: string; stack: string | number; is_bot: boolean },
+) {
+  const [free] = await q<{ seat_no: number }>(
+    `select seat_no from table_seats where table_id = $1 and member_id is null order by seat_no limit 1`,
+    [destId],
+  );
+  if (!free) return false;
+  const moved = await q(
+    `update table_seats set member_id = $3, display_name = $4, stack = $5, is_bot = $6,
+     sitting_out = false, rebuy_deadline = null
+     where table_id = $1 and seat_no = $2 and member_id is null returning seat_no`,
+    [destId, free.seat_no, p.member_id, p.display_name, p.stack, p.is_bot],
+  );
+  return moved.length > 0;
+}
+
+/**
+ * Between hands at this table: break it if the players left fit on fewer
+ * tables (it must be the smallest), or send one player to the shortest table
+ * when this one has 2 or more extra. Returns true when this table was closed.
+ */
+export async function balanceTables(q: Q, t: TournamentRow, tableId: string): Promise<boolean> {
+  const tables = await q<{ id: string; seats: number; n: number }>(
+    `select c.id, c.seats,
+       (select count(*)::int from table_seats s where s.table_id = c.id and s.member_id is not null) as n
+     from cash_tables c where ${tablesOf("$1")} and c.status = 'open' order by c.id`,
+    [t.id],
+  );
+  if (tables.length <= 1) return false;
+  const me = tables.find((x) => x.id === tableId);
+  if (!me) return false;
+  const size = Math.max(...tables.map((x) => x.seats));
+  const total = tables.reduce((a, x) => a + x.n, 0);
+  const byCount = [...tables].sort((a, b) => a.n - b.n || (a.id < b.id ? 1 : -1));
+
+  const players = await q<{
+    seat_no: number;
+    member_id: string;
+    display_name: string;
+    stack: string;
+    is_bot: boolean;
+  }>(
+    `select seat_no, member_id, display_name, stack, is_bot from table_seats
+     where table_id = $1 and member_id is not null order by seat_no`,
+    [tableId],
+  );
+
+  // break this table: everyone fits on the other tables
+  if (total <= (tables.length - 1) * size && byCount[0]!.id === tableId) {
+    const others = tables.filter((x) => x.id !== tableId).map((x) => ({ ...x }));
+    for (const p of players) {
+      others.sort((a, b) => a.n - b.n);
+      const dest = others.find((x) => x.n < x.seats);
+      if (!dest || !(await seatAt(q, dest.id, p))) return false;
+      dest.n++;
+      await q("update table_seats set member_id = null, display_name = '', stack = 0, is_bot = false where table_id = $1 and member_id = $2", [tableId, p.member_id]);
+    }
+    await closeTable(q, tableId);
+    const left = others.sort((a, b) => b.n - a.n);
+    if (t.table_id === tableId || left.length === 1) {
+      await q("update tournaments set table_id = $2 where id = $1", [t.id, left[0]!.id]);
+    }
+    if (left.length === 1) {
+      await q("update cash_tables set title = $2 where id = $1", [left[0]!.id, `${t.title} · final table`]);
+    }
+    return true;
+  }
+
+  // move one player to the shortest table (the one who would be big blind next)
+  const shortest = byCount[0]!;
+  if (shortest.id !== tableId && me.n - shortest.n >= 2) {
+    const [rt] = await q<{ button_seat: number }>(
+      "select button_seat from table_runtime where table_id = $1",
+      [tableId],
+    );
+    const live = players.filter((p) => num(p.stack) > 0);
+    if (live.length) {
+      const button = Number(rt?.button_seat ?? 0);
+      const order = [...live.filter((p) => p.seat_no > button), ...live.filter((p) => p.seat_no <= button)];
+      const pick = order[Math.min(2, order.length - 1)]!;
+      if (await seatAt(q, shortest.id, pick)) {
+        await q(
+          "update table_seats set member_id = null, display_name = '', stack = 0, is_bot = false where table_id = $1 and member_id = $2",
+          [tableId, pick.member_id],
+        );
+      }
+    }
+  }
+  return false;
+}
+
+/** Admin: set (or clear, for automatic) the payout percentages before or during a tournament. */
+export async function setTournamentPayouts(tournamentId: string, input: unknown) {
+  const pcts = readPayoutInput(input);
+  const rows = await sql(
+    `update tournaments set payouts_json = $2
+     where id = $1 and status in ('scheduled', 'running') and kind <> 'spin' returning id`,
+    [tournamentId, JSON.stringify(pcts ?? [])],
+  );
+  if (!rows.length) throw new Error("Payouts can only be changed before or during a Sit & Go / multi-table tournament");
+  return pcts;
+}
+
+/** Each player's finishing place and prize (for the admin and the table screen). */
+export async function tournamentResults(tournamentId: string) {
+  return sql<{ member_id: string; display_name: string; finish_place: number; prize: string }>(
+    `select e.member_id, m.display_name, e.finish_place, e.prize
+     from tournament_entries e join members m on m.id = e.member_id
+     where e.tournament_id = $1 and e.finish_place is not null order by e.finish_place`,
+    [tournamentId],
+  );
+}
+
+/**
+ * Multi-table tournament: if this player was moved off `tableId`, the table
+ * they play at now. `tournament` is false for tables outside a tournament.
+ */
+export async function movedTableFor(tableId: string, memberId: string | null) {
+  const [t] = await sql<{ id: string; status: string }>(
+    `select id, status from tournaments where id = ${tourneyOf("$1")}`,
+    [tableId],
+  );
+  if (!t) return { tournament: false, movedTo: null as string | null };
+  if (!memberId || t.status !== "running") return { tournament: true, movedTo: null as string | null };
+  const [moved] = await sql<{ table_id: string }>(
+    `select s.table_id from table_seats s join cash_tables c on c.id = s.table_id
+     where s.member_id = $1 and c.tournament_id = $2 and c.status = 'open' and s.table_id <> $3
+       and not exists (select 1 from table_seats h where h.table_id = $3 and h.member_id = $1)
+     limit 1`,
+    [memberId, t.id, tableId],
+  );
+  return { tournament: true, movedTo: moved?.table_id ?? null };
+}

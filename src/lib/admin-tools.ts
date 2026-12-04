@@ -1,5 +1,6 @@
 import { sql, withTransaction } from "./db";
 import { DEFAULT_CLUB_ID, num } from "./club";
+import { tourneyOf } from "./mtt";
 
 /**
  * Admin emergency tools: chip check, void a hand (everyone gets back what they
@@ -173,7 +174,7 @@ export async function setTournamentPaused(tournamentId: string, paused: boolean)
 
 export async function isTournamentPaused(tableId: string) {
   const rows = await sql(
-    `select 1 from tournaments where table_id = $1 and status = 'running' and paused_at is not null limit 1`,
+    `select 1 from tournaments where id = ${tourneyOf("$1")} and status = 'running' and paused_at is not null limit 1`,
     [tableId],
   );
   return rows.length > 0;

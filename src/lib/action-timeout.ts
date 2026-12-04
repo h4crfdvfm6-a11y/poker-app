@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { tourneyOf } from "./mtt";
 import type { EngineState } from "./poker/engine";
 import { wantsToLeave } from "./seat-presence";
 import { legalActions, playerAction } from "./table-play";
@@ -36,7 +37,7 @@ async function readClock(tableId: string): Promise<Clock | null> {
     `select r.state_json,
             extract(epoch from (now() - r.updated_at)) * 1000 as idle_ms,
             r.updated_at::text as since,
-            (select t.kind from tournaments t where t.table_id = r.table_id limit 1) as kind,
+            (select t.kind from tournaments t where t.id = ${tourneyOf("r.table_id")} limit 1) as kind,
             c.decision_key as bank_key,
             c.bank_ms
      from table_runtime r

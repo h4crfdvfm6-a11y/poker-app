@@ -13,6 +13,8 @@ import {
 } from "./club";
 
 import { ensureRebuySchema, offerTournamentRebuys } from "./tournament-rebuy";
+import { balanceTables, finishTournament, settleBusts, tablesOf, tourneyOf } from "./mtt";
+import { maxSeatsFor, isGameType, type GameType } from "./poker/variants";
 
 const BLIND_LEVELS: Array<[number, number]> = [
   [10, 20],
@@ -59,7 +61,7 @@ export async function getTournamentByTable(
      left join (
        select tournament_id, count(*)::text as c from tournament_entries group by tournament_id
      ) e on e.tournament_id = t.id
-     where t.table_id = $1
+     where t.id = ${tourneyOf("$1")}
      limit 1`,
     [tableId],
   );
@@ -75,7 +77,8 @@ export async function startTournament(tournamentId: string) {
 
   const level = 1;
   const { sb, bb } = blindsForLevel(level);
-  const tableId = id("tbl");
+  /** every table of this tournament; the first is linked as tournaments.table_id */
+  const tableIds: string[] = [];
   const stack = tournament.starting_stack;
 
   // Claim start without table_id first (FK to cash_tables) so register/unregister lose the race.
@@ -122,24 +125,26 @@ export async function startTournament(tournamentId: string) {
       );
     }
     spinFloatDelta = 0;
-    await sql(
-      `delete from table_runtime
-       where table_id = $1
-         and not exists (select 1 from tournaments t where t.table_id = $1)`,
-      [tableId],
-    );
-    await sql(
-      `delete from table_seats
-       where table_id = $1
-         and not exists (select 1 from tournaments t where t.table_id = $1)`,
-      [tableId],
-    );
-    await sql(
-      `delete from cash_tables
-       where id = $1
-         and not exists (select 1 from tournaments t where t.table_id = $1)`,
-      [tableId],
-    );
+    for (const tableId of tableIds) {
+      await sql(
+        `delete from table_runtime
+         where table_id = $1
+           and not exists (select 1 from tournaments t where t.table_id = $1)`,
+        [tableId],
+      );
+      await sql(
+        `delete from table_seats
+         where table_id = $1
+           and not exists (select 1 from tournaments t where t.table_id = $1)`,
+        [tableId],
+      );
+      await sql(
+        `delete from cash_tables
+         where id = $1
+           and not exists (select 1 from tournaments t where t.table_id = $1)`,
+        [tableId],
+      );
+    }
   };
 
   try {
@@ -158,11 +163,18 @@ export async function startTournament(tournamentId: string) {
     if (entries.length < 2) {
       throw new Error("Need at least 2 registered players to start");
     }
-    if (entries.length > 9) {
-      throw new Error("Single-table start supports up to 9 players");
+    const gameKey = (tournament as { game_type?: string }).game_type || "NLH";
+    /** 9 a table (fewer for games that seat fewer) */
+    const perTable = Math.min(9, maxSeatsFor((isGameType(gameKey) ? gameKey : "NLH") as GameType));
+    const tableCount = Math.ceil(entries.length / perTable);
+    // shuffle the seating, then deal players round the tables so they are even
+    const order = [...entries];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j]!, order[i]!];
     }
-
-    const seats = entries.length;
+    const groups: Array<typeof entries> = Array.from({ length: tableCount }, () => []);
+    order.forEach((e, i) => groups[i % tableCount]!.push(e));
     const kind = (tournament as { kind?: string }).kind || "mtt";
     const collected = num(tournament.buy_in) * entries.length;
     let prizePool = collected;
@@ -191,48 +203,56 @@ export async function startTournament(tournamentId: string) {
         spinMult,
       ]);
     }
-    const gameType = (tournament as { game_type?: string }).game_type || "NLH";
+    const gameType = gameKey;
 
-    await sql(
-      `insert into cash_tables (
-        id, club_id, title, game_type, format, sb, bb, seats,
-        buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private, status
-      ) values ($1,$2,$3,$4,'tournament',$5,$6,$7,$8,$8,0,0,false,false,'open')`,
-      [
-        tableId,
-        DEFAULT_CLUB_ID,
-        spinMult
-          ? `${tournament.title} · ×${spinMult}`
-          : `${tournament.title} · final table`,
-        gameType,
-        sb,
-        bb,
-        seats,
-        stack,
-      ],
-    );
-
-    for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i]!;
+    for (let k = 0; k < tableCount; k++) {
+      const tableId = id("tbl");
+      tableIds.push(tableId);
+      const group = groups[k]!;
+      // one table: just the players; several: full-size tables so players can be moved in
+      const seats = tableCount === 1 ? group.length : perTable;
       await sql(
-        `insert into table_seats (table_id, seat_no, member_id, display_name, stack, is_bot, sitting_out)
-         values ($1,$2,$3,$4,$5,false,false)`,
-        [tableId, i, entry.member_id, entry.display_name, stack],
+        `insert into cash_tables (
+          id, club_id, title, game_type, format, sb, bb, seats,
+          buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private, status, tournament_id
+        ) values ($1,$2,$3,$4,'tournament',$5,$6,$7,$8,$8,0,0,false,false,'open',$9)`,
+        [
+          tableId,
+          DEFAULT_CLUB_ID,
+          spinMult
+            ? `${tournament.title} · ×${spinMult}`
+            : tableCount === 1
+              ? `${tournament.title} · final table`
+              : `${tournament.title} · Table ${k + 1}`,
+          gameType,
+          sb,
+          bb,
+          seats,
+          stack,
+          tournamentId,
+        ],
+      );
+      for (let i = 0; i < seats; i++) {
+        const entry = group[i];
+        await sql(
+          `insert into table_seats (table_id, seat_no, member_id, display_name, stack, is_bot, sitting_out)
+           values ($1,$2,$3,$4,$5,false,false)`,
+          [tableId, i, entry?.member_id ?? null, entry?.display_name ?? "", entry ? stack : 0],
+        );
+      }
+      await sql(
+        `insert into table_runtime (table_id, hand_no, button_seat, version, phase, state_json)
+         values ($1, 0, 0, 0, 'waiting', '{}')`,
+        [tableId],
       );
     }
-
-    await sql(
-      `insert into table_runtime (table_id, hand_no, button_seat, version, phase, state_json)
-       values ($1, 0, 0, 0, 'waiting', '{}')`,
-      [tableId],
-    );
 
     const linkedRows = await sql(
       `update tournaments
        set table_id = $2, prize_pool = $3
        where id = $1 and status = 'running' and table_id is null
        returning id`,
-      [tournamentId, tableId, prizePool],
+      [tournamentId, tableIds[0], prizePool],
     );
     if (!linkedRows.length) {
       throw new Error("Tournament already started or finished");
@@ -288,15 +308,21 @@ export async function maybeAdvanceTournamentBlinds(tableId: string) {
      where id = $1`,
     [tournament.id, newLevel, newStarted],
   );
-  await sql(`update cash_tables set sb = $1, bb = $2 where id = $3`, [
-    sb,
-    bb,
-    tableId,
-  ]);
+  // the same blinds on every table of the tournament
+  await sql(
+    `update cash_tables c set sb = $1, bb = $2 where ${tablesOf("$3")} or c.id = $4`,
+    [sb, bb, tournament.id, tableId],
+  );
 
   return getTournamentByTable(tableId);
 }
 
+/**
+ * Between hands at a tournament table: players who are out get their place and
+ * prize; the tables are balanced (or this one is broken); when one player is
+ * left the tournament finishes. Returns non-null when this table must not deal
+ * again (the tournament finished or this table was broken up).
+ */
 export async function maybeFinishTournament(tableId: string) {
   await ensureRebuySchema();
   return withTransaction(async (q) => {
@@ -320,8 +346,8 @@ export async function maybeFinishTournament(tableId: string) {
         runtime.settled_hand_no !== runtime.hand_no)
     )
       return null;
-    const [t] = await q<TournamentRuntime>(
-      "select * from tournaments where table_id = $1 for update",
+    const [t] = await q<TournamentRuntime & { payouts_json: string | null }>(
+      `select * from tournaments where id = ${tourneyOf("$1")} for update`,
       [tableId],
     );
     if (!t || t.status !== "running") return null;
@@ -336,43 +362,27 @@ export async function maybeFinishTournament(tableId: string) {
       );
       if (pending.length) return null;
     }
-    const alive = await q<{ member_id: string; is_bot: boolean }>(
-      "select member_id, is_bot from table_seats where table_id = $1 and member_id is not null and stack > 0 order by stack desc",
-      [tableId],
+    const row = {
+      id: t.id,
+      club_id: t.club_id,
+      title: t.title,
+      kind: t.kind ?? null,
+      prize_pool: t.prize_pool,
+      payouts_json: t.payouts_json ?? "[]",
+      table_id: t.table_id,
+    };
+    await settleBusts(q, row, tableId);
+    const [alive] = await q<{ n: number }>(
+      `select count(*)::int as n from table_seats s join cash_tables c on c.id = s.table_id
+       where ${tablesOf("$1")} and c.status = 'open' and s.member_id is not null
+         and (s.stack > 0 or s.rebuy_deadline > now())`,
+      [t.id],
     );
-    if (alive.length > 1) return null;
-    const winner = alive[0];
-    const winnerId = winner?.member_id ?? null;
-    const prizePool = num(t.prize_pool ?? 0);
-    await q(
-      "update tournaments set status = 'finished', winner_member_id = $2 where id = $1",
-      [t.id, winnerId],
-    );
-    if (winner && !winner.is_bot && prizePool > 0) {
-      await q(
-        "update members set chip_balance = chip_balance + $2 where id = $1",
-        [winnerId, prizePool],
-      );
-      await q(
-        `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
-        values ($1,$2,$3,$4,$5,'system')`,
-        [id("led"), t.club_id, winnerId, prizePool, `mtt_win:${t.id}`],
-      );
+    if (Number(alive?.n ?? 0) <= 1) return finishTournament(q, row);
+    if (await balanceTables(q, row, tableId)) {
+      return { tournamentId: t.id, winnerId: null, prizePool: 0, tableClosed: true };
     }
-    await q("update cash_tables set status = 'closed' where id = $1", [
-      tableId,
-    ]);
-    await q(
-      `update table_seats set member_id = null, display_name = '', stack = 0, is_bot = false,
-      sitting_out = false, rebuy_deadline = null where table_id = $1`,
-      [tableId],
-    );
-    await q(
-      `update table_runtime set phase = 'finished', state_json = '{}', version = version + 1,
-      updated_at = now() where table_id = $1`,
-      [tableId],
-    );
-    return { tournamentId: t.id, winnerId, prizePool };
+    return null;
   });
 }
 
