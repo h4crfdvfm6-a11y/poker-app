@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isOfc, maxSeatsFor } from "@/lib/poker/variants";
+import { autoPayouts, effectivePayouts, parsePayouts, payoutLabel } from "@/lib/payouts";
 
 type Tournament = {
   id: string;
@@ -20,7 +21,62 @@ type Tournament = {
   table_id?: string | null;
   prize_pool?: string | number;
   spin_multiplier?: string | number | null;
+  payouts_json?: string | null;
+  results?: Array<{ member_id: string; display_name: string; finish_place: number; prize: string }>;
 };
+
+function place(n: number) {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]!);
+}
+
+/** Running or registering tournament: change the payout percentages. */
+function PayoutEditor({ t, onSaved }: { t: Tournament; onSaved: () => Promise<void> | void }) {
+  const own = parsePayouts(t.payouts_json);
+  const [text, setText] = useState(own ? own.join(", ") : "");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save(value: string) {
+    setBusy(true);
+    setMsg("");
+    const res = await fetch(`/api/admin/tournaments/${t.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payouts: value }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setMsg(json.error || "Could not save");
+      return;
+    }
+    setMsg(value.trim() ? "Saved" : "Back to automatic");
+    if (!value.trim()) setText("");
+    await onSaved();
+  }
+  return (
+    <div className="mt-2 grid gap-1">
+      <label className="label">Payouts % by place (blank = automatic)</label>
+      <div className="flex gap-2">
+        <input
+          className="field"
+          inputMode="decimal"
+          placeholder={autoPayouts(Math.max(2, Number(t.entries ?? 0))).join(", ")}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="button" className="btn btn-gold !py-2 !text-sm" disabled={busy} onClick={() => void save(text)}>
+          Save
+        </button>
+      </div>
+      {msg ? <p className="text-xs text-[var(--gold)]">{msg}</p> : null}
+      {t.status === "running" ? (
+        <p className="text-xs text-[var(--muted)]">Places already paid keep their prize; the change applies to the places still to come.</p>
+      ) : null}
+    </div>
+  );
+}
 
 const GAMES = GAME_TYPES.filter((g) => !isOfc(g));
 
@@ -50,6 +106,7 @@ export function TournamentsPanel() {
     maxPlayers: "9",
     blindMinutes: "10",
     rebuyUntilLevel: "0",
+    payouts: "",
   });
 
   const load = useCallback(async () => {
@@ -83,6 +140,7 @@ export function TournamentsPanel() {
         maxPlayers: form.kind === "spin" ? 3 : Number(form.maxPlayers),
         blindMinutes: Number(form.blindMinutes),
         rebuyUntilLevel: form.kind === "spin" ? 0 : Number(form.rebuyUntilLevel),
+        payouts: form.kind === "spin" ? null : form.payouts,
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -149,7 +207,7 @@ export function TournamentsPanel() {
         <p className="text-xs text-[var(--muted)]">
           {form.kind === "spin"
             ? "3 players, fast blinds. Starts by itself when the 3rd player registers; the prize is the buy-in × a random multiplier."
-            : "One table, up to 9 players (PLO5 7, PLO6 6). You press Start when players have registered (at least 2)."}
+            : `Up to 9 players play one table; more players play on several tables of ${seatCap} that are balanced and broken as players bust, down to the final table. You press Start when players have registered (at least 2).`}
         </p>
         {field("title", "Name (optional)", "text")}
         <div>
@@ -170,7 +228,7 @@ export function TournamentsPanel() {
           {field("buyIn", "Buy-in")}
           {field("fee", "Fee (to the club)")}
           {field("startingStack", form.kind === "spin" ? "Starting stack (max 500)" : "Starting stack")}
-          {form.kind === "spin" ? null : field("maxPlayers", `Max players (2–${seatCap})`)}
+          {form.kind === "spin" ? null : field("maxPlayers", "Max players (2–200)")}
           {form.kind === "spin" ? null : field("blindMinutes", "Minutes per blind level")}
         </div>
         {form.kind !== "spin" ? <div>
@@ -181,6 +239,22 @@ export function TournamentsPanel() {
           </select>
           <p className="mt-1 text-xs text-[var(--muted)]">Original buy-in + fee for a starting stack after busting. Players have 30 seconds to rebuy at their seat.</p>
         </div> : null}
+        {form.kind !== "spin" ? (
+          <div>
+            <label className="label" htmlFor="payouts">Payouts % by place (optional)</label>
+            <input
+              id="payouts"
+              className="field"
+              inputMode="decimal"
+              placeholder="Blank = automatic, e.g. 45, 27, 17, 11"
+              value={form.payouts}
+              onChange={(e) => setForm((s) => ({ ...s, payouts: e.target.value }))}
+            />
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              Automatic pays about the top 15%: up to 4 players 100 · 5–7: 65/35 · 8–12: 50/30/20 · 13–18: 45/27/17/11 · 19–27: 40/25/16/11/8. Your own must add up to 100. You can change them later, also during the tournament.
+            </p>
+          </div>
+        ) : null}
         {error ? <p className="text-sm text-[#ffb4b6]">{error}</p> : null}
         <button className="btn btn-gold" type="submit" disabled={busy}>
           Create
@@ -202,8 +276,25 @@ export function TournamentsPanel() {
                   <span className="chip">{STATUS[t.status] ?? t.status}</span>
                 </div>
                 <p className="text-sm text-[var(--muted)]">
-                  {spin ? "Spin & Gold" : "Sit & Go"} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
+                  {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
                 </p>
+                {!spin ? (
+                  <p className="text-sm text-[var(--muted)]">
+                    Pays{" "}
+                    {payoutLabel(
+                      effectivePayouts({ kind: t.kind, payoutsJson: t.payouts_json, players: Math.max(2, entries) }),
+                    )}
+                    {parsePayouts(t.payouts_json) ? " (your own)" : " (automatic)"}
+                  </p>
+                ) : null}
+                {t.results?.length ? (
+                  <p className="text-sm text-[var(--muted)]">
+                    {t.results
+                      .slice(0, 12)
+                      .map((r) => `${place(r.finish_place)} ${r.display_name}${Number(r.prize) > 0 ? ` ${money(r.prize)}` : ""}`)
+                      .join(" · ")}
+                  </p>
+                ) : null}
                 <p className="text-sm text-[var(--muted)]">
                   Players {entries}/{t.max_players} · Buy-in {money(t.buy_in)} + {money(t.fee)} · Stack{" "}
                   {money(t.starting_stack)}
@@ -238,6 +329,9 @@ export function TournamentsPanel() {
                     </Link>
                   ) : null}
                 </div>
+                {!spin && (t.status === "scheduled" || t.status === "running") ? (
+                  <PayoutEditor t={t} onSaved={load} />
+                ) : null}
               </article>
             );
           })

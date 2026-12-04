@@ -1,6 +1,7 @@
 import { sql, withTransaction } from "./db";
 import { ensureOnce, hasColumns } from "./schema-once";
 import { id } from "./ids";
+import { tourneyOf } from "./mtt";
 
 export const REBUY_WINDOW_MS = 30_000;
 
@@ -36,7 +37,7 @@ export async function offerTournamentRebuys(tableId: string) {
     `update table_seats s
     set rebuy_hand_no = r.hand_no, rebuy_deadline = now() + interval '30 seconds'
     from tournaments t, table_runtime r
-    where t.table_id = $1 and r.table_id = t.table_id and s.table_id = t.table_id
+    where t.id = ${tourneyOf("$1")} and r.table_id = $1 and s.table_id = $1
       and t.status = 'running' and t.kind <> 'spin' and t.rebuy_until_level >= t.blind_level
       and t.rebuy_until_level > 0 and s.member_id is not null and not s.is_bot and s.stack <= 0
       and r.phase = 'showdown' and r.settled_hand_no = r.hand_no and s.rebuy_hand_no <> r.hand_no
@@ -49,7 +50,7 @@ export async function offerTournamentRebuys(tableId: string) {
 export async function hasRebuyDecision(tableId: string) {
   await ensureRebuySchema();
   const rows = await sql(
-    `select 1 from table_seats s join tournaments t on t.table_id = s.table_id
+    `select 1 from table_seats s join tournaments t on t.id = ${tourneyOf("$1")}
     where s.table_id = $1 and t.status = 'running' and t.kind <> 'spin'
       and t.rebuy_until_level > 0 and t.blind_level <= t.rebuy_until_level
       and s.member_id is not null and s.stack <= 0 and s.rebuy_deadline > now() limit 1`,
@@ -77,8 +78,8 @@ export async function tournamentRebuyView(
   }>(
     `select t.rebuy_until_level, t.blind_level, t.status, t.kind, t.buy_in, t.fee, t.starting_stack,
       s.rebuy_deadline, s.stack, m.chip_balance
-    from tournaments t left join table_seats s on s.table_id = t.table_id and s.member_id = $2
-    left join members m on m.id = s.member_id where t.table_id = $1`,
+    from tournaments t left join table_seats s on s.table_id = $1 and s.member_id = $2
+    left join members m on m.id = s.member_id where t.id = ${tourneyOf("$1")}`,
     [tableId, memberId],
   );
   if (!row) return null;
@@ -149,7 +150,7 @@ export async function rebuyTournament(
       buy_in: string;
       fee: string;
       starting_stack: number;
-    }>("select * from tournaments where table_id = $1 for update", [tableId]);
+    }>(`select * from tournaments where id = ${tourneyOf("$1")} for update`, [tableId]);
     if (!t) throw new Error("Tournament not found");
     const previous = await q(
       "select 1 from tournament_rebuys where tournament_id = $1 and member_id = $2 and hand_no = $3",

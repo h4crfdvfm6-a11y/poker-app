@@ -3,11 +3,22 @@ import { createTournament, listTournaments } from "@/lib/club";
 import { requireAdmin } from "@/lib/session";
 import { assertSameOrigin } from "@/lib/csrf";
 import { isGameType, isOfc, maxSeatsFor } from "@/lib/poker/variants";
+import { setTournamentPayouts, tournamentResults } from "@/lib/mtt";
+import { readPayoutInput } from "@/lib/payouts";
 
 export async function GET() {
   const denied = await requireAdmin();
   if (denied) return denied;
-  return Response.json({ tournaments: await listTournaments() });
+  const tournaments = await listTournaments();
+  // finishing places and prizes so far (running and finished tournaments)
+  const withResults = await Promise.all(
+    tournaments.map(async (t) =>
+      t.status === "running" || t.status === "finished"
+        ? { ...t, results: await tournamentResults(t.id).catch(() => []) }
+        : t,
+    ),
+  );
+  return Response.json({ tournaments: withResults });
 }
 
 export async function POST(request: Request) {
@@ -26,6 +37,8 @@ export async function POST(request: Request) {
     kind?: "mtt" | "spin";
     gameType?: string;
     rebuyUntilLevel?: number;
+    /** e.g. "45, 27, 17, 11"; blank = automatic */
+    payouts?: string | number[] | null;
   };
   const gameType = body.gameType && isGameType(body.gameType) ? body.gameType : "NLH";
   if (isOfc(gameType)) {
@@ -34,10 +47,12 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  // tournaments run on one table for now: at most 9 (fewer for PLO5/PLO6)
+  // one table up to 9 (fewer for PLO5/PLO6); more players play on several tables
   const seatCap = Math.min(9, maxSeatsFor(gameType));
-  const maxPlayers = Math.max(2, Math.min(seatCap, Math.floor(Number(body.maxPlayers) || seatCap)));
+  const cap = body.kind === "spin" ? 3 : 200;
+  const maxPlayers = Math.max(2, Math.min(cap, Math.floor(Number(body.maxPlayers) || seatCap)));
   try {
+    const payouts = body.kind === "spin" ? null : readPayoutInput(body.payouts);
     const tournament = await createTournament({
       title: body.title || (body.kind === "spin" ? "Spin & Gold" : "Club Sit & Go"),
       buyIn: Number(body.buyIn ?? 1000),
@@ -50,7 +65,11 @@ export async function POST(request: Request) {
       gameType,
       rebuyUntilLevel: Number(body.rebuyUntilLevel ?? 0),
     });
-    await logAdmin("Create tournament", `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}`);
+    if (payouts) await setTournamentPayouts(tournament.id, payouts);
+    await logAdmin(
+      "Create tournament",
+      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}`,
+    );
     return Response.json({ tournament });
   } catch (error) {
     return Response.json(
