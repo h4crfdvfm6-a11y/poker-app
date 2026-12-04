@@ -4,9 +4,9 @@ import { BOT_PERSONAS, PROFILES, decideBotAction, pickBotPersona, styleForBot } 
 import { applyAction, startHand } from "./engine";
 import { GAME_TYPES, isOfc, maxSeatsFor } from "./variants";
 
-test("100 names, all different, every personality used at least 6 times", () => {
+test("200 names, all different, every personality used at least 6 times", () => {
   const names = BOT_PERSONAS.map((p) => p.name);
-  assert.equal(names.length, 100);
+  assert.equal(names.length, 200);
   assert.equal(new Set(names).size, names.length);
   for (const style of Object.keys(PROFILES)) {
     assert.ok(BOT_PERSONAS.filter((p) => p.style === style).length >= 6, style);
