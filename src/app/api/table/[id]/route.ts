@@ -6,6 +6,7 @@ import { getTableView } from "@/lib/table-play";
 import { manageTestBots, TEST_BOTS } from "@/lib/test-bots";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { timeBankCards } from "@/lib/time-bank";
+import { movedTableFor } from "@/lib/mtt";
 
 export async function GET(
   _request: Request,
@@ -45,9 +46,18 @@ export async function GET(
       straddle,
     });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Failed" },
-      { status: 400 },
-    );
+    const message = error instanceof Error ? error.message : "Failed";
+    // a tournament table that just closed (broken up): no error, say where they go
+    if (message === "Table not open") {
+      const playerId = await getPlayerId().catch(() => null);
+      const where = await movedTableFor(id, playerId).catch(() => null);
+      if (where?.movedTo) {
+        return Response.json({ error: "Table change · moving you to your new table…", movedTo: where.movedTo }, { status: 409 });
+      }
+      if (where?.tournament) {
+        return Response.json({ error: "This table has closed" }, { status: 409 });
+      }
+    }
+    return Response.json({ error: message }, { status: 400 });
   }
 }
