@@ -14,3 +14,22 @@
   font-size: 16px;
   font-weight: 700;
 }
+
+/* bet chips in front of players: back to a smaller size */
+main.cs-room .cs-bet i {
+  width: clamp(18px, 6cqw, 24px);
+}
+main.cs-room .cs-bet span {
+  font-size: clamp(10px, 3cqw, 12px);
+  padding: 1px 6px 2px;
+}
+
+/* TOTAL POT: grey box, white amount, easy to read on any felt */
+main.cs-room .cs-center .cs-pot-box {
+  background: rgba(78, 84, 94, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #f1f3f6;
+}
+main.cs-room .cs-center .cs-pot-box b {
+  color: #ffffff;
+}

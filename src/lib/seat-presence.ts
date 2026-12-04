@@ -249,3 +249,6 @@ export async function wantsToLeave(tableId: string, memberId: string) {
   const [r] = await sql<{ leave_requested: boolean }>(
     `select leave_requested from table_seats where table_id = $1 and member_id = $2`,
     [tableId, memberId],
+  );
+  return Boolean(r?.leave_requested);
+}
