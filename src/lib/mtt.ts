@@ -286,16 +286,30 @@ export async function tournamentResults(tournamentId: string) {
 }
 
 /**
- * Multi-table tournament: if this player was moved off `tableId`, the table
- * they play at now. `tournament` is false for tables outside a tournament.
+ * For the table screen: if this player was moved off `tableId`, the table they
+ * play at now; and once they are out, their finishing place and prize.
+ * `tournament` is false for tables outside a tournament.
  */
 export async function movedTableFor(tableId: string, memberId: string | null) {
-  const [t] = await sql<{ id: string; status: string }>(
-    `select id, status from tournaments where id = ${tourneyOf("$1")}`,
+  const none = { tournament: false, running: false, movedTo: null as string | null, result: null as TournamentResult | null };
+  const [t] = await sql<{ id: string; status: string; title: string }>(
+    `select id, status, title from tournaments where id = ${tourneyOf("$1")}`,
     [tableId],
   );
-  if (!t) return { tournament: false, movedTo: null as string | null };
-  if (!memberId || t.status !== "running") return { tournament: true, movedTo: null as string | null };
+  if (!t) return none;
+  const out = { ...none, tournament: true, running: t.status === "running" };
+  if (!memberId) return out;
+  const [me] = await sql<{ finish_place: number | null; prize: string; players: number }>(
+    `select e.finish_place, e.prize,
+       (select count(*)::int from tournament_entries x where x.tournament_id = e.tournament_id) as players
+     from tournament_entries e where e.tournament_id = $1 and e.member_id = $2`,
+    [t.id, memberId],
+  );
+  if (me?.finish_place) {
+    out.result = { place: Number(me.finish_place), prize: Number(me.prize) || 0, players: Number(me.players), title: t.title };
+    return out;
+  }
+  if (t.status !== "running") return out;
   const [moved] = await sql<{ table_id: string }>(
     `select s.table_id from table_seats s join cash_tables c on c.id = s.table_id
      where s.member_id = $1 and c.tournament_id = $2 and c.status = 'open' and s.table_id <> $3
@@ -303,5 +317,8 @@ export async function movedTableFor(tableId: string, memberId: string | null) {
      limit 1`,
     [memberId, t.id, tableId],
   );
-  return { tournament: true, movedTo: moved?.table_id ?? null };
+  out.movedTo = moved?.table_id ?? null;
+  return out;
 }
+
+export type TournamentResult = { place: number; prize: number; players: number; title: string };
