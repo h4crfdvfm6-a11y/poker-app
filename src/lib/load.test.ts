@@ -24,7 +24,9 @@ const VIEWERS = Number(process.env.VIEWERS ?? 2);
 void test("load test: 200+ bots at once", { skip: !RUN, timeout: 40 * 60_000 }, async () => {
   const { sql, closeDatabase } = await import("./db");
   const { ensureClubSeeded, DEFAULT_CLUB_ID, num } = await import("./club");
-  const { addBot, getTableView } = await import("./table-play");
+  const { getTableView } = await import("./table-play");
+  const { debitBotFloat } = await import("./club");
+  const { pickBotPersona, PROFILES } = await import("./poker/bots");
   await ensureClubSeeded();
   await sql(`update club_rake set bot_float = 100000000 where club_id = $1`, [DEFAULT_CLUB_ID]);
 
@@ -54,7 +56,29 @@ void test("load test: 200+ bots at once", { skip: !RUN, timeout: 40 * 60_000 }, 
   };
 
   const tSeat = Date.now();
-  for (const id of tables) for (let s = 0; s < SEATS; s++) await addBot(id, s);
+  // Seat 9 bots per table the way addBot does (paid from the club bot float),
+  // before any table is allowed to deal.
+  let n = 0;
+  for (const id of tables) {
+    for (let s = 0; s < SEATS; s++) {
+      const taken = await sql<{ display_name: string }>(
+        `select display_name from table_seats where member_id is not null`,
+      );
+      const p = pickBotPersona(taken.map((x) => x.display_name));
+      const buyIn = PROFILES[p.style].buyIn === "max" ? 4000 : 1000;
+      await debitBotFloat(buyIn, `bot_buyin:${id}`);
+      const botId = `loadbot_${++n}`;
+      await sql(
+        `insert into members (id, club_id, display_name, role, chip_balance) values ($1, $2, $3, 'bot', 0)`,
+        [botId, DEFAULT_CLUB_ID, p.name],
+      );
+      await sql(
+        `insert into table_seats (table_id, seat_no, member_id, display_name, stack, is_bot, sitting_out)
+         values ($1, $2, $3, $4, $5, true, false)`,
+        [id, s, botId, p.name, buyIn],
+      );
+    }
+  }
   const seatMs = Date.now() - tSeat;
   const [botCount] = await sql<{ n: string }>(
     `select count(*) as n from table_seats where is_bot and member_id is not null`,
