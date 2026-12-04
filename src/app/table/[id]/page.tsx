@@ -170,6 +170,8 @@ type TableView = {
   version: number;
   /** test mode: bots fill the table; you can tap SIT even mid-hand */
   botFill?: boolean;
+  /** you were taken off this table: "lobby" | "away" | "sitout" @ time */
+  leftReason?: string | null;
   /** cash tables: straddles the admin allows here, and what you've ticked */
   straddle?: null | {
     straddle: boolean;
@@ -459,13 +461,22 @@ export default function TablePage() {
     mine: null,
   });
   const [now, setNow] = useState(() => Date.now());
-  // pre-action: tick CHECK / FOLD before your turn (hand number it was ticked for)
-  const [preCheckFold, setPreCheckFold] = useState<number | null>(null);
+  // pre-actions before your turn (like GG): CHECK / FOLD, CHECK, or CALL the amount shown
+  const [preAction, setPreAction] = useState<null | {
+    hand: number;
+    kind: "checkfold" | "check" | "call";
+    /** CALL: the amount to call when it was ticked (a raise cancels it) */
+    amount: number;
+  }>(null);
   const preFired = useRef("");
   // add chips at the table (menu → Seat)
   const [addAmt, setAddAmt] = useState("");
   // the buy-in box is filled with the table minimum once; after that it's yours to type
   const buyInFilled = useRef(false);
+  // the bet amount starts at the minimum for every new decision
+  const decisionKey = useRef("");
+  // the "you were taken off the table" message is shown once
+  const leftShown = useRef("");
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -487,13 +498,27 @@ export default function TablePage() {
       setBuyIn(String(json.table.buyinMin));
     }
     if (json.sizing) {
+      const key = `${json.hand?.handNo}:${json.hand?.street}:${json.hand?.currentBet}:${json.hand?.toAct}`;
+      const fresh = key !== decisionKey.current;
+      decisionKey.current = key;
       setRaiseTo((prev) => {
         const n = Number(prev);
-        if (!prev || n < json.sizing.min || n > json.sizing.max) {
+        if (fresh || !prev || n < json.sizing.min || n > json.sizing.max) {
           return String(json.sizing.min);
         }
         return prev;
       });
+    }
+    if (json.leftReason && leftShown.current !== json.leftReason) {
+      leftShown.current = json.leftReason;
+      const why = String(json.leftReason).split("@")[0];
+      setError(
+        why === "away"
+          ? "You were taken off the table because the app was closed or in the background for 3 minutes. Your chips are back in your club balance."
+          : why === "sitout"
+            ? "You were taken off the table after sitting out for too long. Your chips are back in your club balance."
+            : "You left this table (you went to the lobby or another table). Your chips are back in your club balance.",
+      );
     }
   }, [tableId, isDemo]);
 
@@ -901,27 +926,38 @@ export default function TablePage() {
     if (json.emojis) setEmojis(json.emojis);
   }
 
-  // when your turn comes with CHECK / FOLD ticked: check if free, otherwise fold
+  // when your turn comes with a pre-action ticked, do it (or untick it if it no longer fits)
   useEffect(() => {
-    if (preCheckFold == null) return;
+    if (preAction == null) return;
     const h = view?.hand;
-    if (!h || h.handNo !== preCheckFold) {
-      setPreCheckFold(null);
+    if (!h || h.handNo !== preAction.hand) {
+      setPreAction(null);
       return;
     }
     const mine = h.seats.find((s) => s.seat === view?.meSeat);
     if (!mine || mine.folded || mine.allIn) {
-      setPreCheckFold(null);
+      setPreAction(null);
       return;
     }
     if (h.toAct !== view?.meSeat || !view?.actions.length || busy) return;
     const key = `${h.handNo}:${h.street}:${h.currentBet}`;
     if (preFired.current === key) return;
     preFired.current = key;
-    setPreCheckFold(null);
-    void act(view.actions.some((a) => a.type === "check") ? "check" : "fold");
+    const pick = preAction;
+    setPreAction(null);
+    const canCheck = view.actions.some((a) => a.type === "check");
+    const call = view.actions.find((a) => a.type === "call");
+    if (pick.kind === "checkfold") {
+      void act(canCheck ? "check" : "fold");
+    } else if (pick.kind === "check") {
+      if (canCheck) void act("check"); // someone bet: leave the decision to you
+    } else if (canCheck) {
+      void act("check");
+    } else if (call && (call.amount ?? 0) <= pick.amount) {
+      void act("call", call.amount);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, preCheckFold, busy]);
+  }, [view, preAction, busy]);
 
   if (!view) {
     return (
@@ -959,9 +995,10 @@ export default function TablePage() {
 
   // gold blink: premium starting hand, or the cards making a pair or better with the board
   const strength = view.handStrength;
-  const madeCards = new Set(strength?.made ? (strength.madeCards ?? []) : []);
-  const preflopPremium =
-    Boolean(strength?.premium) && (hand?.board.length ?? 0) < 3;
+  // gold flash only for big hands: straight, flush, full house, quads, straight / royal flush
+  const bigHand = /STRAIGHT|FLUSH|FULL HOUSE|FOUR/.test(strength?.label ?? "");
+  const madeCards = new Set(strength?.made && bigHand ? (strength.madeCards ?? []) : []);
+  const preflopPremium = false;
   const madeLabel =
     strength?.made && (hand?.board.length ?? 0) >= 3 ? strength.label : null;
   const isTournament =
@@ -1069,6 +1106,17 @@ export default function TablePage() {
       ? AVATAR_GLYPH[view.cosmetics!.avatar]
       : "😎";
   void heroAvatar;
+  // pre-actions: ticked for this hand (a CALL tick is undone when the amount to call changes)
+  const preTicked = (kind: "checkfold" | "check" | "call") =>
+    preAction != null &&
+    preAction.hand === hand?.handNo &&
+    preAction.kind === kind &&
+    (kind !== "call" || preAction.amount === toCall);
+  const togglePre = (kind: "checkfold" | "check" | "call") =>
+    setPreAction(
+      preTicked(kind) || hand == null ? null : { hand: hand.handNo, kind, amount: toCall },
+    );
+  const PRE_ON: CSSProperties = { boxShadow: "0 0 0 3px #ffd34d", color: "#ffd34d" };
   // cash tables: pounds; tournament tables: plain chip numbers
   const fmt = (n: number) => (view.table.format === "tournament" ? plainChips(n) : gbp(n));
 
@@ -1438,7 +1486,7 @@ export default function TablePage() {
                   >
                     <PlayingCard
                       card={c}
-                      premium={Boolean(view.handStrength?.premium)}
+                      premium={false}
                       blink={
                         !me?.folded && (preflopPremium || madeCards.has(c))
                       }
@@ -1657,20 +1705,10 @@ export default function TablePage() {
                 <button
                   type="button"
                   className="cs-action fold"
-                  style={
-                    preCheckFold === hand?.handNo
-                      ? { boxShadow: "0 0 0 3px #ffd34d", color: "#ffd34d" }
-                      : undefined
-                  }
-                  onClick={() =>
-                    setPreCheckFold(
-                      preCheckFold === hand?.handNo
-                        ? null
-                        : (hand?.handNo ?? null),
-                    )
-                  }
+                  style={preTicked("checkfold") ? PRE_ON : undefined}
+                  onClick={() => togglePre("checkfold")}
                 >
-                  {preCheckFold === hand?.handNo ? "☑" : "☐"} CHECK
+                  {preTicked("checkfold") ? "☑" : "☐"} CHECK
                   <br />/ FOLD
                 </button>
               ) : (
@@ -1683,18 +1721,31 @@ export default function TablePage() {
                   FOLD
                 </button>
               )}
-              <button
-                type="button"
-                className="cs-action call"
-                disabled={busy || !myTurn || !passiveAction}
-                onClick={() =>
-                  passiveAction && act(passiveAction.type, passiveAction.amount)
-                }
-              >
-                {passiveAction?.type === "call"
-                  ? `CALL ${fmt(passiveAction.amount ?? toCall)}`
-                  : "CHECK"}
-              </button>
+              {preEligible ? (
+                // not your turn yet: tick CHECK (nothing to call) or CALL the amount shown
+                <button
+                  type="button"
+                  className="cs-action call"
+                  style={preTicked(toCall > 0 ? "call" : "check") ? PRE_ON : undefined}
+                  onClick={() => togglePre(toCall > 0 ? "call" : "check")}
+                >
+                  {preTicked(toCall > 0 ? "call" : "check") ? "☑" : "☐"}{" "}
+                  {toCall > 0 ? `CALL ${fmt(Math.min(toCall, me?.stack ?? toCall))}` : "CHECK"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cs-action call"
+                  disabled={busy || !myTurn || !passiveAction}
+                  onClick={() =>
+                    passiveAction && act(passiveAction.type, passiveAction.amount)
+                  }
+                >
+                  {passiveAction?.type === "call"
+                    ? `CALL ${fmt(passiveAction.amount ?? toCall)}`
+                    : "CHECK"}
+                </button>
+              )}
               <button
                 type="button"
                 className="cs-action raise"
