@@ -23,6 +23,7 @@ import { FeltPicker, RoomPicker } from "../../felt-choice";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
 import { AvatarPicker, DeckPicker, FacePicker } from "./looks-menu";
 import "./table-skin.css";
+import "./table-inputs.css";
 import {
   betPoint,
   dealerPoint,
@@ -463,6 +464,8 @@ export default function TablePage() {
   const preFired = useRef("");
   // add chips at the table (menu → Seat)
   const [addAmt, setAddAmt] = useState("");
+  // the buy-in box is filled with the table minimum once; after that it's yours to type
+  const buyInFilled = useRef(false);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -479,7 +482,10 @@ export default function TablePage() {
       return;
     }
     setView(json);
-    if (!buyIn && json.table) setBuyIn(String(json.table.buyinMin));
+    if (!buyInFilled.current && json.table) {
+      buyInFilled.current = true;
+      setBuyIn(String(json.table.buyinMin));
+    }
     if (json.sizing) {
       setRaiseTo((prev) => {
         const n = Number(prev);
@@ -489,7 +495,7 @@ export default function TablePage() {
         return prev;
       });
     }
-  }, [tableId, buyIn, isDemo]);
+  }, [tableId, isDemo]);
 
   useEffect(() => {
     setMuted(soundsMuted());
@@ -848,6 +854,8 @@ export default function TablePage() {
         ? "Chips added to your stack."
         : "Chips will be added before the next hand.",
     );
+    // back to the table
+    setMenuOpen(false);
     await load();
   }
 
@@ -1500,11 +1508,14 @@ export default function TablePage() {
             <div className="cs-buyin">
               Buy-in £
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                aria-label="Buy-in amount"
+                placeholder={String(view.table.buyinMin)}
                 value={buyIn}
-                min={view.table.buyinMin}
-                max={view.table.buyinMax}
-                onChange={(e) => setBuyIn(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setBuyIn(e.target.value.replace(/[^0-9]/g, ""))}
               />
             </div>
           ) : null}
@@ -1850,6 +1861,15 @@ export default function TablePage() {
                         onClick={() => void addChips()}
                       >
                         Add chips
+                      </button>
+                    </div>
+                    <div className="cs-sheet-row">
+                      <button
+                        type="button"
+                        className="cs-sheet-btn"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        ← Back to table
                       </button>
                     </div>
                   </div>
