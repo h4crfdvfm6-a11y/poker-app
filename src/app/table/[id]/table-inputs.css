@@ -1,0 +1,16 @@
+/* Typing boxes at the table (buy-in, add chips). The table itself can't be
+   text-selected (.cs-room has user-select: none), which on iPhone can stop a
+   box taking typing — so boxes switch it back on. */
+.cs-room input {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+.cs-room .cs-buyin input {
+  width: 130px;
+  height: 40px;
+  color: #fff;
+  /* 16px stops iPhone zooming in when you tap the box */
+  font-size: 16px;
+  font-weight: 700;
+}
