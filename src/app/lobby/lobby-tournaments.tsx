@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { gameTypeLabel, type GameType } from "@/lib/poker/variants";
 import { effectivePayouts, payoutLabel } from "@/lib/payouts";
+import { gbp, plainChips } from "@/lib/money";
 
 export type LobbyTournament = {
   id: string;
@@ -24,7 +25,7 @@ export type LobbyTournament = {
 };
 
 function money(v: string | number) {
-  return Number(v).toLocaleString();
+  return gbp(v);
 }
 
 /** Lobby: tournaments open for registration or being played. */
@@ -85,7 +86,7 @@ export function LobbyTournaments({
                 </p>
               ) : null}
               <p className="text-sm text-[var(--muted)]">
-                Buy-in {money(t.buy_in)} + {money(t.fee)} · Stack {money(t.starting_stack)}
+                Buy-in {money(t.buy_in)} + {money(t.fee)} · Stack {plainChips(t.starting_stack)}
                 {spin ? " · Prize: buy-in × random multiplier" : ` · Blinds up every ${t.blind_minutes} min`}
               </p>
               {isMine && !playing ? (
