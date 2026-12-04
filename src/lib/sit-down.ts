@@ -1,0 +1,73 @@
+import { sql, withTransaction } from "./db";
+import { id } from "./ids";
+import { DEFAULT_CLUB_ID, num } from "./club";
+import { getTableView, sitAtTable } from "./table-play";
+
+/**
+ * Take a seat at a cash table at any time. During a hand the seat is taken
+ * and paid for straight away, and the player is dealt in from the next hand
+ * (the hand being played only has the players it started with).
+ * Seat + payment + chip record happen together or not at all.
+ */
+export async function sitDown(tableId: string, memberId: string, seatNo: number, buyIn: number) {
+  const seatRows = await sql<{ seat_no: number }>(
+    "select seat_no from table_seats where table_id = $1 limit 1",
+    [tableId],
+  );
+  // a table nobody has opened yet: the normal way sets it up
+  if (!seatRows.length) return sitAtTable(tableId, memberId, seatNo, buyIn);
+
+  const [table] = await sql<{
+    status: string;
+    format: string;
+    seats: number;
+    buyin_min: string;
+    buyin_max: string;
+  }>("select status, format, seats, buyin_min, buyin_max from cash_tables where id = $1", [tableId]);
+  if (!table) throw new Error("Table not found");
+  if (table.status !== "open") throw new Error("Table not open");
+  if (table.format === "tournament") throw new Error("Tournament seats are assigned at start");
+  if (!Number.isInteger(seatNo) || seatNo < 0 || seatNo >= table.seats) throw new Error("Invalid seat");
+  if (!(buyIn >= num(table.buyin_min) && buyIn <= num(table.buyin_max))) {
+    throw new Error(`Buy-in must be £${num(table.buyin_min)}–£${num(table.buyin_max)}`);
+  }
+
+  await withTransaction(async (q) => {
+    const [open] = await q<{ status: string }>(
+      "select status from cash_tables where id = $1 for update",
+      [tableId],
+    );
+    if (!open || open.status !== "open") throw new Error("Table not open");
+    const already = await q(
+      "select 1 from table_seats where table_id = $1 and member_id = $2",
+      [tableId, memberId],
+    );
+    if (already.length) throw new Error("Already seated");
+    const [member] = await q<{ display_name: string; chip_balance: string; club_id: string }>(
+      "select display_name, chip_balance, club_id from members where id = $1 for update",
+      [memberId],
+    );
+    if (!member) throw new Error("Player not found");
+    if (num(member.chip_balance) < buyIn) throw new Error("Not enough club chips");
+    const claimed = await q(
+      `update table_seats
+       set member_id = $3, display_name = $4, stack = $5, is_bot = false, sitting_out = false
+       where table_id = $1 and seat_no = $2 and member_id is null
+       returning seat_no`,
+      [tableId, seatNo, memberId, member.display_name, buyIn],
+    );
+    if (!claimed.length) throw new Error("Seat taken");
+    const paid = await q(
+      `update members set chip_balance = chip_balance - $2
+       where id = $1 and chip_balance >= $2 returning id`,
+      [memberId, buyIn],
+    );
+    if (!paid.length) throw new Error("Not enough club chips");
+    await q(
+      `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+       values ($1, $2, $3, $4, $5, 'player')`,
+      [id("led"), member.club_id || DEFAULT_CLUB_ID, memberId, -buyIn, `table_buyin:${tableId}`],
+    );
+  });
+  return getTableView(tableId, memberId);
+}
