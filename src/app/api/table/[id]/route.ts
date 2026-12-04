@@ -38,7 +38,8 @@ export async function GET(
     const straddle = await straddleView(id, playerId).catch(() => null);
     return Response.json({
       ...view,
-      botFill: TEST_BOTS,
+      // you can tap SIT at any time: during a hand you are dealt in from the next one
+      botFill: true,
       actionMsLeft: clock?.msLeft ?? null,
       actionTotalMs: clock?.totalMs ?? null,
       timeBankInUse: clock?.timeBank ?? false,

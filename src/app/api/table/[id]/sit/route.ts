@@ -1,5 +1,5 @@
 import { chipsOnOtherTable, leaveAllTables, markSeen } from "@/lib/seat-presence";
-import { sitAtTable } from "@/lib/table-play";
+import { sitDown } from "@/lib/sit-down";
 import { manageTestBots, waitForBetweenHands } from "@/lib/test-bots";
 import { isRemoved } from "@/lib/admin-actions";
 import { getPlayerId } from "@/lib/session";
@@ -28,20 +28,26 @@ export async function POST(
     // one cash table at a time: leaving the others brings those chips back
     // (done first: it can take a few seconds if a hand is running there)
     await leaveAllTables(playerId, id).catch(() => undefined);
-    // test mode: wait for the bots' hand to finish, make sure a seat is free
-    await waitForBetweenHands(id);
-    await manageTestBots(id, playerId).catch(() => undefined);
     // the seat you tapped may have been taken by a bot meanwhile: use a free one
     let seatNo = Number(body.seat ?? 0);
-    const seats = await sql<{ seat_no: number; member_id: string | null }>(
-      `select seat_no, member_id from table_seats where table_id = $1 order by seat_no`,
-      [id],
-    );
+    const seatsNow = () =>
+      sql<{ seat_no: number; member_id: string | null }>(
+        `select seat_no, member_id from table_seats where table_id = $1 order by seat_no`,
+        [id],
+      );
+    let seats = await seatsNow();
+    if (seats.length && !seats.some((s) => !s.member_id)) {
+      // test mode, table full of bots: wait for this hand to end so a bot makes room
+      await waitForBetweenHands(id);
+      await manageTestBots(id, playerId).catch(() => undefined);
+      seats = await seatsNow();
+    }
     if (seats.find((s) => s.seat_no === seatNo)?.member_id) {
       const free = seats.find((s) => !s.member_id);
       if (free) seatNo = free.seat_no;
     }
-    const view = await sitAtTable(id, playerId, seatNo, Number(body.buyIn ?? 0));
+    // a hand being played: you take the seat now and are dealt in from the next hand
+    const view = await sitDown(id, playerId, seatNo, Number(body.buyIn ?? 0));
     await markSeen(id, playerId).catch(() => undefined);
     return Response.json(view);
   } catch (error) {
