@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
+import { gbp } from "@/lib/money";
 
 type Result = { place: number; prize: number; players: number; title: string };
 
@@ -97,7 +98,7 @@ export function TournamentMover() {
             {result.place === 1 ? "🏆 You won!" : `You finished ${placeName(result.place)}`}
           </b>{" "}
           of {result.players}
-          {result.prize > 0 ? ` · won ${result.prize.toLocaleString()}` : ""}
+          {result.prize > 0 ? ` · won ${gbp(result.prize)}` : ""}
         </span>
         <Link href="/lobby" className="btn btn-gold !py-1.5 !px-3 !text-sm" style={{ flexShrink: 0 }}>
           Lobby

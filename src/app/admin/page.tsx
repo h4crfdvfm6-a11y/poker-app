@@ -6,6 +6,7 @@ import { BrandMark } from "../brand-mark";
 import { LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
 import { TournamentsPanel } from "./tournaments-panel";
 import { ToolsPanel } from "./tools-panel";
+import { gbp } from "@/lib/money";
 
 type Overview = {
   club: { name: string; invite_code: string };
@@ -67,7 +68,7 @@ type Bbjp = {
 };
 
 function money(v: string | number) {
-  return Number(v).toLocaleString();
+  return gbp(v);
 }
 
 export default function AdminPage() {
@@ -432,7 +433,7 @@ export default function AdminPage() {
               />
             </div>
             <div>
-              <label className="label">Starting chips</label>
+              <label className="label">Starting chips (£)</label>
               <input
                 className="field"
                 type="number"
@@ -462,7 +463,7 @@ export default function AdminPage() {
               </select>
             </div>
             <div>
-              <label className="label">Amount</label>
+              <label className="label">Amount (£)</label>
               <input
                 className="field"
                 type="number"
@@ -555,7 +556,7 @@ export default function AdminPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">SB</label>
+                <label className="label">SB (£)</label>
                 <input
                   className="field"
                   type="number"
@@ -566,7 +567,7 @@ export default function AdminPage() {
                 />
               </div>
               <div>
-                <label className="label">BB</label>
+                <label className="label">BB (£)</label>
                 <input
                   className="field"
                   type="number"
@@ -605,7 +606,7 @@ export default function AdminPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Min buy-in</label>
+                <label className="label">Min buy-in (£)</label>
                 <input
                   className="field"
                   type="number"
@@ -616,7 +617,7 @@ export default function AdminPage() {
                 />
               </div>
               <div>
-                <label className="label">Max buy-in</label>
+                <label className="label">Max buy-in (£)</label>
                 <input
                   className="field"
                   type="number"
@@ -850,7 +851,7 @@ export default function AdminPage() {
                   className={`btn !py-2 !text-sm ${Number(bbjp.drop_every ?? 50) === n ? "btn-gold" : "btn-ghost"}`}
                   onClick={() => void bbjpAction("dropEvery", { dropEvery: n })}
                 >
-                  {n}
+                  {money(n)}
                 </button>
               ))}
             </div>
@@ -927,7 +928,7 @@ export default function AdminPage() {
                   const cap = (Number(rakeForm.cap) || 0) * 50;
                   const rake = Math.min(cap, Math.floor(1000 * pct) / 100);
                   const jp = Math.floor(rake * (Number(rakeForm.share) || 0)) / 100;
-                  return `Example at 25/50, pot 1,000: rake ${money(rake)} → ${money(jp)} to the jackpot, ${money(rake - jp)} to the club.`;
+                  return `Example at £25/£50, pot £1,000: rake ${money(rake)} → ${money(jp)} to the jackpot, ${money(rake - jp)} to the club.`;
                 })()}
               </p>
             ) : null}
@@ -945,7 +946,7 @@ export default function AdminPage() {
           >
             <h2 className="brand text-xl">Top up BBJP</h2>
             <p className="text-sm text-[var(--muted)]">
-              Minimum 100 chips. Top-ups add to the pool only; they don&apos;t
+              Minimum £100. Top-ups add to the pool only; they don&apos;t
               move the ladder. After a jackpot win the ladder resets to AAAKK.
             </p>
             <input

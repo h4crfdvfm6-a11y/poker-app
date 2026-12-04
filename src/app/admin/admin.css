@@ -1,0 +1,9 @@
+/* Admin pages: plain system font everywhere, no fancy display lettering. */
+.admin-plain,
+.admin-plain * {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+  letter-spacing: normal !important;
+}
+.admin-plain .brand {
+  font-weight: 700;
+}

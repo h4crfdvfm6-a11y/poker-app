@@ -30,6 +30,7 @@ import {
   potStacks,
   seatPoint,
 } from "./table-layout";
+import { gbp, plainChips } from "@/lib/money";
 
 type TableView = {
   meMemberId: string | null;
@@ -263,7 +264,7 @@ function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, gameType
             <img src={sized(avatar, 128)} alt="" />
           ) : <span aria-hidden="true">{avatarFor(seat.name, seat.isBot)}</span>}
           <b>{own ? "You" : seat.name}</b>
-          <span>{seat.stack.toLocaleString()}</span>
+          <span>{gbp(seat.stack)}</span>
           {seat.seat === hand.button && <span className="cs-ofc-dealer" aria-label="Dealer">D</span>}
           {acting && <small>{own ? "Your turn" : "Setting"}</small>}
         </div>
@@ -290,7 +291,7 @@ function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, gameType
           <div className="cs-ofc-result">
             {result.fouled ? "Foul" : `${result.front} / ${result.middle} / ${result.back}`}
             {result.fantasyNext ? " · Fantasyland next" : ""}
-            {result.delta != null ? ` · ${result.delta >= 0 ? "+" : ""}${result.delta.toLocaleString()}` : ""}
+            {result.delta != null ? ` · ${result.delta >= 0 ? "+" : ""}${gbp(result.delta)}` : ""}
           </div>
         )}
       </section>
@@ -304,7 +305,7 @@ function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, gameType
         <div className="cs-ofc-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO_NAME_SRC} alt="Shark Club" />
-          <span>{gameType === "OFC_JOKER_ULTIMATE" ? "Joker Ultimate" : "Pineapple OFC"}{hand.unit ? ` · ${hand.unit.toLocaleString()} per point` : ""}</span>
+          <span>{gameType === "OFC_JOKER_ULTIMATE" ? "Joker Ultimate" : "Pineapple OFC"}{hand.unit ? ` · ${gbp(hand.unit)} per point` : ""}</span>
         </div>
         {ownSeat && renderSeat(ownSeat, true)}
         {!draft.length && ownSeat && <p className="cs-ofc-status">{hand.result ? "Hand complete" : "Waiting for the other players…"}</p>}
@@ -1060,7 +1061,8 @@ export default function TablePage() {
       ? AVATAR_GLYPH[view.cosmetics!.avatar]
       : "😎";
   void heroAvatar;
-  const fmt = (n: number) => n.toLocaleString();
+  // cash tables: pounds; tournament tables: plain chip numbers
+  const fmt = (n: number) => (view.table.format === "tournament" ? plainChips(n) : gbp(n));
 
   return (
     <main className="cs-room" style={SKIN_VARS}>
@@ -1124,7 +1126,7 @@ export default function TablePage() {
             <>
               Level <b>{view.tournament?.blindLevel ?? 1}</b>
               <br />
-              Prize {fmt(view.tournament?.prizePool ?? 0)}
+              Prize {gbp(view.tournament?.prizePool ?? 0)}
               {view.tournament?.paused ? (
                 <>
                   <br />
@@ -1142,7 +1144,7 @@ export default function TablePage() {
             <>
               BBJP
               <br />
-              <b>{fmt(view.bbjp.balance)}</b>
+              <b>{gbp(view.bbjp.balance)}</b>
             </>
           )}
         </div>
@@ -1167,7 +1169,7 @@ export default function TablePage() {
       ) : tournamentDone ? (
         <div className="cs-toast">
           {iWon ? "🏆 You won the tournament!" : "Tournament finished"} · Prize{" "}
-          {fmt(view.tournament?.prizePool ?? 0)}
+          {gbp(view.tournament?.prizePool ?? 0)}
         </div>
       ) : null}
 
@@ -1175,7 +1177,7 @@ export default function TablePage() {
         <div className="cs-rebuy-offer" role="status">
           <b>Rebuy · {rebuySeconds}s</b>
           <span>
-            {fmt(view.rebuy.cost)} club chips → {fmt(view.rebuy.chips)}{" "}
+            {gbp(view.rebuy.cost)} club chips → {plainChips(view.rebuy.chips)}{" "}
             tournament chips
           </span>
           <div className="cs-sheet-row">
@@ -1496,7 +1498,7 @@ export default function TablePage() {
         <div className="cs-controls">
           {!isTournament && canSit ? (
             <div className="cs-buyin">
-              Buy-in
+              Buy-in £
               <input
                 type="number"
                 value={buyIn}
@@ -1728,11 +1730,11 @@ export default function TablePage() {
                   {view.table.title}
                 </div>
                 <div style={{ color: "#9ea8b8" }}>
-                  {view.table.gameType || "NLH"} · {view.table.sb}/
-                  {view.table.bb}
+                  {view.table.gameType || "NLH"} · {fmt(view.table.sb)}/
+                  {fmt(view.table.bb)}
                   {hand ? ` · Hand #${hand.handNo}` : ""}
                   {view.table.bbjpEnabled
-                    ? ` · BBJP ${fmt(view.bbjp.balance)} (min ${view.bbjp.minimumHand || view.bbjp.trigger})`
+                    ? ` · BBJP ${gbp(view.bbjp.balance)} (min ${view.bbjp.minimumHand || view.bbjp.trigger})`
                     : ""}
                 </div>
               </div>
@@ -1857,8 +1859,8 @@ export default function TablePage() {
                     <h3>Tournament rebuy</h3>
                     {view.rebuy?.enabled ? (
                       <p className="mb-2 text-sm">
-                        {fmt(view.rebuy.cost)} club chips for{" "}
-                        {fmt(view.rebuy.chips)} tournament chips · through level{" "}
+                        {gbp(view.rebuy.cost)} club chips for{" "}
+                        {plainChips(view.rebuy.chips)} tournament chips · through level{" "}
                         {view.rebuy.untilLevel}.
                       </p>
                     ) : null}

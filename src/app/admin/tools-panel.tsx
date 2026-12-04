@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { gbp } from "@/lib/money";
 
 type ToolsData = {
   check: {
@@ -40,7 +41,7 @@ type ToolsData = {
 };
 
 function money(v: number) {
-  return Number(v).toLocaleString();
+  return gbp(v);
 }
 
 /** Admin → Tools: emergency buttons, chip check and the admin log. */

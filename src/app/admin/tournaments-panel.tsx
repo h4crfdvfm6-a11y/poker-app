@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { autoPayouts, effectivePayouts, parsePayouts, payoutLabel } from "@/lib/payouts";
+import { gbp, plainChips } from "@/lib/money";
 
 type Tournament = {
   id: string;
@@ -81,7 +82,7 @@ function PayoutEditor({ t, onSaved }: { t: Tournament; onSaved: () => Promise<vo
 const GAMES = GAME_TYPES.filter((g) => !isOfc(g));
 
 function money(v: string | number) {
-  return Number(v).toLocaleString();
+  return gbp(v);
 }
 
 const STATUS: Record<string, string> = {
@@ -297,7 +298,7 @@ export function TournamentsPanel() {
                 ) : null}
                 <p className="text-sm text-[var(--muted)]">
                   Players {entries}/{t.max_players} · Buy-in {money(t.buy_in)} + {money(t.fee)} · Stack{" "}
-                  {money(t.starting_stack)}
+                  {plainChips(t.starting_stack)}
                   {t.status !== "scheduled" && Number(t.prize_pool ?? 0) > 0
                     ? ` · Prize ${money(t.prize_pool!)}`
                     : ""}
