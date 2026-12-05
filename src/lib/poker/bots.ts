@@ -62,11 +62,11 @@ export const PROFILES: Record<BotStyle, Profile> = {
   lag: { label: "Loose-Aggressive (LAG)", enter: 0.3, raise: 0.33, reraise: 0.5, value: 0.5, bluff: 0.25, callFloor: 0.38, sticky: 0.35, size: 0.75, position: true, mistakes: 0, buyIn: "min", think: 500 },
   nit: { label: "Tight-Passive (Nit / Rock)", enter: 0.48, raise: 0.6, reraise: 0.75, value: 0.72, bluff: 0.02, callFloor: 0.55, sticky: 0.2, size: 0.5, position: false, mistakes: 0, buyIn: "min", think: 800 },
   station: { label: "Loose-Passive (Calling Station)", enter: 0.2, raise: 0.8, reraise: 0.92, value: 0.85, bluff: 0.02, callFloor: 0.14, sticky: 0.9, size: 0.5, position: false, mistakes: 0.05, buyIn: "min", think: 700 },
-  maniac: { label: "Maniac", enter: 0.15, raise: 0.2, reraise: 0.33, value: 0.35, bluff: 0.45, callFloor: 0.25, sticky: 0.7, size: 1, position: false, mistakes: 0.05, buyIn: "min", think: 350 },
+  maniac: { label: "Maniac", enter: 0.15, raise: 0.2, reraise: 0.33, value: 0.35, bluff: 0.35, callFloor: 0.25, sticky: 0.7, size: 0.8, position: false, mistakes: 0.05, buyIn: "min", think: 350 },
   omc: { label: "Old Man Coffee", enter: 0.55, raise: 0.6, reraise: 0.75, value: 0.75, bluff: 0, callFloor: 0.6, sticky: 0.15, size: 0.6, position: false, mistakes: 0, buyIn: "min", think: 1000 },
   shortstack: { label: "Short-Stack", enter: 0.42, raise: 0.42, reraise: 0.55, value: 0.5, bluff: 0.05, callFloor: 0.5, sticky: 0.3, size: 1, position: true, mistakes: 0, buyIn: "min", think: 550 },
   fish: { label: "Fish / Donkey", enter: 0.2, raise: 0.55, reraise: 0.8, value: 0.6, bluff: 0.08, callFloor: 0.22, sticky: 0.7, size: 0.4, position: false, mistakes: 0.15, buyIn: "min", think: 900 },
-  whale: { label: "Whale", enter: 0.18, raise: 0.4, reraise: 0.62, value: 0.5, bluff: 0.2, callFloor: 0.2, sticky: 0.8, size: 1.1, position: false, mistakes: 0.1, buyIn: "max", think: 600 },
+  whale: { label: "Whale", enter: 0.18, raise: 0.4, reraise: 0.62, value: 0.5, bluff: 0.15, callFloor: 0.2, sticky: 0.8, size: 0.8, position: false, mistakes: 0.1, buyIn: "max", think: 600 },
   rec: { label: "Recreational", enter: 0.28, raise: 0.5, reraise: 0.72, value: 0.58, bluff: 0.08, callFloor: 0.32, sticky: 0.45, size: 0.6, position: false, mistakes: 0.05, buyIn: "min", think: 750 },
   reg: { label: "Regular (Reg)", enter: 0.36, raise: 0.4, reraise: 0.6, value: 0.52, bluff: 0.14, callFloor: 0.42, sticky: 0.3, size: 0.66, position: true, mistakes: 0, buyIn: "min", think: 600 },
   abc: { label: "ABC Player", enter: 0.4, raise: 0.45, reraise: 0.65, value: 0.56, bluff: 0, callFloor: 0.48, sticky: 0.2, size: 0.66, position: false, mistakes: 0, buyIn: "min", think: 650 },
@@ -192,7 +192,29 @@ function preflopStrength(hole: Card[], omaha: boolean): number {
       pairs++;
     }
   }
-  return Math.min(1, best * 0.55 + (sum / pairs) * 0.6);
+  return omahaScale(Math.min(1, best * 0.55 + (sum / pairs) * 0.6), hole.length);
+}
+
+/**
+ * Omaha hands score higher than Hold'em hands on the two-card scale, so the
+ * same thresholds made every bot play (and raise) almost every PLO hand.
+ * This curve puts an Omaha hand on the Hold'em scale so each personality plays
+ * about 1.5x its Hold'em share of hands (measured on 18,000 dealt hands).
+ */
+const OMAHA_CURVE: Array<[number, number]> = [
+  [0, 0], [0.24, 0.1], [0.293, 0.214], [0.345, 0.286], [0.407, 0.333],
+  [0.483, 0.429], [0.58, 0.476], [0.78, 0.571], [0.85, 0.75], [1, 1],
+];
+function omahaScale(raw: number, cards: number): number {
+  const x = Math.max(0, raw - (cards >= 6 ? 0.05 : cards === 5 ? 0.03 : 0));
+  for (let i = 1; i < OMAHA_CURVE.length; i++) {
+    const [x1, y1] = OMAHA_CURVE[i]!;
+    if (x <= x1) {
+      const [x0, y0] = OMAHA_CURVE[i - 1]!;
+      return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+    }
+  }
+  return 1;
 }
 
 /** Flush draw / open-ended straight draw using at least one hole card. */
@@ -293,6 +315,23 @@ export function decideBotAction(
       : { type: "call", amount: Math.min(toCall, seat.stack) };
   const checkOrFold = (): Decision => (toCall === 0 ? { type: "check" } : { type: "fold" });
 
+  /*
+   * How far the betting has gone this street: 0 nothing yet, 1 an open / a bet,
+   * 2 a raise, 3 a re-raise or more. Each step needs a stronger hand to go on,
+   * so bots don't keep raising each other to all-in with ordinary hands.
+   */
+  const streetPot = state.pots.reduce((a, x) => a + x.amount, 0);
+  let level: number;
+  if (preflop) {
+    const x = state.currentBet / Math.max(0.01, state.bb);
+    level = x <= 1 ? 1 : x < 6 ? 2 : 3;
+  } else {
+    const x = state.currentBet / Math.max(state.bb, streetPot);
+    level = state.currentBet <= 0 ? 0 : x <= 1.2 ? 1 : x <= 4 ? 2 : 3;
+  }
+  /** a call that puts in 40%+ of what's left is a real commitment */
+  const bigCall = toCall >= seat.stack * 0.4;
+
   // a little noise so the same bot doesn't play like a machine
   const noise = (rnd() - 0.5) * 0.08;
   let strength: number;
@@ -330,6 +369,15 @@ export function decideBotAction(
       if (strength >= (raised ? p.reraise : p.raise)) return { type: "allin", amount: stackMax };
       return toCall === 0 ? { type: "check" } : { type: "fold" };
     }
+    if (level >= 3) {
+      // facing a 3-bet or more: only strong hands go on (maniacs a bit lighter)
+      const fourBet = Math.max(p.reraise + (style === "maniac" ? 0.08 : 0.15), 0.6);
+      if (strength >= fourBet) return putIn(state.currentBet * 2.5);
+      const callLine = p.reraise - 0.05 + (bigCall ? 0.05 : 0);
+      if (toCall === 0) return { type: "check" }; // e.g. the straddler, nothing more to pay
+      if (strength >= callLine || (!bigCall && rnd() < p.sticky * 0.25)) return call();
+      return { type: "fold" };
+    }
     if (strength >= p.reraise && raised) {
       return putIn(state.currentBet * 3);
     }
@@ -339,7 +387,7 @@ export function decideBotAction(
     if (strength >= p.enter) {
       // facing a big raise, only call with hands near the raise line (sticky ones call more)
       const bigRaise = toCall > state.bb * 6;
-      if (!bigRaise || strength >= p.raise - 0.05 || rnd() < p.sticky * 0.5) {
+      if (bigCall ? strength >= p.raise || rnd() < p.sticky * 0.2 : !bigRaise || strength >= p.raise - 0.05 || rnd() < p.sticky * 0.5) {
         return toCall === 0 ? { type: "check" } : call();
       }
     }
@@ -354,25 +402,33 @@ export function decideBotAction(
 
   // ---------------- after the flop ----------------
   const betSize = Math.max(state.bb, Math.round(pot * p.size));
+  // more players in the pot: bet only better hands and bluff less
+  const opponents = Math.max(1, state.seats.filter((s) => !s.folded && s.hole.length > 0).length - 1);
+  const valueLine = p.value + 0.04 * (opponents - 1);
+  const bluffRate = p.bluff / opponents;
+  // a bet that would put most of the stack in is kept for strong hands (maniacs aside)
+  const potControl = betSize >= seat.stack * 0.6 && strength < 0.75 && style !== "maniac";
   if (toCall === 0) {
-    if (strength >= p.value) return putIn(seat.bet + betSize);
-    if (draw > 0 && rnd() < p.bluff * 2) return putIn(seat.bet + betSize);
-    if (rnd() < p.bluff) return putIn(seat.bet + betSize);
+    if (potControl) return { type: "check" };
+    if (strength >= valueLine) return putIn(seat.bet + betSize);
+    if (draw > 0 && rnd() < bluffRate * 2) return putIn(seat.bet + betSize);
+    if (rnd() < bluffRate) return putIn(seat.bet + betSize);
     return { type: "check" };
   }
 
   // facing a bet: what price is it?
   const price = toCall / Math.max(1, pot + toCall);
-  if (strength >= Math.max(p.value + 0.2, 0.8)) {
-    return putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * p.size)));
-  }
-  if (strength >= p.value && rnd() < p.bluff + 0.15) {
-    return putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * p.size)));
-  }
-  const needed = p.callFloor + price * (1 - p.sticky) * 0.6;
+  const raiseTo = state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * p.size));
+  // re-raising a raise needs close to the nuts
+  if (strength >= (level >= 2 ? 0.9 : Math.max(p.value + 0.2, 0.8))) return putIn(raiseTo);
+  if (level === 1 && strength >= valueLine && rnd() < bluffRate + 0.15) return putIn(raiseTo);
+  // calling off most of the stack needs a real hand, even for loose players
+  if (bigCall && strength < 0.5 && rnd() > p.sticky * 0.3) return checkOrFold();
+  const needed =
+    p.callFloor + price * (1 - p.sticky) * 0.6 + (level >= 2 ? 0.1 : 0) + (bigCall ? 0.1 : 0);
   if (strength + draw >= needed) return call();
   if (draw > 0 && price < 0.3 && rnd() < 0.6) return call();
-  if (rnd() < p.bluff * 0.3 && seat.stack > toCall * 3) {
+  if (level === 1 && rnd() < bluffRate * 0.3 && seat.stack > toCall * 3) {
     return putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * 0.8)));
   }
   return checkOrFold();
