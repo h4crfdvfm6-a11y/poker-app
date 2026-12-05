@@ -66,7 +66,8 @@ export function seatPoint(slot: number, count: number): SeatPoint {
 /** A separate dealer puck on the felt, beside the dealer's cards and bet. */
 export function dealerPoint(slot: number, count: number) {
   const p = seatPoint(slot, count);
-  if (slot === 0) return { left: "31%", top: 84 };
+  // your puck sits up-left of your cards so it never covers them (4–6 card Omaha)
+  if (slot === 0) return { left: "30%", top: 79 };
   if (p.y < 30) return { left: `${p.x + (p.x > 50 ? -10 : 10)}%`, top: p.y + 10 };
   return {
     left: `calc(${p.left} ${p.x < 50 ? "+" : "-"} (var(--seat-half) + 12px))`,
