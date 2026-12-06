@@ -37,12 +37,14 @@ export const metadata: Metadata = {
     icon: "/banners/app-icon.png",
     apple: "/banners/app-icon.png",
   },
-  appleWebApp: {
-    capable: true,
-    title: "Shark Club",
-    // Keep the artwork eligible to extend behind the status bar on iOS installs
-    // that support it. An opaque surface here adds a visible band to the image.
-    statusBarStyle: "black-translucent",
+  // Omit the deprecated status-bar-style tag entirely. Next's appleWebApp
+  // resolver inserts "default" even when statusBarStyle is left out, so emit
+  // only the capability and title tags instead. The manifest still controls
+  // standalone installation; existing icons and app identity stay the same.
+  other: {
+    "mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-title": "Shark Club",
   },
 };
 
