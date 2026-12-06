@@ -177,7 +177,11 @@ export async function startTournament(tournamentId: string) {
     order.forEach((e, i) => groups[i % tableCount]!.push(e));
     const kind = (tournament as { kind?: string }).kind || "mtt";
     const collected = num(tournament.buy_in) * entries.length;
-    let prizePool = collected;
+    // Bounty Hunters: part of every buy-in is a bounty on that player, the rest is the prize pool
+    const bountyPct =
+      kind === "spin" ? 0 : Math.max(0, Math.min(90, num((tournament as { bounty_pct?: number }).bounty_pct)));
+    const startBounty = Math.floor(num(tournament.buy_in) * bountyPct) / 100;
+    let prizePool = collected - startBounty * entries.length;
     let spinMult: number | null = null;
     if (kind === "spin") {
       spinMult = rollSpinMultiplier();
@@ -259,6 +263,12 @@ export async function startTournament(tournamentId: string) {
     }
     linked = true;
     spinFloatDelta = 0;
+    if (startBounty > 0) {
+      await sql(
+        "update tournament_entries set bounty = $2, bounties_won = 0 where tournament_id = $1",
+        [tournamentId, startBounty],
+      );
+    }
     if (pendingSurplus > 0) {
       await sql(
         `update club_rake
