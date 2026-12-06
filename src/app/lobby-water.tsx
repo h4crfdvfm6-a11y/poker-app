@@ -6,11 +6,13 @@
  * easy to read. It replaced the 22 MB moving GIF.
  */
 import "./lobby-water.css";
+import { useScreenMeasurements } from "./screen-measurements";
 
 // the owner's picture: sharks above, the wooden SHARK CLUB sign underneath
 const LOBBY_PICTURE = "/banners/Shark%20Club%20Beneath%20Schooling%20Fish.png";
 
 export function LobbyWater() {
+  useScreenMeasurements("lobby");
   return (
     <div className="lobby-water" aria-hidden>
       <div className="lw-hero" style={{ backgroundImage: `url("${LOBBY_PICTURE}")` }} />

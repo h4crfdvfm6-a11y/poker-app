@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "./brand-mark";
 import "./home.css";
+import { useScreenMeasurements } from "./screen-measurements";
 
 /** Full-screen Shark Club picture (in public/banners/ on GitHub); first one found is used. */
 const HOME_PICTURES = [
@@ -144,6 +145,7 @@ function startOnIphone(v: HTMLVideoElement | null) {
 }
 
 export function HomeScreen() {
+  useScreenMeasurements("home");
   const [picture, setPicture] = useState<string | false | null>(null);
   const [video, setVideo] = useState<string | null>(null);
   const [slides, setSlides] = useState<Slide[]>([]);
