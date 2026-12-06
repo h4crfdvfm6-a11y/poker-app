@@ -134,6 +134,14 @@ export default function LobbyPage() {
         </div>
       </div>
 
+      {/* owner: "Free play" in gold, right side, just above the jackpot board */}
+      <p
+        className="brand -mt-3 mb-1 text-right text-[var(--gold)]"
+        style={{ fontSize: 15, letterSpacing: "0.12em", textShadow: "0 1px 3px rgba(0,0,0,0.7)" }}
+      >
+        FREE PLAY
+      </p>
+
       {/* Bad Beat Jackpot: the owner's wooden board video (one board), with the
           jackpot and the current losing hand written on the lower half of it. The
           lobby refreshes every 10 s, so it follows the ladder as it goes down. */}
