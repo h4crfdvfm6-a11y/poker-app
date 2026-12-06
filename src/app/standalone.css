@@ -1,21 +1,39 @@
-/* Home Screen apps can report a shorter dynamic/layout viewport on iOS.
-   Size only the backgrounds to the large viewport; controls keep their existing
-   dynamic-viewport layout so the Enter club lobby button stays reachable.
+/* iOS can clip fixed layers to a viewport shorter than the display. Paint the
+   same artwork on the root canvas as well, so an exposed edge shows the image
+   instead of the plain navy fallback. Use the same size and alignment for both
+   copies; controls stay in the dynamic viewport so the lobby button is reachable.
    Normal browser tabs keep the page styles from home.css / lobby-water.css. */
-.app-status-surface {
-  display: none;
-}
-
 @media (display-mode: standalone) {
   html {
-    /* Some existing iOS installs also subtract the top inset from lvh. */
     --app-backdrop-height: max(100lvh, calc(100dvh + env(safe-area-inset-top)));
   }
 
+  html:root:has(.home-screen) {
+    --app-backdrop-width: max(100vw, calc(var(--app-backdrop-height) * 1184 / 2096));
+    background: #08143a url("/banners/shark-club-home-small.jpg") center top /
+      var(--app-backdrop-width) auto no-repeat;
+    background-attachment: fixed;
+  }
+
+  html:root:has(.home-screen) body {
+    background: transparent;
+  }
+
   html .home-picture.clean {
-    /* Fixed positioning escapes the shorter .home-screen overflow clip. */
     position: fixed;
-    height: max(var(--app-backdrop-height), calc(min(100vw, 430px) * 1.7703));
+    width: var(--app-backdrop-width);
+    height: max(var(--app-backdrop-height), calc(100vw * 2096 / 1184));
+  }
+
+  html:root:has(.lobby-water) {
+    --app-backdrop-width: max(100vw, calc(var(--app-backdrop-height) * 851 / 1847));
+    /* Match .lw-shade as well as the picture, including at an exposed edge. */
+    background:
+      linear-gradient(180deg, rgba(4, 10, 32, 0.15), rgba(4, 10, 32, 0.3) 30%, rgba(4, 10, 32, 0.3) 80%, rgba(4, 10, 32, 0.4))
+        center top / 100% var(--app-backdrop-height) no-repeat,
+      #08143a url("/banners/Shark%20Club%20Beneath%20Schooling%20Fish.png") center top /
+        var(--app-backdrop-width) auto no-repeat;
+    background-attachment: fixed;
   }
 
   html .lobby-water {
@@ -23,22 +41,8 @@
     height: var(--app-backdrop-height);
   }
 
-  /* WebKit samples a real, full-width fixed surface to colour the system bar.
-     Keep it opaque and taller than 10px even when iOS reports a zero top inset.
-     Together with the default status-bar metadata this avoids the scroll-edge
-     blur spilling over the logo and FREE PLAY text on new Home Screen installs.
-     Existing icons may retain their original status-bar mode until reinstalled. */
-  html:has(.home-screen) .app-status-surface,
-  html:has(.lobby-water) .app-status-surface {
-    display: block;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: max(11px, env(safe-area-inset-top));
-    z-index: 10;
-    background-color: #08143a;
-    pointer-events: none;
+  html .lobby-water .lw-hero {
+    background-position: center top;
   }
 
   /* table: no plain strip behind the clock at the top */
