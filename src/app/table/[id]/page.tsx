@@ -172,6 +172,20 @@ type TableView = {
   botFill?: boolean;
   /** you were taken off this table: "lobby" | "away" | "sitout" @ time */
   leftReason?: string | null;
+  /** tournament lines in the middle of the table (GG style) */
+  tourneyInfo?: null | {
+    title: string;
+    nextLevelInSec: number | null;
+    paused: boolean;
+    placesPaid: number;
+    playersLeft: number;
+    entries: number;
+    averageStack: number;
+    myRank: number | null;
+    bountyPct?: number;
+    bounties?: Record<string, number>;
+    myBountiesWon?: number;
+  };
   /** cash tables: straddles the admin allows here, and what you've ticked */
   straddle?: null | {
     straddle: boolean;
@@ -1119,9 +1133,12 @@ export default function TablePage() {
   const PRE_ON: CSSProperties = { boxShadow: "0 0 0 3px #ffd34d", color: "#ffd34d" };
   // cash tables: pounds; tournament tables: plain chip numbers
   const fmt = (n: number) => (view.table.format === "tournament" ? plainChips(n) : gbp(n));
+  // Bounty Hunters: the bounty (club chips) on a player's head, shown above their picture
+  const bountyFor = (memberId: string | null | undefined) =>
+    memberId && view.tourneyInfo?.bountyPct ? view.tourneyInfo.bounties?.[memberId] : undefined;
 
   return (
-    <main className="cs-room" style={SKIN_VARS}>
+    <main className={`cs-room${isTournament ? " is-tourney" : ""}`} style={SKIN_VARS}>
       <div className="cs-status-bar" aria-hidden="true" />
       {/* ---------- HUD ---------- */}
       <div className="cs-hud">
@@ -1315,6 +1332,42 @@ export default function TablePage() {
               <div className="cs-chip-count">{fmt(hand.pot)}</div>
             </>
           ) : null}
+          {isTournament && view.tourneyInfo ? (
+            <div className="cs-tourney-info">
+              <div className="t-title">
+                {view.tourneyInfo.title} · {view.table.gameType || "NLH"}
+              </div>
+              <div>
+                Blinds{" "}
+                <b>
+                  {plainChips(view.table.sb)} | {plainChips(view.table.bb)}
+                </b>{" "}
+                {view.tourneyInfo.paused
+                  ? "[paused]"
+                  : view.tourneyInfo.nextLevelInSec != null
+                    ? `[in ${Math.max(1, Math.ceil(view.tourneyInfo.nextLevelInSec / 60))}min]`
+                    : ""}
+              </div>
+              <div>
+                Places Paid <b>{view.tourneyInfo.placesPaid}</b>
+              </div>
+              <div>
+                Average Stack <b>{plainChips(view.tourneyInfo.averageStack)}</b>
+              </div>
+              {view.tourneyInfo.myRank != null ? (
+                <div>
+                  My Rank{" "}
+                  <b>
+                    {view.tourneyInfo.myRank} / {view.tourneyInfo.playersLeft}
+                  </b>
+                </div>
+              ) : (
+                <div>
+                  Players <b>{view.tourneyInfo.playersLeft} / {view.tourneyInfo.entries}</b>
+                </div>
+              )}
+            </div>
+          ) : null}
           <div className="cs-info">
             Blinds{" "}
             <b>
@@ -1381,6 +1434,9 @@ export default function TablePage() {
               } ${live?.folded ? "folded" : ""}`}
               style={style}
             >
+              {bountyFor(seat.memberId) != null ? (
+                <div className="cs-bounty">{gbp(bountyFor(seat.memberId)!)}</div>
+              ) : null}
               <div className="cs-avatar">
                 {(() => {
                   const src = avatarSrc(
@@ -1501,6 +1557,9 @@ export default function TablePage() {
               style={{ position: "relative", ...clockFor(view.meSeat).style }}
             >
               {clockFor(view.meSeat).badge}
+              {bountyFor(view.meMemberId) != null ? (
+                <div className="cs-bounty hero">{gbp(bountyFor(view.meMemberId)!)}</div>
+              ) : null}
               <div className="n">You</div>
               {meSittingOut && !me?.hole?.length ? (
                 <div className="st out">Sitting out</div>
