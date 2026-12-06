@@ -12,6 +12,7 @@
     --app-backdrop-width: max(100vw, calc(var(--app-backdrop-height) * 1184 / 2096));
     background: #08143a url("/banners/shark-club-home-small.jpg") center top /
       var(--app-backdrop-width) auto no-repeat;
+    background-attachment: fixed;
   }
 
   html:root:has(.home-screen) body {
@@ -32,11 +33,16 @@
         center top / 100% var(--app-backdrop-height) no-repeat,
       #08143a url("/banners/Shark%20Club%20Beneath%20Schooling%20Fish.png") center top /
         var(--app-backdrop-width) auto no-repeat;
+    background-attachment: fixed;
   }
 
   html .lobby-water {
     bottom: auto;
     height: var(--app-backdrop-height);
+  }
+
+  html .lobby-water .lw-hero {
+    background-position: center top;
   }
 
   /* table: no plain strip behind the clock at the top */
