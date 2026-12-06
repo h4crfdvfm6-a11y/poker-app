@@ -179,7 +179,7 @@ export async function startTournament(tournamentId: string) {
     const collected = num(tournament.buy_in) * entries.length;
     // Bounty Hunters: part of every buy-in is a bounty on that player, the rest is the prize pool
     const bountyPct =
-      kind === "spin" ? 0 : Math.max(0, Math.min(90, num((tournament as { bounty_pct?: number }).bounty_pct)));
+      kind === "spin" ? 0 : Math.max(0, Math.min(90, num((tournament as { bounty_pct?: number }).bounty_pct ?? 0)));
     const startBounty = Math.floor(num(tournament.buy_in) * bountyPct) / 100;
     let prizePool = collected - startBounty * entries.length;
     let spinMult: number | null = null;

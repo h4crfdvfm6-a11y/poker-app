@@ -180,7 +180,7 @@ export function TournamentsPanel() {
       <input
         className="field"
         type={type}
-        value={form[key]}
+        value={String(form[key])}
         onChange={(e) => setForm((s) => ({ ...s, [key]: e.target.value }))}
       />
     </div>
