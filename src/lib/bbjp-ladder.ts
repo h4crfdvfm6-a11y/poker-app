@@ -1,21 +1,9 @@
 /**
- * Bad Beat Jackpot ladder.
- *
- * ONLINE (what the app uses now): the hand drops one level for every
- * `drop_every` chips that go into the jackpot from pots — see handFromBalance.
- * The hands-based version below is kept for reference (live game).
- *
- * The minimum losing hand starts at Aces full of Kings and moves ONE step down
- * every 50 qualifying hands (pots of 10 big blinds or more, the ones that pay
- * into the jackpot) since the jackpot was last won — the same speed at every
- * blind level. Admin top-ups add money but don't move the ladder.
- *
- * It does not stop at Aces full of 2s: it carries on through Kings full,
- * Queens full ... down to 2s full of 3s (the lowest full house), and only goes
- * back to Aces full of Kings when someone wins the jackpot.
+ * Bad Beat Jackpot ladder: every full house from Aces full of Kings down to
+ * 2s full of 3s (the lowest). Online, the losing hand drops one level for every
+ * `drop_every` chips that go into the jackpot from pots — see handFromBalance —
+ * and only goes back to Aces full of Kings when someone wins the jackpot.
  */
-
-export const HANDS_PER_STEP = 50;
 
 const RANKS: Array<[number, string]> = [
   [14, "A"],
@@ -52,14 +40,6 @@ export function ladderValue(label: string): [number, number] {
   const key = ALIASES[label] ?? label;
   const step = LADDER.find((s) => s.label === key);
   return step ? [step.trip, step.pair] : [14, 13];
-}
-
-/** Qualifying hands since the last jackpot win → minimum losing hand. */
-export function minimumHandFromCollections(handsThisCycle: number): BbjpLadderHand {
-  const hands = Math.floor(Math.max(0, Number(handsThisCycle) || 0));
-  const idx =
-    hands === 0 ? 0 : Math.min(LADDER.length - 1, Math.floor((hands - 1) / HANDS_PER_STEP));
-  return LADDER[idx]!.label;
 }
 
 /** Readable name, e.g. "Aces full of Kings". */

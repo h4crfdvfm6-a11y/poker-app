@@ -49,11 +49,6 @@ export function throttleIdentityFromRequest(request: Request): ThrottleIdentity 
   return { key: `c:${id}`, setCookie };
 }
 
-/** @deprecated prefer throttleIdentityFromRequest */
-export function clientKeyFromRequest(request: Request): string {
-  return throttleIdentityFromRequest(request).key;
-}
-
 function trustedProxyHops(): number {
   const raw = process.env.TRUSTED_PROXY_HOPS;
   if (raw === undefined || raw === "") return 1;
