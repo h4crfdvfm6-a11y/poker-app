@@ -197,6 +197,26 @@ export function HomeScreen() {
       {/* the club name: still, centred under the shark (the -small files already have it) */}
       {picture && !picture.includes("-small") ? <div className="home-name">SHARK CLUB</div> : null}
 
+      {/* owner: "Free play" in gold at the top of the front page */}
+      <div
+        className="brand"
+        style={{
+          position: "absolute",
+          top: "max(18px, env(safe-area-inset-top))",
+          left: 0,
+          right: 0,
+          zIndex: 5,
+          textAlign: "center",
+          color: "var(--gold)",
+          fontSize: 18,
+          letterSpacing: "0.14em",
+          textShadow: "0 1px 4px rgba(0,0,0,0.8)",
+          pointerEvents: "none",
+        }}
+      >
+        FREE PLAY
+      </div>
+
       <div className="home-bottom">
         {SHOW_REWARDS && slides.length ? <RewardSquare slides={slides} /> : null}
         <div className="home-buttons">
