@@ -219,12 +219,10 @@ export function HomeScreen() {
 
       <div className="home-bottom">
         {SHOW_REWARDS && slides.length ? <RewardSquare slides={slides} /> : null}
-        <div className="home-buttons">
+        {/* owner: no admin button here; admins use the Admin box in the lobby */}
+        <div className="home-buttons" style={{ gridTemplateColumns: "1fr" }}>
           <Link href="/lobby" className="btn btn-gold">
             Enter club lobby
-          </Link>
-          <Link href="/admin" className="btn btn-ghost">
-            Club admin
           </Link>
         </div>
       </div>
