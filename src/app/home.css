@@ -1,4 +1,4 @@
-/* Home screen: full-screen Shark Club picture, reward square under the shark, buttons below. */
+/* Front page: full-screen moving-water shark picture, FREE PLAY at the top, button below. */
 
 .home-screen {
   position: relative;
@@ -20,68 +20,36 @@ html:has(.home-screen) body::after {
   display: none;
 }
 
-/* The picture fills the whole phone screen, top to bottom. It is drawn a bit
-   taller than the screen and moved up, so the name printed at the top of the
-   picture/video (it rippled with the water) sits above the screen; the still
-   name below is shown under the shark instead. --hp = picture height. */
-.home-screen {
-  --hp: max(calc(100dvh / 0.87), calc(min(100vw, 430px) * 1.7703));
-}
-/* absolute, not fixed: iPhone Safari won't blend the GIFs with a fixed layer */
+/* The picture fills the whole phone screen, top to bottom (the logo is built into it). */
 .home-picture {
   position: absolute;
-  top: calc(var(--hp) * -0.13);
+  top: 0;
   left: 50%;
-  height: var(--hp);
+  height: max(100dvh, calc(min(100vw, 430px) * 1.7703));
   aspect-ratio: 1184 / 2096;
   transform: translateX(-50%);
   z-index: 0;
-  background: transparent center top / cover no-repeat;
   object-fit: cover;
   display: block;
-  -webkit-mask-image: linear-gradient(transparent 0, transparent 12.5%, #000 13.5%);
-  mask-image: linear-gradient(transparent 0, transparent 12.5%, #000 13.5%);
 }
 
-/* the owner's new files (-small) have no name at the top and the name built in
-   under the shark: show the whole picture, nothing pushed off the screen */
-.home-picture.clean {
-  top: 0;
-  height: max(100dvh, calc(min(100vw, 430px) * 1.7703));
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-/* SHARK CLUB, still, big, in the middle just under the shark */
-.home-name {
+.brand.home-free-play {
   position: absolute;
-  left: 50%;
-  top: calc(var(--hp) * 0.525);
-  transform: translateX(-50%);
-  z-index: 1;
-  white-space: nowrap;
-  font-family: var(--font-logo), "Cinzel", Georgia, serif;
-  font-weight: 700;
-  font-size: min(12.5vw, 56px);
-  letter-spacing: 0.04em;
-  line-height: 1;
-  background: linear-gradient(180deg, #fff1b0 0%, #f3c64a 45%, #b9861c 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  /* owner: not so close to the top edge */
+  top: calc(max(18px, env(safe-area-inset-top)) + 34px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  text-align: center;
+  color: var(--gold);
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
   pointer-events: none;
-}
-
-.home-fallback-brand {
-  position: relative;
-  z-index: 1;
-  padding: max(28px, env(safe-area-inset-top)) 20px 0;
 }
 
 /* Everything below the shark */
 .home-bottom {
-  /* no z-index: it would stop the GIFs blending with the picture underneath */
   position: relative;
   margin-top: auto;
   display: flex;
@@ -91,40 +59,9 @@ html:has(.home-screen) body::after {
   padding: 0 16px max(16px, env(safe-area-inset-bottom));
 }
 
-/* Rewards take turns under the shark. Clear and sharp: the GIF's dark
-   background drops out (lighten blend) so the gold sits straight on the water
-   and the frame lines are trimmed off. No masks — iPhone Safari stops
-   blending when a mask is on the same element. */
-.home-square {
-  position: relative;
-  overflow: hidden; /* trims the GIF frame lines (the GIF is scaled up a little) */
-  width: max(150px, min(88vw, calc(100dvh - min(109vw, 469px) - 6vh - 70px), 360px));
-  aspect-ratio: 1;
-}
-.home-square img,
-.home-square video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(1.12);
-  mix-blend-mode: lighten;
-  opacity: 0;
-  transition: opacity 0.45s ease;
-}
-.home-square .on {
-  opacity: 1;
-}
-/* see-through WebP rewards need no blending */
-.home-square img.clear {
-  mix-blend-mode: normal;
-  transform: none;
-}
-
 .home-buttons {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
 }

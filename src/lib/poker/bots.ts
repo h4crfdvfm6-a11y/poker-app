@@ -95,10 +95,6 @@ export function styleForBot(memberId: string, name?: string): BotStyle {
   return STYLES[h % STYLES.length]!;
 }
 
-export function botThinkMs(style: BotStyle): number {
-  return PROFILES[style].think + Math.floor(Math.random() * 500);
-}
-
 /** Same number for the same key on every server, so all pollers agree on the wait. */
 function seeded(key: string): () => number {
   let h = 2166136261;

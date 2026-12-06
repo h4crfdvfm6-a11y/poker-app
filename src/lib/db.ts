@@ -2,7 +2,15 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+/**
+ * Neon's address asks for sslmode=require, which the pg library already
+ * treats as verify-full but warns about on every start (255 warnings in the
+ * logs). Name the mode it really uses: same security, no warning.
+ */
+const databaseUrl = (process.env.DATABASE_URL?.trim() ?? "").replace(
+  /([?&]sslmode=)(prefer|require|verify-ca)\b/,
+  "$1verify-full",
+);
 let pool: pg.Pool | undefined;
 let local: Promise<PGlite> | undefined;
 /** Serialize all local PGlite work — one session cannot nest concurrent BEGIN/COMMIT. */

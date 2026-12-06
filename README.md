@@ -1,18 +1,18 @@
-# FA Poker App
+# Shark Club – Poker Simulator
 
-Private friends club poker — Texas Hold'em + PLO variants, admin-hosted tables with rake, free club chips (no cash-out). Humans only.
+Free-play poker club for friends and family, phone first (held upright). Play
+chips only: they can't be bought or cashed out, and nothing of value can be won.
 
-## Club MVP (this branch)
+Live at https://sharkclub.uk (also https://shark-club-eight.vercel.app).
 
-- **Lobby** — join with invite code, sit cash tables
-- **Admin** (PIN) — add players, send chips, open NLH / PLO / PLO5 / PLO6 / PLO Hi-Lo tables with rake, BBJP
-- **Live tables** — real players only (AI seats disabled), automatic rake, optional BBJP
-- **Club chips only** — social play balances, never redeemable for cash
-- **Stores later** — Capacitor wrap for App Store + Google Play (not web-only)
+## What's in it
 
-Engine still contains extra modes (OFC, Spin, Squid, Cucurucho, shop, coach, bots) for later; the club UI/API path above is the supported product surface.
+- **Lobby**: join with the club invite code, Bad Beat Jackpot board, open tables, tournaments
+- **Tables**: Hold'em, PLO / PLO5 / PLO6, PLO Hi-Lo, Open Face and more; bots with 13 personalities fill seats
+- **Tournaments**: Sit & Go, Spin & Gold and multi-table (up to 200 players)
+- **Admin** (PIN): players and chips, tables, rake, jackpot ladder, tournaments, emergency tools, reset club
 
-## Quick start
+## Run it locally
 
 ```bash
 npm install
@@ -22,30 +22,21 @@ export CLUB_INVITE='your-invite'
 env -u DATABASE_URL npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Open http://localhost:3000 (lobby `/lobby`, admin `/admin`). Without
+`DATABASE_URL` a local in-memory database (PGlite) is used.
 
-- Lobby: `/lobby` (use your `CLUB_INVITE`)
-- Admin: `/admin` (use your `ADMIN_PIN`)
+Environment variables:
 
-Required environment variables:
+- `ADMIN_PIN`: club admin login
+- `SESSION_SECRET`: signs session cookies (set this in production)
+- `CLUB_INVITE`: club invite code
+- `DATABASE_URL`: Postgres (Neon) when published
 
-- `ADMIN_PIN` — club admin login
-- `SESSION_SECRET` — signs session cookies (a random value is used for the process if unset; set this in production)
-- `CLUB_INVITE` — club invite code (if unset on first boot, a random code is generated and shown in Admin)
+## Build
+
+`npm run build` runs the tests, then `next build`, then the database
+migrations in `migrations/`. A change that breaks a test never goes live.
 
 ## Stack
 
-- Next.js + TypeScript
-- Postgres when published (`cursor-app.json`); local PGlite for development
-
-## Docs / backup
-
-- `docs/FA-Poker-Club-Handoff-Resume.md` / `.pdf` — status resume (done + next steps) for Devin handoff
-- `docs/FA-Poker-ClubGG-Release-Plan.md` / `.pdf` — longer release plan
-- `docs/fa-poker-club-app-handoff.zip` — full club app source zip (no node_modules)
-- `docs/fa-poker-branch-source.zip` — same source snapshot
-- `docs/fa-poker-club-backup.zip` — plan/docs backup
-
-## Legacy
-
-Older single-file HTML prototypes live in `legacy/`.
+Next.js + TypeScript on Vercel, Neon Postgres.
