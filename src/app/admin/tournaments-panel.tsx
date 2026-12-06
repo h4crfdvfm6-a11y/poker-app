@@ -23,6 +23,8 @@ type Tournament = {
   prize_pool?: string | number;
   spin_multiplier?: string | number | null;
   payouts_json?: string | null;
+  /** Bounty Hunters: % of each buy-in that is a bounty (0 = normal) */
+  bounty_pct?: number;
   results?: Array<{ member_id: string; display_name: string; finish_place: number; prize: string }>;
 };
 
@@ -108,6 +110,7 @@ export function TournamentsPanel() {
     blindMinutes: "10",
     rebuyUntilLevel: "0",
     payouts: "",
+    bounty: false,
   });
 
   const load = useCallback(async () => {
@@ -142,6 +145,7 @@ export function TournamentsPanel() {
         blindMinutes: Number(form.blindMinutes),
         rebuyUntilLevel: form.kind === "spin" ? 0 : Number(form.rebuyUntilLevel),
         payouts: form.kind === "spin" ? null : form.payouts,
+        bountyPct: form.kind !== "spin" && form.bounty ? 50 : 0,
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -176,7 +180,7 @@ export function TournamentsPanel() {
       <input
         className="field"
         type={type}
-        value={form[key]}
+        value={String(form[key])}
         onChange={(e) => setForm((s) => ({ ...s, [key]: e.target.value }))}
       />
     </div>
@@ -232,6 +236,21 @@ export function TournamentsPanel() {
           {form.kind === "spin" ? null : field("maxPlayers", "Max players (2–200)")}
           {form.kind === "spin" ? null : field("blindMinutes", "Minutes per blind level")}
         </div>
+        {form.kind !== "spin" ? (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={form.bounty}
+              onChange={(e) => setForm((s) => ({ ...s, bounty: e.target.checked }))}
+            />
+            <span>
+              <b>Bounty Hunters</b> (progressive knockout): half of each buy-in is a bounty on that
+              player. Knock someone out and you win their bounty — half paid straight away in club chips,
+              half added to your own bounty. The winner also collects their own bounty.
+            </span>
+          </label>
+        ) : null}
         {form.kind !== "spin" ? <div>
           <label className="label" htmlFor="rebuy-until">Rebuys</label>
           <select id="rebuy-until" className="field" value={form.rebuyUntilLevel} onChange={(e) => setForm((s) => ({ ...s, rebuyUntilLevel: e.target.value }))}>
@@ -277,7 +296,8 @@ export function TournamentsPanel() {
                   <span className="chip">{STATUS[t.status] ?? t.status}</span>
                 </div>
                 <p className="text-sm text-[var(--muted)]">
-                  {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
+                  {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"}
+                  {Number(t.bounty_pct ?? 0) > 0 ? " · Bounty Hunters" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
                 </p>
                 {!spin ? (
                   <p className="text-sm text-[var(--muted)]">

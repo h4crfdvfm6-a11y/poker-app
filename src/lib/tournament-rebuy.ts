@@ -216,10 +216,22 @@ export async function rebuyTournament(
       "insert into tournament_rebuys (tournament_id, member_id, hand_no) values ($1,$2,$3)",
       [t.id, memberId, handNo],
     );
+    // Bounty Hunters: the bounty part of the rebuy goes back on the player's head
+    const [bp] = await q<{ bounty_pct: number | null }>(
+      "select bounty_pct from tournaments where id = $1",
+      [t.id],
+    );
+    const rebuyBounty = Math.floor(Number(t.buy_in) * Math.max(0, Number(bp?.bounty_pct ?? 0))) / 100;
     await q(
       "update tournaments set prize_pool = prize_pool + $2 where id = $1",
-      [t.id, Number(t.buy_in)],
+      [t.id, Number(t.buy_in) - rebuyBounty],
     );
+    if (rebuyBounty > 0) {
+      await q(
+        "update tournament_entries set bounty = bounty + $3 where tournament_id = $1 and member_id = $2",
+        [t.id, memberId, rebuyBounty],
+      );
+    }
     await q(
       "update club_rake set total_rake = total_rake + $2, updated_at = now() where club_id = $1",
       [t.club_id, Number(t.fee)],

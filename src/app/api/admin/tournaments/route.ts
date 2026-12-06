@@ -5,6 +5,7 @@ import { assertSameOrigin } from "@/lib/csrf";
 import { isGameType, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { setTournamentPayouts, tournamentResults } from "@/lib/mtt";
 import { readPayoutInput } from "@/lib/payouts";
+import { sql } from "@/lib/db";
 
 export async function GET() {
   const denied = await requireAdmin();
@@ -39,6 +40,8 @@ export async function POST(request: Request) {
     rebuyUntilLevel?: number;
     /** e.g. "45, 27, 17, 11"; blank = automatic */
     payouts?: string | number[] | null;
+    /** Bounty Hunters: % of each buy-in that becomes a bounty (50 = progressive knockout) */
+    bountyPct?: number;
   };
   const gameType = body.gameType && isGameType(body.gameType) ? body.gameType : "NLH";
   if (isOfc(gameType)) {
@@ -66,11 +69,16 @@ export async function POST(request: Request) {
       rebuyUntilLevel: Number(body.rebuyUntilLevel ?? 0),
     });
     if (payouts) await setTournamentPayouts(tournament.id, payouts);
+    const bountyPct =
+      body.kind === "spin" ? 0 : Math.max(0, Math.min(90, Math.floor(Number(body.bountyPct) || 0)));
+    if (bountyPct > 0) {
+      await sql("update tournaments set bounty_pct = $2 where id = $1", [tournament.id, bountyPct]);
+    }
     await logAdmin(
       "Create tournament",
-      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}`,
+      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}`,
     );
-    return Response.json({ tournament });
+    return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct } });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Failed" },

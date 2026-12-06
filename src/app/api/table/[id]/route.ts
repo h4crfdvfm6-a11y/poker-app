@@ -7,6 +7,7 @@ import { manageTestBots, TEST_BOTS } from "@/lib/test-bots";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { timeBankCards } from "@/lib/time-bank";
 import { movedTableFor } from "@/lib/mtt";
+import { tournamentInfo } from "@/lib/tournament-info";
 
 export async function GET(
   _request: Request,
@@ -38,6 +39,10 @@ export async function GET(
     const straddle = await straddleView(id, playerId).catch(() => null);
     // you were taken off this table (went to the lobby, away too long, sat out too long)
     const left = playerId && view.meSeat == null ? await recentLeave(id, playerId) : null;
+    // tournament lines in the middle of the table (next blinds, places paid, average, your rank)
+    const tourneyInfo = view.tournament
+      ? await tournamentInfo(view.tournament.id, playerId).catch(() => null)
+      : null;
     return Response.json({
       leftReason: left ? `${left.reason}@${left.at}` : null,
       ...view,
@@ -48,6 +53,7 @@ export async function GET(
       timeBankInUse: clock?.timeBank ?? false,
       timeBank,
       straddle,
+      tourneyInfo,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed";

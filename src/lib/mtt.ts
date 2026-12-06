@@ -100,6 +100,7 @@ export async function settleBusts(q: Q, t: TournamentRow, tableId: string) {
     /* no hand */
   }
   busted.sort((a, b) => (started.get(b.member_id) ?? 0) - (started.get(a.member_id) ?? 0));
+  await payBounties(q, t, busted.map((b) => b.member_id), rt?.state_json);
   // places count down from the number of players not placed yet, so two tables
   // settling at nearly the same time never give out the same place
   const [unplaced] = await q<{ n: number }>(
@@ -139,6 +140,8 @@ export async function finishTournament(q: Q, t: TournamentRow) {
     [t.id],
   );
   const winnerId = winner?.member_id ?? null;
+  // Bounty Hunters: the winner also collects the bounty on their own head
+  if (winner) await creditBounty(q, t, winner.member_id, winner.is_bot, null);
   const pool = num(t.prize_pool);
   const left = Math.max(0, Math.round((pool - (await paidSoFar(q, t.id))) * 100) / 100);
   if (winner) await payPlace(q, t, winner.member_id, winner.is_bot, 1, left);
@@ -152,6 +155,94 @@ export async function finishTournament(q: Q, t: TournamentRow) {
   );
   for (const tb of tables) await closeTable(q, tb.id);
   return { tournamentId: t.id, winnerId, prizePool: left };
+}
+
+/** Pay a bounty amount in club chips (bots keep score only). `amount` null = their whole own bounty. */
+async function creditBounty(q: Q, t: TournamentRow, memberId: string, isBot: boolean, amount: number | null) {
+  let pay = amount;
+  if (pay == null) {
+    const [me] = await q<{ bounty: string }>(
+      "select bounty from tournament_entries where tournament_id = $1 and member_id = $2",
+      [t.id, memberId],
+    );
+    pay = num(me?.bounty);
+    await q("update tournament_entries set bounty = 0 where tournament_id = $1 and member_id = $2", [
+      t.id,
+      memberId,
+    ]);
+  }
+  pay = Math.round(pay * 100) / 100;
+  if (pay <= 0) return;
+  await q(
+    "update tournament_entries set bounties_won = bounties_won + $3 where tournament_id = $1 and member_id = $2",
+    [t.id, memberId, pay],
+  );
+  if (isBot) return;
+  await q("update members set chip_balance = chip_balance + $2 where id = $1", [memberId, pay]);
+  await q(
+    `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+     values ($1,$2,$3,$4,$5,'system')`,
+    [id("led"), t.club_id, memberId, pay, `mtt_bounty:${t.id}`],
+  );
+}
+
+/**
+ * Bounty Hunters (progressive knockout): whoever knocks a player out wins their
+ * bounty — half paid straight away in club chips, half added to their own
+ * bounty. Several winners of that hand share it.
+ */
+async function payBounties(q: Q, t: TournamentRow, bustedIds: string[], stateJson: string | undefined) {
+  if (!bustedIds.length) return;
+  const heads = await q<{ member_id: string; bounty: string }>(
+    `select member_id, bounty from tournament_entries
+     where tournament_id = $1 and member_id = any($2) and bounty > 0`,
+    [t.id, bustedIds],
+  );
+  if (!heads.length) return;
+  let knockers: string[] = [];
+  try {
+    const st = JSON.parse(stateJson || "{}") as {
+      seats?: Array<{ seat: number; memberId: string }>;
+      result?: { winners?: Array<{ seat: number; amount: number }> };
+    };
+    const bySeat = new Map((st.seats ?? []).map((s) => [s.seat, s.memberId]));
+    knockers = [
+      ...new Set(
+        (st.result?.winners ?? [])
+          .filter((w) => (w.amount ?? 0) > 0)
+          .map((w) => bySeat.get(w.seat))
+          .filter((m): m is string => Boolean(m) && !bustedIds.includes(m!)),
+      ),
+    ];
+  } catch {
+    /* no hand to read */
+  }
+  const bots = new Map(
+    (
+      await q<{ member_id: string; is_bot: boolean }>(
+        `select s.member_id, s.is_bot from table_seats s join cash_tables c on c.id = s.table_id
+         where ${tablesOf("$1")} and s.member_id = any($2)`,
+        [t.id, knockers],
+      )
+    ).map((r) => [r.member_id, r.is_bot]),
+  );
+  for (const h of heads) {
+    const bounty = num(h.bounty);
+    await q("update tournament_entries set bounty = 0 where tournament_id = $1 and member_id = $2", [
+      t.id,
+      h.member_id,
+    ]);
+    if (!knockers.length) continue;
+    const share = Math.floor((bounty / knockers.length) * 100) / 100;
+    for (const k of knockers) {
+      const cash = Math.floor((share / 2) * 100) / 100;
+      await creditBounty(q, t, k, bots.get(k) ?? false, cash);
+      await q(
+        "update tournament_entries set bounty = bounty + $3 where tournament_id = $1 and member_id = $2",
+        [t.id, k, Math.round((share - cash) * 100) / 100],
+      );
+    }
+  }
 }
 
 async function closeTable(q: Q, tableId: string) {

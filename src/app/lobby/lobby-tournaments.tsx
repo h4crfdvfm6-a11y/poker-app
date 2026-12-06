@@ -22,6 +22,8 @@ export type LobbyTournament = {
   prize_pool?: string | number;
   spin_multiplier?: string | number | null;
   payouts_json?: string | null;
+  /** Bounty Hunters: % of each buy-in that is a bounty (0 = normal) */
+  bounty_pct?: number;
 };
 
 function money(v: string | number) {
@@ -80,6 +82,12 @@ export function LobbyTournaments({
                 {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"} ·{" "}
                 {gameTypeLabel((t.game_type || "NLH") as GameType)}
               </p>
+              {Number(t.bounty_pct ?? 0) > 0 ? (
+                <p className="text-sm text-[var(--gold)]">
+                  Bounty Hunters · {money(Math.floor(Number(t.buy_in) * Number(t.bounty_pct)) / 100)} on every
+                  player&apos;s head — knock them out to win it
+                </p>
+              ) : null}
               {!spin ? (
                 <p className="text-sm text-[var(--muted)]">
                   Pays {payoutLabel(effectivePayouts({ kind: t.kind, payoutsJson: t.payouts_json, players: Math.max(2, entries) }))}
