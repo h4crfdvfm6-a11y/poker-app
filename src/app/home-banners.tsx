@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import "./home.css";
+import { useScreenMeasurements } from "./screen-measurements";
 
 /** Front page: the moving-water shark video, with its still picture shown while it loads. */
 const HOME_PICTURE = "/banners/shark-club-home-small.jpg";
@@ -32,6 +33,7 @@ function startOnIphone(v: HTMLVideoElement | null) {
 }
 
 export function HomeScreen() {
+  useScreenMeasurements("home");
   return (
     <main className="home-screen">
       {/* "clean" is kept: standalone.css (home-screen app) targets .home-picture.clean */}

@@ -6,6 +6,7 @@ import { BrandMark } from "../brand-mark";
 import { LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
 import { TournamentsPanel } from "./tournaments-panel";
 import { ToolsPanel } from "./tools-panel";
+import { ScreenCheck } from "./screen-check";
 import { gbp } from "@/lib/money";
 
 type Overview = {
@@ -750,7 +751,7 @@ export default function AdminPage() {
 
       {tab === "tournaments" ? <TournamentsPanel /> : null}
 
-      {tab === "tools" ? <ToolsPanel /> : null}
+      {tab === "tools" ? <><ScreenCheck /><ToolsPanel /></> : null}
 
       {tab === "bbjp" && bbjp ? (
         <section className="grid gap-4">
