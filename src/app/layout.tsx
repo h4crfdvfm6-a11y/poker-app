@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Fraunces, Manrope, Roboto_Condensed } from "next/font/google";
 import "./globals.css";
+import "./standalone.css";
 import { FELT_INIT_SCRIPT } from "@/lib/felt";
 
 const display = Fraunces({

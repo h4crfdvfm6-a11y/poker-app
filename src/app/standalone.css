@@ -1,0 +1,36 @@
+/*
+ * Home-screen app only (Add to Home Screen / store wrapper).
+ * The owner's iPhone in that mode showed a plain band at the bottom of every
+ * page: there the page's "screen height" (100dvh / 100lvh / fixed inset: 0)
+ * comes out shorter than the real screen by about the status-bar height, so
+ * the pictures stopped early. Make the full-screen pictures reach the real
+ * bottom. Safari (normal web page) is not affected by any of this.
+ * (`html` prefix: these files load after the page's own CSS and must win.)
+ */
+@media (display-mode: standalone) {
+  /* lobby water picture */
+  html .lobby-water {
+    bottom: auto;
+    height: calc(100lvh + env(safe-area-inset-top));
+  }
+
+  /* front page: the shark picture and the buttons reach the bottom */
+  html .home-screen {
+    min-height: calc(100dvh + env(safe-area-inset-top));
+  }
+  html .home-picture.clean {
+    height: max(calc(100dvh + env(safe-area-inset-top)), calc(min(100vw, 430px) * 1.7703));
+  }
+
+  /* table: the room picture fills the screen; no plain strip behind the clock */
+  html main.cs-room {
+    height: calc(100lvh + env(safe-area-inset-top)) !important;
+  }
+  html .cs-status-bar {
+    display: none;
+  }
+  /* the fade into the floor colour sits at the real bottom too */
+  html:not([data-room="gray"]):not([data-room="black"]):not([data-room="navy"]) main.cs-room::after {
+    bottom: calc(-1 * env(safe-area-inset-top));
+  }
+}
