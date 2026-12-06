@@ -31,7 +31,7 @@
     background:
       linear-gradient(180deg, rgba(4, 10, 32, 0.15), rgba(4, 10, 32, 0.3) 30%, rgba(4, 10, 32, 0.3) 80%, rgba(4, 10, 32, 0.4))
         center top / 100% var(--app-backdrop-height) no-repeat,
-      #08143a url("/banners/Shark%20Club%20Beneath%20Schooling%20Fish.png") center top /
+      #08143a url("/_next/image?url=%2Fbanners%2FShark%2520Club%2520Beneath%2520Schooling%2520Fish.png&w=1080&q=75") center top /
         var(--app-backdrop-width) auto no-repeat;
     background-attachment: fixed;
   }

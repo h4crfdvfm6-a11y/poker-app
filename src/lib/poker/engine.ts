@@ -90,14 +90,6 @@ export type EngineState = {
   squidPaidOut: number;
 };
 
-function alive(s: EngineSeat) {
-  return !s.sittingOut && (s.stack > 0 || s.bet > 0 || s.contributed > 0);
-}
-
-function inHand(s: EngineSeat) {
-  return !s.folded && !s.sittingOut && (s.hole.length > 0 || s.stack > 0);
-}
-
 function contenders(state: EngineState) {
   return state.seats.filter((s) => !s.folded && !s.sittingOut && s.hole.length);
 }
@@ -827,27 +819,6 @@ export function applyAction(
 
   state.toAct = nextSeat(state, seatNo, canAct);
   return state;
-}
-
-export function botDecision(state: EngineState, seatNo: number): {
-  type: ActionType;
-  amount?: number;
-} {
-  const seat = state.seats.find((s) => s.seat === seatNo)!;
-  if (isAllInOrFold(state.gameType)) {
-    // Short-stack push/fold: shove ~45% randomly when facing a decision.
-    return Math.random() < 0.45
-      ? { type: "allin" }
-      : { type: "fold" };
-  }
-  const toCall = Math.max(0, state.currentBet - seat.bet);
-  if (toCall === 0) return { type: "check" };
-  if (toCall <= state.bb * 2 || toCall >= seat.stack) {
-    return toCall >= seat.stack ? { type: "allin" } : { type: "call" };
-  }
-  // fold weak random pressure
-  if (toCall > state.bb * 6 && Math.random() < 0.55) return { type: "fold" };
-  return toCall >= seat.stack ? { type: "allin" } : { type: "call" };
 }
 
 export function serializeCards(cards: Card[]) {

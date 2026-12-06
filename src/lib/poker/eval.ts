@@ -391,11 +391,6 @@ export function handName(score: HandScore): string {
   }
 }
 
-export function usesBothHoleCards(hole: Card[], five: Card[]): boolean {
-  const fiveIds = new Set(five.map((c) => `${c.r}-${c.s}`));
-  return hole.every((c) => fiveIds.has(`${c.r}-${c.s}`));
-}
-
 /** NLH: both hole cards in the five. Omaha: exactly two hole cards in the five. */
 export function qualifiesBbjpHoleUse(
   hole: Card[],

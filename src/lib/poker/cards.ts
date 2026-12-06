@@ -40,6 +40,3 @@ export function shuffle<T>(arr: T[], rnd: () => number = Math.random): T[] {
   return a;
 }
 
-export function cardLabel(c: Card): string {
-  return cardId(c);
-}

@@ -1,14 +1,18 @@
 "use client";
 
 /**
- * Lobby background: the user's own underwater picture (still, ~100 KB, so the
- * lobby opens fast), filling the screen, lightly darkened so the table list is
- * easy to read. It replaced the 22 MB moving GIF.
+ * Lobby background: the owner's underwater picture, filling the screen, lightly
+ * darkened so the table list is easy to read.
  */
 import "./lobby-water.css";
 
-// the owner's picture: sharks above, the wooden SHARK CLUB sign underneath
-const LOBBY_PICTURE = "/banners/Shark%20Club%20Beneath%20Schooling%20Fish.png";
+/**
+ * The owner's picture (sharks above, the wooden SHARK CLUB sign underneath),
+ * through Next's image resizer: ~70 KB on a phone instead of the 1.9 MB
+ * original. standalone.css uses the same address.
+ */
+const LOBBY_PICTURE =
+  "/_next/image?url=%2Fbanners%2FShark%2520Club%2520Beneath%2520Schooling%2520Fish.png&w=1080&q=75";
 
 export function LobbyWater() {
   return (
