@@ -202,7 +202,7 @@ export function HomeScreen() {
         className="brand"
         style={{
           position: "absolute",
-          top: "max(18px, env(safe-area-inset-top))",
+          top: "calc(max(18px, env(safe-area-inset-top)) + 34px)", // owner: not so close to the top edge
           left: 0,
           right: 0,
           zIndex: 5,
