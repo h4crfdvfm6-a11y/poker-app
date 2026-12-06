@@ -126,7 +126,6 @@ export default function LobbyPage() {
       <div className="mb-6 flex items-start justify-between gap-3">
         <div>
           <BrandMark />
-          <p className="mt-1 text-sm text-[var(--muted)]">{data.club.name}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/admin" className="btn btn-ghost !py-2 !text-sm">
@@ -248,11 +247,6 @@ export default function LobbyPage() {
           </button>
         </form>
       )}
-
-      {/* owner: £ stays, but make clear it is not real money */}
-      <p className="-mt-3 mb-5 text-center text-xs text-[var(--muted)]">
-        Play money only. Chips have no real value and can&apos;t be bought or cashed out.
-      </p>
 
       <LobbyTournaments
         tournaments={data.tournaments ?? []}
