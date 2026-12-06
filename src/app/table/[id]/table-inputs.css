@@ -93,3 +93,12 @@ main.cs-room .cs-plate > .cs-bounty.hero {
   top: 50%;
   transform: translateY(-50%);
 }
+
+/* Cash tables: the blinds line sits under the Shark Club logo (owner's mark),
+   with the pot chips below it; the TOTAL POT box stays at the top. */
+main.cs-room .cs-center > .cs-info {
+  order: 4;
+}
+main.cs-room .cs-center > .cs-chips {
+  order: 5;
+}
