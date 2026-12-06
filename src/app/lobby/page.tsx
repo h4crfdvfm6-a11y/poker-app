@@ -113,16 +113,19 @@ export default function LobbyPage() {
 
   if (!data) {
     return (
-      <main className="mx-auto max-w-lg px-5 py-10 text-[var(--muted)]">
+      <>
         <LobbyWater />
-        Loading club lobby…
-      </main>
+        <main className="lobby-content mx-auto max-w-lg px-5 py-10 text-[var(--muted)]">
+          Loading club lobby…
+        </main>
+      </>
     );
   }
 
   return (
-    <main className="mx-auto min-h-dvh max-w-lg px-5 pb-12 pt-[max(20px,env(safe-area-inset-top))]">
-        <LobbyWater />
+    <>
+      <LobbyWater />
+      <main className="lobby-content mx-auto min-h-dvh max-w-lg px-5 pb-12 pt-[max(20px,env(safe-area-inset-top))]">
       <div className="mb-6 flex items-start justify-between gap-3">
         <div>
           <BrandMark />
@@ -328,6 +331,7 @@ export default function LobbyPage() {
         </div>
       </section>
 
-    </main>
+      </main>
+    </>
   );
 }

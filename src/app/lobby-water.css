@@ -1,4 +1,4 @@
-/* Lobby: moving deep water (see lobby-water.tsx) */
+/* Lobby artwork is a fixed image beneath a separate content layer. */
 html:has(.lobby-water) {
   background: #08143a;
 }
@@ -13,28 +13,33 @@ html:has(.lobby-water) body::after {
 
 .lobby-water {
   position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  height: 100dvh;
+  z-index: 0;
+  display: block;
   pointer-events: none;
-  background: #08143a;
+  object-fit: cover;
+  object-position: center;
 }
 
-/* The blue-water GIF fills the whole phone screen */
-.lw-hero {
-  position: absolute;
-  inset: 0;
-  background: #08143a center / cover no-repeat;
+.lobby-content {
+  position: relative;
+  z-index: 1;
 }
 
 /* keep the middle darker so the table list is easy to read */
 .lw-shade {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  height: 100dvh;
+  z-index: 0;
+  pointer-events: none;
   background:
     linear-gradient(180deg, rgba(4, 10, 32, 0.15), rgba(4, 10, 32, 0.3) 30%, rgba(4, 10, 32, 0.3) 80%, rgba(4, 10, 32, 0.4));
 }
-
 
 /* Table boxes: the front page's dark blue (#08143a), see-through so the water shows */
 html:has(.lobby-water) article.panel {

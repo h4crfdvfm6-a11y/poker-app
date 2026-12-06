@@ -18,9 +18,11 @@ const LOBBY_PICTURE =
 export function LobbyWater() {
   useScreenMeasurements("lobby");
   return (
-    <div className="lobby-water" aria-hidden>
-      <div className="lw-hero" style={{ backgroundImage: `url("${LOBBY_PICTURE}")` }} />
-      <div className="lw-shade" />
-    </div>
+    <>
+      {/* A real image layer, like the front page's media, above the body canvas. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="lobby-water" src={LOBBY_PICTURE} alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
+      <div className="lw-shade" aria-hidden="true" />
+    </>
   );
 }
