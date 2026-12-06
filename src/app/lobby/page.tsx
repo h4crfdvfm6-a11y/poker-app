@@ -249,6 +249,11 @@ export default function LobbyPage() {
         </form>
       )}
 
+      {/* owner: £ stays, but make clear it is not real money */}
+      <p className="-mt-3 mb-5 text-center text-xs text-[var(--muted)]">
+        Play money only. Chips have no real value and can&apos;t be bought or cashed out.
+      </p>
+
       <LobbyTournaments
         tournaments={data.tournaments ?? []}
         mine={data.myTournamentIds ?? []}
