@@ -3,8 +3,6 @@ import { ensureOnce, hasColumns } from "./schema-once";
 import { id } from "./ids";
 import { tourneyOf } from "./mtt";
 
-export const REBUY_WINDOW_MS = 30_000;
-
 export async function ensureRebuySchema() {
   await ensureOnce("tournament-rebuy-v1", async () => {
     if (
