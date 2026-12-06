@@ -1,24 +1,44 @@
-/*
- * Home-screen app only (Add to Home Screen / store wrapper).
- * On the owner's iPhone in that mode the page's own layers stop about 55pt
- * above the bottom of the screen; that strip shows only the page's base
- * background (it was a plain navy band). #107 tried making the pictures
- * taller, which pushed the front page's button off the screen, so that was
- * undone: the pictures keep their normal size and the base background now
- * shows the bottom of the same picture, so the strip blends in.
- * Safari (normal web page) is not affected by any of this.
- * (`:root` so these win over home.css / lobby-water.css, which load later.)
- */
+/* Home Screen apps can report a shorter dynamic/layout viewport on iOS.
+   Size only the backgrounds to the large viewport; controls keep their existing
+   dynamic-viewport layout so the Enter club lobby button stays reachable.
+   Normal browser tabs keep the page styles from home.css / lobby-water.css. */
+.app-status-surface {
+  display: none;
+}
+
 @media (display-mode: standalone) {
-  /* front page: bottom of the shark picture under everything */
-  html:root:has(.home-screen) {
-    background: #08143a url("/banners/shark-club-home-small.jpg") center bottom / 100% auto no-repeat;
+  html {
+    /* Some existing iOS installs also subtract the top inset from lvh. */
+    --app-backdrop-height: max(100lvh, calc(100dvh + env(safe-area-inset-top)));
   }
 
-  /* lobby: bottom of the sea-floor picture under everything */
-  html:root:has(.lobby-water) {
-    background: #08143a url("/banners/Shark%20Club%20Beneath%20Schooling%20Fish.png") center bottom / 100% auto
-      no-repeat;
+  html .home-picture.clean {
+    /* Fixed positioning escapes the shorter .home-screen overflow clip. */
+    position: fixed;
+    height: max(var(--app-backdrop-height), calc(min(100vw, 430px) * 1.7703));
+  }
+
+  html .lobby-water {
+    bottom: auto;
+    height: var(--app-backdrop-height);
+  }
+
+  /* WebKit samples a real, full-width fixed surface to colour the system bar.
+     Keep it opaque and taller than 10px even when iOS reports a zero top inset.
+     Together with the default status-bar metadata this avoids the scroll-edge
+     blur spilling over the logo and FREE PLAY text on new Home Screen installs.
+     Existing icons may retain their original status-bar mode until reinstalled. */
+  html:has(.home-screen) .app-status-surface,
+  html:has(.lobby-water) .app-status-surface {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: max(11px, env(safe-area-inset-top));
+    z-index: 10;
+    background-color: #08143a;
+    pointer-events: none;
   }
 
   /* table: no plain strip behind the clock at the top */

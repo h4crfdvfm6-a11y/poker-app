@@ -40,7 +40,9 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Shark Club",
-    statusBarStyle: "black-translucent",
+    // The translucent mode keeps iOS's scroll-edge blur over Home Screen apps.
+    // Use the page's solid status-bar surface instead.
+    statusBarStyle: "default",
   },
 };
 
@@ -64,6 +66,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: FELT_INIT_SCRIPT }} />
       </head>
       <body className={`${display.variable} ${logo.variable} ${body.variable} ${cardFont.variable} antialiased`}>
+        <div className="app-status-surface" aria-hidden="true" />
         {children}
       </body>
     </html>
