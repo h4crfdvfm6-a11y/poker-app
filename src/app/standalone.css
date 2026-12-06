@@ -36,13 +36,14 @@
     background-attachment: fixed;
   }
 
-  html .lobby-water {
+  html .lobby-water,
+  html .lw-shade {
     bottom: auto;
     height: var(--app-backdrop-height);
   }
 
-  html .lobby-water .lw-hero {
-    background-position: center top;
+  html .lobby-water {
+    object-position: center top;
   }
 
   /* table: no plain strip behind the clock at the top */
