@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BrandMark } from "../brand-mark";
 import { LobbyWater } from "../lobby-water";
 import { LobbyTournaments, type LobbyTournament } from "./lobby-tournaments";
+import { AdminLink, AskChips } from "./ask-chips";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isGameType } from "@/lib/poker/variants";
 import { gbp } from "@/lib/money";
@@ -131,9 +132,7 @@ export default function LobbyPage() {
           <BrandMark />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/admin" className="btn btn-ghost !py-2 !text-sm">
-            Admin
-          </Link>
+          <AdminLink />
         </div>
       </div>
 
@@ -230,6 +229,9 @@ export default function LobbyPage() {
             {money(data.me.chip_balance)}
           </div>
         </div>
+      ) : null}
+      {data.me ? (
+        <AskChips onAnswered={load} />
       ) : (
         <form onSubmit={join} className="panel mb-5 grid gap-3 p-4">
           <div>

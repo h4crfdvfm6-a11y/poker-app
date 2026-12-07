@@ -6,6 +6,7 @@ import { BrandMark } from "../brand-mark";
 import { LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
 import { TournamentsPanel } from "./tournaments-panel";
 import { ToolsPanel } from "./tools-panel";
+import { RequestsPanel } from "./requests-panel";
 import { ScreenCheck } from "./screen-check";
 import { gbp } from "@/lib/money";
 
@@ -75,9 +76,13 @@ function money(v: string | number) {
 export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [pin, setPin] = useState("");
-  const [tab, setTab] = useState<"overview" | "players" | "tables" | "tournaments" | "bbjp" | "tools">(
+  const [tab, setTab] = useState<"overview" | "requests" | "players" | "tables" | "tournaments" | "bbjp" | "tools">(
     "overview",
   );
+  // the phone notification opens Admin → Requests (?tab=requests)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "requests") setTab("requests");
+  }, []);
   const [error, setError] = useState("");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -380,6 +385,7 @@ export default function AdminPage() {
         {(
           [
             ["overview", "Overview"],
+            ["requests", "Requests"],
             ["players", "Players"],
             ["tables", "Tables"],
             ["tournaments", "Tournaments"],
@@ -750,6 +756,7 @@ export default function AdminPage() {
       ) : null}
 
       {tab === "tournaments" ? <TournamentsPanel /> : null}
+      {tab === "requests" ? <RequestsPanel /> : null}
 
       {tab === "tools" ? <><ScreenCheck /><ToolsPanel /></> : null}
 
