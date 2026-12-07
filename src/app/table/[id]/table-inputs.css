@@ -102,3 +102,19 @@ main.cs-room .cs-center > .cs-info {
 main.cs-room .cs-center > .cs-chips {
   order: 5;
 }
+
+/* Your avatar inside your name box, on the left (owner) */
+main.cs-room .cs-hero .cs-plate.has-av {
+  --hav: clamp(36px, 10.5cqw, 46px);
+  padding-left: calc(var(--hav) + 12px);
+}
+main.cs-room .cs-plate > .cs-avatar.hero {
+  --av: var(--hav);
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 2px;
+  box-shadow: none;
+  z-index: 4;
+}

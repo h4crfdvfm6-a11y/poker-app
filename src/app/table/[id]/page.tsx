@@ -1553,10 +1553,24 @@ export default function TablePage() {
               </div>
             ) : null}
             <div
-              className={`cs-plate ${clockFor(view.meSeat).className}`}
+              className={`cs-plate has-av ${clockFor(view.meSeat).className}`}
               style={{ position: "relative", ...clockFor(view.meSeat).style }}
             >
               {clockFor(view.meSeat).badge}
+              {/* your avatar, inside your name box on the left */}
+              {(() => {
+                const src = avatarSrc(
+                  avatars.mine ??
+                    avatars.bySeat[String(view.meSeat)] ??
+                    defaultAvatar(meSeatInfo?.name || "You"),
+                ) ?? avatarSrc(defaultAvatar(meSeatInfo?.name || "You"));
+                return src ? (
+                  <div className="cs-avatar hero">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className="cs-avatar-img" src={sized(src, 128)} alt="" />
+                  </div>
+                ) : null;
+              })()}
               {bountyFor(view.meMemberId) != null ? (
                 <div className="cs-bounty hero">{gbp(bountyFor(view.meMemberId)!)}</div>
               ) : null}
