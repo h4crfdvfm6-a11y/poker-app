@@ -280,7 +280,7 @@ function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, gameType
             // eslint-disable-next-line @next/next/no-img-element
             <img src={sized(avatar, 128)} alt="" />
           ) : <span aria-hidden="true">{avatarFor(seat.name, seat.isBot)}</span>}
-          <b>{own ? "You" : seat.name}</b>
+          <b>{seat.name || (own ? "You" : "")}</b>
           <span>{gbp(seat.stack)}</span>
           {seat.seat === hand.button && <span className="cs-ofc-dealer" aria-label="Dealer">D</span>}
           {acting && <small>{own ? "Your turn" : "Setting"}</small>}
@@ -1560,7 +1560,7 @@ export default function TablePage() {
               {bountyFor(view.meMemberId) != null ? (
                 <div className="cs-bounty hero">{gbp(bountyFor(view.meMemberId)!)}</div>
               ) : null}
-              <div className="n">You</div>
+              <div className="n">{meSeatInfo?.name || "You"}</div>
               {meSittingOut && !me?.hole?.length ? (
                 <div className="st out">Sitting out</div>
               ) : (
