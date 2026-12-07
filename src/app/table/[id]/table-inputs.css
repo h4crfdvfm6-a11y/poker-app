@@ -118,3 +118,10 @@ main.cs-room .cs-plate > .cs-avatar.hero {
   box-shadow: none;
   z-index: 4;
 }
+
+/* BBJP corner: the losing hand needed (e.g. KKKAA) above the jackpot amount */
+main.cs-room .cs-corner-info .cs-bbjp-hand {
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}

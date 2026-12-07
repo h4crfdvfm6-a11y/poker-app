@@ -1217,6 +1217,15 @@ export default function TablePage() {
             <>
               BBJP
               <br />
+              {/* the losing hand needed now (ladder), above the jackpot amount */}
+              {view.bbjp.minimumHand || view.bbjp.trigger ? (
+                <>
+                  <span className="cs-bbjp-hand">
+                    {view.bbjp.minimumHand || view.bbjp.trigger}
+                  </span>
+                  <br />
+                </>
+              ) : null}
               <b>{gbp(view.bbjp.balance)}</b>
             </>
           )}
