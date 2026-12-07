@@ -280,7 +280,7 @@ function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, gameType
             // eslint-disable-next-line @next/next/no-img-element
             <img src={sized(avatar, 128)} alt="" />
           ) : <span aria-hidden="true">{avatarFor(seat.name, seat.isBot)}</span>}
-          <b>{own ? "You" : seat.name}</b>
+          <b>{seat.name || (own ? "You" : "")}</b>
           <span>{gbp(seat.stack)}</span>
           {seat.seat === hand.button && <span className="cs-ofc-dealer" aria-label="Dealer">D</span>}
           {acting && <small>{own ? "Your turn" : "Setting"}</small>}
@@ -1217,6 +1217,15 @@ export default function TablePage() {
             <>
               BBJP
               <br />
+              {/* the losing hand needed now (ladder), above the jackpot amount */}
+              {view.bbjp.minimumHand || view.bbjp.trigger ? (
+                <>
+                  <span className="cs-bbjp-hand">
+                    {view.bbjp.minimumHand || view.bbjp.trigger}
+                  </span>
+                  <br />
+                </>
+              ) : null}
               <b>{gbp(view.bbjp.balance)}</b>
             </>
           )}
@@ -1553,14 +1562,28 @@ export default function TablePage() {
               </div>
             ) : null}
             <div
-              className={`cs-plate ${clockFor(view.meSeat).className}`}
+              className={`cs-plate has-av ${clockFor(view.meSeat).className}`}
               style={{ position: "relative", ...clockFor(view.meSeat).style }}
             >
               {clockFor(view.meSeat).badge}
+              {/* your avatar, inside your name box on the left */}
+              {(() => {
+                const src = avatarSrc(
+                  avatars.mine ??
+                    avatars.bySeat[String(view.meSeat)] ??
+                    defaultAvatar(meSeatInfo?.name || "You"),
+                ) ?? avatarSrc(defaultAvatar(meSeatInfo?.name || "You"));
+                return src ? (
+                  <div className="cs-avatar hero">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className="cs-avatar-img" src={sized(src, 128)} alt="" />
+                  </div>
+                ) : null;
+              })()}
               {bountyFor(view.meMemberId) != null ? (
                 <div className="cs-bounty hero">{gbp(bountyFor(view.meMemberId)!)}</div>
               ) : null}
-              <div className="n">You</div>
+              <div className="n">{meSeatInfo?.name || "You"}</div>
               {meSittingOut && !me?.hole?.length ? (
                 <div className="st out">Sitting out</div>
               ) : (
