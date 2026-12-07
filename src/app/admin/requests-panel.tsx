@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { gbp } from "@/lib/money";
 
 /** The club's owners: each picks their name on their own phone. */
-const OWNERS = ["Fernando", "Kris", "Mikey", "Chelsie"];
+const OWNERS = ["Kris", "Mikey", "Chelsie"];
 const OWNER_KEY = "sc_owner";
 
 type Req = {
@@ -154,6 +154,20 @@ export function RequestsPanel() {
     if (res.ok) setDevices(json.devices ?? []);
   }
 
+  async function removeDevice(d: Device) {
+    if (!window.confirm(`Remove ${d.label || "this phone"} from notifications?`)) return;
+    setBusy(true);
+    const res = await fetch("/api/admin/push", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "remove", endpoint: d.endpoint }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (res.ok) setDevices(json.devices ?? []);
+    if (d.endpoint === myEndpoint) setMyEndpoint(null);
+  }
+
   async function test() {
     setBusy(true);
     setMsg("");
@@ -292,13 +306,23 @@ export function RequestsPanel() {
                   {d.label || "Phone"}
                   {d.endpoint === myEndpoint ? " (this phone)" : ""}
                 </span>
-                <button
-                  className={`btn !px-3 !py-1 !text-xs ${d.enabled ? "btn-gold" : "btn-ghost"}`}
-                  disabled={busy}
-                  onClick={() => void setDevice(d.endpoint, !d.enabled)}
-                >
-                  {d.enabled ? "ON" : "OFF"}
-                </button>
+                <span className="flex gap-2">
+                  <button
+                    className={`btn !px-3 !py-1 !text-xs ${d.enabled ? "btn-gold" : "btn-ghost"}`}
+                    disabled={busy}
+                    onClick={() => void setDevice(d.endpoint, !d.enabled)}
+                  >
+                    {d.enabled ? "ON" : "OFF"}
+                  </button>
+                  <button
+                    className="btn btn-ghost !px-3 !py-1 !text-xs"
+                    disabled={busy}
+                    aria-label={`Remove ${d.label || "phone"}`}
+                    onClick={() => void removeDevice(d)}
+                  >
+                    ✕
+                  </button>
+                </span>
               </div>
             ))}
             <button className="btn btn-ghost mt-2 !py-2 !text-sm" disabled={busy} onClick={() => void test()}>
