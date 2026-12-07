@@ -17,7 +17,8 @@ export const DEFAULT_CLUB_ID = "club_fa_poker";
 const MAX_CLUB_MEMBERS = 48;
 const MAX_JOINS_PER_WINDOW = 12;
 const JOIN_WINDOW_MINUTES = 30;
-const WELCOME_CHIPS = 2500;
+/** chips a new player gets when they join with the invite code (owner: none, the admin gives chips) */
+const WELCOME_CHIPS = 0;
 
 function clubInviteCode(): string {
   const fromEnv = process.env.CLUB_INVITE?.trim();
