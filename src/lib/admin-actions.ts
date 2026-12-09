@@ -7,10 +7,10 @@ import { id } from "./ids";
  * chip ledger) and they disappear from the admin list and can't sit again.
  * Not allowed while they are sitting at a table.
  */
-export async function removeMember(memberId: string) {
+export async function removeMember(memberId: string, clubId = DEFAULT_CLUB_ID) {
   const [member] = await sql<{ id: string; role: string; chip_balance: string | number }>(
     `select id, role, chip_balance from members where id = $1 and club_id = $2`,
-    [memberId, DEFAULT_CLUB_ID],
+    [memberId, clubId],
   );
   if (!member) throw new Error("Player not found");
   if (member.role === "system" || member.role === "bot") {
@@ -29,7 +29,7 @@ export async function removeMember(memberId: string) {
     await sql(
       `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
        values ($1, $2, $3, $4, 'admin_remove_player', 'admin')`,
-      [id("led"), DEFAULT_CLUB_ID, memberId, -balance],
+      [id("led"), clubId, memberId, -balance],
     );
   }
 }
@@ -46,10 +46,12 @@ export async function isRemoved(memberId: string) {
  * Delete a table: it is closed first (everyone seated is paid back their
  * stack), then hidden from the admin list for good.
  */
-export async function deleteTable(tableId: string) {
-  await closeTable(tableId);
+export async function deleteTable(tableId: string, clubId = DEFAULT_CLUB_ID) {
+  const [own] = await sql(`select 1 from cash_tables where id = $1 and club_id = $2`, [tableId, clubId]);
+  if (!own) throw new Error("Table not found");
+  await closeTable(tableId, clubId);
   await sql(`update cash_tables set status = 'deleted' where id = $1 and club_id = $2`, [
     tableId,
-    DEFAULT_CLUB_ID,
+    clubId,
   ]);
 }

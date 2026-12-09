@@ -1,7 +1,6 @@
 import { sql, withTransaction } from "./db";
 import { id } from "./ids";
 import {
-  DEFAULT_CLUB_ID,
   creditBotFloat,
   debitBotFloat,
   ensureClubSeeded,
@@ -122,6 +121,7 @@ export async function startTournament(tournamentId: string) {
       await creditBotFloat(
         -spinFloatDelta,
         `spin_abort_refund:${tournamentId}`,
+        tournament.club_id,
       );
     }
     spinFloatDelta = 0;
@@ -191,7 +191,7 @@ export async function startTournament(tournamentId: string) {
       const overlay = prizePool - collected;
       if (overlay > 0) {
         try {
-          await debitBotFloat(overlay, `spin_overlay:${tournamentId}`);
+          await debitBotFloat(overlay, `spin_overlay:${tournamentId}`, tournament.club_id);
           spinFloatDelta = -overlay;
         } catch {
           // Float too low for this multiplier — fall back to breakeven (×seats).
@@ -222,7 +222,7 @@ export async function startTournament(tournamentId: string) {
         ) values ($1,$2,$3,$4,'tournament',$5,$6,$7,$8,$8,0,0,false,false,'open',$9)`,
         [
           tableId,
-          DEFAULT_CLUB_ID,
+          tournament.club_id,
           spinMult
             ? `${tournament.title} · ×${spinMult}`
             : tableCount === 1
@@ -274,12 +274,12 @@ export async function startTournament(tournamentId: string) {
         `update club_rake
          set total_rake = total_rake + $1, updated_at = now()
          where club_id = $2`,
-        [pendingSurplus, DEFAULT_CLUB_ID],
+        [pendingSurplus, tournament.club_id],
       );
       pendingSurplus = 0;
     }
 
-    const rows = await listTournaments();
+    const rows = await listTournaments(tournament.club_id);
     return rows.find((t) => t.id === tournamentId)!;
   } catch (error) {
     if (!linked) await abortStart().catch(() => undefined);

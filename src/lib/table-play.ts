@@ -13,6 +13,7 @@ import {
   num,
   resetBbjpCollectionsCycle,
   sendChips,
+  tableClubId,
 } from "./club";
 import {
   applyAction,
@@ -73,6 +74,7 @@ export type SeatRow = {
 
 export type TableRow = {
   id: string;
+  club_id: string;
   title: string;
   sb: string | number;
   bb: string | number;
@@ -456,19 +458,20 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
   if (!(await claimHandEconomy(tableId, state.handNo))) return;
   const rake = state.result.rake || 0;
   const bbjpFee = state.result.bbjpFee || 0;
+  const clubId = await tableClubId(tableId);
   if (rake > 0) {
     await sql(
       `update club_rake set total_rake = total_rake + $1, updated_at = now() where club_id = $2`,
-      [rake, DEFAULT_CLUB_ID],
+      [rake, clubId],
     );
   }
   if (bbjpFee > 0) {
-    const hand = await bumpBbjpCollections(bbjpFee);
+    const hand = await bumpBbjpCollections(bbjpFee, clubId);
     await sql(
       `update bbjp_settings
        set balance = balance + $1, trigger_hand = $2, updated_at = now()
        where club_id = $3`,
-      [bbjpFee, hand, DEFAULT_CLUB_ID],
+      [bbjpFee, hand, clubId],
     );
   }
   if (state.result.bbjpHit) {
@@ -483,7 +486,7 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
        from old
        where b.club_id = old.club_id and b.balance = old.pool
        returning old.pool`,
-      [DEFAULT_CLUB_ID],
+      [clubId],
     );
     const pool = num(claimed[0]?.pool ?? 0);
     if (pool > 0) {
@@ -511,7 +514,7 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
         });
       }
       // Award starts a new jackpot collections cycle (ladder → AAAKK).
-      await resetBbjpCollectionsCycle();
+      await resetBbjpCollectionsCycle(clubId);
       state.log.push(
         `BBJP paid ${loserPay} to ${loser.name}, ${winnerPay} to ${winner.name} · ladder reset`,
       );
@@ -764,7 +767,7 @@ export async function getTableView(
 
   const refreshed = await getTable(tableId, true);
   seats = await getSeats(tableId);
-  const bbjp = await getBbjp();
+  const bbjp = await getBbjp(refreshed.club_id);
   const mySeat = runtime.state?.seats.find(
     (s) => s.memberId === viewerMemberId,
   );
@@ -1031,7 +1034,7 @@ async function beginNextHand(tableId: string) {
     return;
   }
 
-  const bbjp = await getBbjp();
+  const bbjp = await getBbjp(table.club_id);
   const squidEnabled = !isTournament && Boolean(table.squid_enabled);
   const cucuruchoEvery = Math.max(
     1,
@@ -1154,8 +1157,8 @@ export async function sitAtTable(
   // table row makes two taps / two phones queue up, so a player can never sit twice
   // or pay twice, and a crash can never leave chips taken without a seat.
   await withTransaction(async (q) => {
-    const [open] = await q<{ status: string }>(
-      "select status from cash_tables where id = $1 for update",
+    const [open] = await q<{ status: string; club_id: string }>(
+      "select status, club_id from cash_tables where id = $1 for update",
       [tableId],
     );
     if (!open || open.status !== "open") throw new Error("Table not open");
@@ -1174,6 +1177,7 @@ export async function sitAtTable(
       [memberId],
     );
     if (!member) throw new Error("Player not found");
+    if (member.club_id !== open!.club_id) throw new Error("This table belongs to another club");
     if (num(member.chip_balance) < buyIn) throw new Error("Not enough club chips");
     const claimed = await q(
       `update table_seats
@@ -1322,7 +1326,7 @@ export async function leaveTable(tableId: string, memberId: string) {
   const wasBot = out.bot;
   // Bot stacks return to the club AI float — never cash out to a player.
   if (!isTournament && wasBot && out.stack > 0) {
-    await creditBotFloat(out.stack, `bot_cashout:${tableId}`);
+    await creditBotFloat(out.stack, `bot_cashout:${tableId}`, table.club_id);
   }
   if (isTournament) {
     await maybeFinishTournament(tableId);
@@ -1367,14 +1371,14 @@ export async function addBot(tableId: string, seatNo?: number) {
   const buyIn =
     PROFILES[persona.style].buyIn === "max" ? num(table.buyin_max) : num(table.buyin_min);
   // Fund AI stacks from the club bot float so wins cannot mint unbacked chips.
-  await debitBotFloat(buyIn, `bot_buyin:${tableId}`);
+  await debitBotFloat(buyIn, `bot_buyin:${tableId}`, table.club_id);
   const botId = id("bot");
   const botName = persona.name;
   try {
     await sql(
       `insert into members (id, club_id, display_name, role, chip_balance)
        values ($1, $2, $3, 'bot', 0)`,
-      [botId, DEFAULT_CLUB_ID, botName],
+      [botId, table.club_id, botName],
     );
     const claimed = await sql(
       `update table_seats s
@@ -1393,7 +1397,7 @@ export async function addBot(tableId: string, seatNo?: number) {
       throw new Error("Seat not free");
     }
   } catch (error) {
-    await creditBotFloat(buyIn, `bot_buyin_refund:${tableId}`);
+    await creditBotFloat(buyIn, `bot_buyin_refund:${tableId}`, table.club_id);
     throw error;
   }
   return getTableView(tableId, null, { advance: true });
