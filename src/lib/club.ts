@@ -14,7 +14,8 @@ import { ensureRebuySchema } from "./tournament-rebuy";
 import { ensureTablePlaySchema } from "./table-schema";
 
 export const DEFAULT_CLUB_ID = "club_fa_poker";
-const MAX_CLUB_MEMBERS = 48;
+/** players per club (owner: Shark Club alone plans ~200) */
+const MAX_CLUB_MEMBERS = 1000;
 const MAX_JOINS_PER_WINDOW = 12;
 const JOIN_WINDOW_MINUTES = 30;
 /** chips a new player gets when they join with the invite code (owner: none, the admin gives chips) */
@@ -188,19 +189,19 @@ export async function listMembers(clubId = DEFAULT_CLUB_ID) {
   );
 }
 
-export async function addMember(displayName: string, startingChips = 0) {
+export async function addMember(displayName: string, startingChips = 0, clubId = DEFAULT_CLUB_ID) {
   await ensureClubSeeded();
   const memberId = id("mem");
   await sql(
     `insert into members (id, club_id, display_name, role, chip_balance)
      values ($1, $2, $3, 'player', $4)`,
-    [memberId, DEFAULT_CLUB_ID, displayName.trim(), startingChips],
+    [memberId, clubId, displayName.trim(), startingChips],
   );
   if (startingChips > 0) {
     await sql(
       `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
        values ($1, $2, $3, $4, 'welcome', 'admin')`,
-      [id("led"), DEFAULT_CLUB_ID, memberId, startingChips],
+      [id("led"), clubId, memberId, startingChips],
     );
   }
   const [member] = await sql<Member>("select * from members where id = $1", [
@@ -211,13 +212,24 @@ export async function addMember(displayName: string, startingChips = 0) {
 
 const HOUSE_MEMBER_ID = "mem_fa_house";
 
-async function ensureHouseMember() {
+/** Each club has its own "Club House" ledger account for bot money (Shark Club keeps the original id). */
+export function houseMemberId(clubId = DEFAULT_CLUB_ID) {
+  return clubId === DEFAULT_CLUB_ID ? HOUSE_MEMBER_ID : `mem_house_${clubId}`;
+}
+
+async function ensureHouseMember(clubId = DEFAULT_CLUB_ID) {
   await sql(
     `insert into members (id, club_id, display_name, role, chip_balance, status)
      values ($1, $2, 'Club House', 'system', 0, 'active')
      on conflict (id) do nothing`,
-    [HOUSE_MEMBER_ID, DEFAULT_CLUB_ID],
+    [houseMemberId(clubId), clubId],
   );
+}
+
+/** The club a table belongs to. */
+export async function tableClubId(tableId: string): Promise<string> {
+  const rows = await sql<{ club_id: string }>("select club_id from cash_tables where id = $1", [tableId]);
+  return rows[0]?.club_id ?? DEFAULT_CLUB_ID;
 }
 
 async function ensureBotFloatColumn() {
@@ -230,19 +242,19 @@ async function ensureBotFloatColumn() {
 }
 
 /** Debit club AI bankroll when seating a bot (prevents unbacked chip minting). */
-export async function debitBotFloat(amount: number, reason: string) {
+export async function debitBotFloat(amount: number, reason: string, clubId = DEFAULT_CLUB_ID) {
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error("Bot float debit must be positive");
   }
   await ensureClubSeeded();
-  await ensureHouseMember();
+  await ensureHouseMember(clubId);
   await ensureBotFloatColumn();
   const updated = await sql<{ bot_float: string | number }>(
     `update club_rake
      set bot_float = bot_float - $1, updated_at = now()
      where club_id = $2 and bot_float >= $1
      returning bot_float`,
-    [amount, DEFAULT_CLUB_ID],
+    [amount, clubId],
   );
   if (!updated.length) {
     throw new Error("Club AI float is empty — ask an admin to top it up");
@@ -250,27 +262,27 @@ export async function debitBotFloat(amount: number, reason: string) {
   await sql(
     `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
      values ($1, $2, $3, $4, $5, 'system')`,
-    [id("led"), DEFAULT_CLUB_ID, HOUSE_MEMBER_ID, -amount, reason],
+    [id("led"), clubId, houseMemberId(clubId), -amount, reason],
   );
   return num(updated[0]!.bot_float);
 }
 
 /** Return remaining bot stack to the club AI bankroll. */
-export async function creditBotFloat(amount: number, reason: string) {
+export async function creditBotFloat(amount: number, reason: string, clubId = DEFAULT_CLUB_ID) {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
   await ensureClubSeeded();
-  await ensureHouseMember();
+  await ensureHouseMember(clubId);
   await ensureBotFloatColumn();
   await sql(
     `update club_rake
      set bot_float = bot_float + $1, updated_at = now()
      where club_id = $2`,
-    [amount, DEFAULT_CLUB_ID],
+    [amount, clubId],
   );
   await sql(
     `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
      values ($1, $2, $3, $4, $5, 'system')`,
-    [id("led"), DEFAULT_CLUB_ID, HOUSE_MEMBER_ID, amount, reason],
+    [id("led"), clubId, houseMemberId(clubId), amount, reason],
   );
   return amount;
 }
@@ -285,11 +297,11 @@ export async function getBotFloat(clubId = DEFAULT_CLUB_ID) {
   return num(rows[0]?.bot_float ?? 0);
 }
 
-export async function topUpBotFloat(amount: number) {
+export async function topUpBotFloat(amount: number, clubId = DEFAULT_CLUB_ID) {
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error("Amount must be positive");
   }
-  return creditBotFloat(amount, "bot_float_topup");
+  return creditBotFloat(amount, "bot_float_topup", clubId);
 }
 
 export async function sendChips(
@@ -319,7 +331,7 @@ export async function sendChips(
   await sql(
     `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
      values ($1, $2, $3, $4, $5, 'admin')`,
-    [id("led"), DEFAULT_CLUB_ID, memberId, amount, reason],
+    [id("led"), updated[0]!.club_id || DEFAULT_CLUB_ID, memberId, amount, reason],
   );
   return updated[0]!;
 }
@@ -361,6 +373,7 @@ export async function createTable(input: {
   cucuruchoEnabled?: boolean;
   cucuruchoAnteBb?: number;
   cucuruchoEveryHands?: number;
+  clubId?: string;
 }) {
   await ensureClubSeeded();
   if (input.rakePercent < 0 || input.rakePercent > 20) {
@@ -394,7 +407,7 @@ export async function createTable(input: {
     ) values ($1,$2,$3,$4,'ring',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'open')`,
     [
       tableId,
-      DEFAULT_CLUB_ID,
+      input.clubId ?? DEFAULT_CLUB_ID,
       title,
       gameType,
       input.sb,
@@ -419,7 +432,8 @@ export async function createTable(input: {
   return table;
 }
 
-export async function closeTable(tableId: string) {
+/** Close a table. With `clubId`, only a table of that club (club admins). */
+export async function closeTable(tableId: string, clubId?: string) {
   await ensureClubSeeded();
   await ensureTablePlaySchema();
 
@@ -429,7 +443,7 @@ export async function closeTable(tableId: string) {
     `update cash_tables t
      set status = 'closed'
      where t.id = $1
-       and t.club_id = $2
+       and ($2::text is null or t.club_id = $2)
        and (
          t.status = 'open'
          or (
@@ -440,10 +454,11 @@ export async function closeTable(tableId: string) {
            )
          )
        )
-     returning t.id, t.format`,
-    [tableId, DEFAULT_CLUB_ID],
+     returning t.id, t.format, t.club_id`,
+    [tableId, clubId ?? null],
   );
   if (!claimed.length) return;
+  const tableClub = (claimed[0] as { club_id?: string }).club_id ?? DEFAULT_CLUB_ID;
   const isTournament = claimed[0]!.format === "tournament";
 
   type RuntimeSeat = {
@@ -545,7 +560,7 @@ export async function closeTable(tableId: string) {
     if (isTournament || pay <= 0) return;
     try {
       if (isBot || seat.is_bot) {
-        await creditBotFloat(pay, `bot_table_close:${tableId}`);
+        await creditBotFloat(pay, `bot_table_close:${tableId}`, tableClub);
       } else {
         await sendChips(memberId, pay, `table_close_cashout:${tableId}`);
       }
@@ -649,7 +664,7 @@ export async function closeTable(tableId: string) {
           : 0;
       const squidReturn = Math.max(0, jsonPot + anteStillLoose - paidOut);
       if (squidReturn > 0) {
-        await creditBotFloat(squidReturn, `table_close_squid:${tableId}`);
+        await creditBotFloat(squidReturn, `table_close_squid:${tableId}`, tableClub);
       }
     } catch {
       /* ignore bad squid_json */
@@ -694,9 +709,11 @@ export async function createTournament(input: {
   kind?: "mtt" | "spin";
   gameType?: string;
   rebuyUntilLevel?: number;
+  clubId?: string;
 }) {
   await ensureClubSeeded();
   await ensureRebuySchema();
+  const clubId = input.clubId ?? DEFAULT_CLUB_ID;
   if (!Number.isInteger(input.rebuyUntilLevel ?? 0) || (input.rebuyUntilLevel ?? 0) < 0 || (input.rebuyUntilLevel ?? 0) > 17) throw new Error("Last rebuy level must be 0–17");
   await sql(
     `alter table tournaments add column if not exists kind text not null default 'mtt'`,
@@ -722,7 +739,7 @@ export async function createTournament(input: {
     ) values ($1,$2,$3,$4,$5,$6,$7,$8,'scheduled',$9,$10,$11,$12)`,
     [
       tournamentId,
-      DEFAULT_CLUB_ID,
+      clubId,
       title,
       input.buyIn,
       input.fee,
@@ -735,7 +752,7 @@ export async function createTournament(input: {
       kind === "spin" ? 0 : input.rebuyUntilLevel ?? 0,
     ],
   );
-  const rows = await listTournaments();
+  const rows = await listTournaments(clubId);
   return rows.find((t) => t.id === tournamentId)!;
 }
 
@@ -832,7 +849,7 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
 }
 
 /** Add money to the pool. Top-ups don't move the ladder — only money from pots does. */
-export async function topUpBbjp(amount: number) {
+export async function topUpBbjp(amount: number, clubId = DEFAULT_CLUB_ID) {
   if (!Number.isFinite(amount) || amount < 100) {
     throw new Error("BBJP top-up must be at least 100 chips");
   }
@@ -845,36 +862,36 @@ export async function topUpBbjp(amount: number) {
          ladder_base_balance = ladder_base_balance + $1,
          updated_at = now()
      where club_id = $2`,
-    [amount, DEFAULT_CLUB_ID],
+    [amount, clubId],
   );
   await sql(
     "insert into bbjp_topups (id, club_id, amount) values ($1, $2, $3)",
-    [id("bbjp"), DEFAULT_CLUB_ID, amount],
+    [id("bbjp"), clubId, amount],
   );
-  return getBbjp();
+  return getBbjp(clubId);
 }
 
-export async function setBbjpEnabled(enabled: boolean) {
+export async function setBbjpEnabled(enabled: boolean, clubId = DEFAULT_CLUB_ID) {
   await ensureClubSeeded();
   const [row] = await sql<{ balance: string }>(
     "select balance from bbjp_settings where club_id = $1",
-    [DEFAULT_CLUB_ID],
+    [clubId],
   );
   if (enabled && num(row?.balance ?? 0) <= 0) {
     throw new Error("Top up BBJP before enabling");
   }
   await sql(
     "update bbjp_settings set enabled = $1, updated_at = now() where club_id = $2",
-    [enabled, DEFAULT_CLUB_ID],
+    [enabled, clubId],
   );
-  return getBbjp();
+  return getBbjp(clubId);
 }
 
 /**
  * Admin picks the losing hand. Unless frozen, it carries on dropping from that
  * hand: one level for every `drop_every` chips added to the jackpot from now.
  */
-export async function setBbjpTrigger(triggerHand: string) {
+export async function setBbjpTrigger(triggerHand: string, clubId = DEFAULT_CLUB_ID) {
   const idx = LADDER.findIndex((s) => s.label === triggerHand);
   if (idx < 0) throw new Error("Unknown hand");
   await ensureClubSeeded();
@@ -886,32 +903,32 @@ export async function setBbjpTrigger(triggerHand: string) {
          frozen_hand = case when frozen then $2 else frozen_hand end,
          updated_at = now()
      where club_id = $3`,
-    [idx, triggerHand, DEFAULT_CLUB_ID],
+    [idx, triggerHand, clubId],
   );
-  return getBbjp();
+  return getBbjp(clubId);
 }
 
 /** How many chips in the jackpot make the losing hand drop one level. */
-export async function setBbjpDropEvery(amount: number) {
+export async function setBbjpDropEvery(amount: number, clubId = DEFAULT_CLUB_ID) {
   if (!Number.isFinite(amount) || amount < 1 || amount > 1_000_000) {
     throw new Error("Enter how many chips make it drop a level (1 or more)");
   }
   await ensureClubSeeded();
   // keep today's hand; the new size counts from the jackpot as it is now
-  const current = await getBbjp();
+  const current = await getBbjp(clubId);
   await sql(
     `update bbjp_settings
      set drop_every = $1, ladder_base_idx = $2, ladder_base_balance = balance, updated_at = now()
      where club_id = $3`,
-    [amount, ladderIndex(current.minimum_hand), DEFAULT_CLUB_ID],
+    [amount, ladderIndex(current.minimum_hand), clubId],
   );
-  return getBbjp();
+  return getBbjp(clubId);
 }
 
 /** Freeze: hold the ladder on the current hand (it stops dropping) until unfrozen. */
-export async function setBbjpFrozen(frozen: boolean) {
+export async function setBbjpFrozen(frozen: boolean, clubId = DEFAULT_CLUB_ID) {
   await ensureClubSeeded();
-  const current = await getBbjp();
+  const current = await getBbjp(clubId);
   // Unfreezing carries on from the frozen hand, counting from the jackpot as it is now.
   await sql(
     `update bbjp_settings
@@ -921,9 +938,9 @@ export async function setBbjpFrozen(frozen: boolean) {
          ladder_base_balance = case when $1 then ladder_base_balance else balance end,
          updated_at = now()
      where club_id = $4`,
-    [frozen, current.minimum_hand, ladderIndex(current.minimum_hand), DEFAULT_CLUB_ID],
+    [frozen, current.minimum_hand, ladderIndex(current.minimum_hand), clubId],
   );
-  return getBbjp();
+  return getBbjp(clubId);
 }
 
 /**
@@ -934,7 +951,7 @@ export async function setBbjpRake(input: {
   rakePercent: number;
   rakeCapBb: number;
   sharePct: number;
-}) {
+}, clubId = DEFAULT_CLUB_ID) {
   const { rakePercent, rakeCapBb, sharePct } = input;
   if (!Number.isFinite(rakePercent) || rakePercent < 0 || rakePercent > 20) {
     throw new Error("Rake must be between 0% and 20%");
@@ -950,15 +967,15 @@ export async function setBbjpRake(input: {
     `update bbjp_settings
      set club_rake_percent = $1, club_rake_cap_bb = $2, rake_share_pct = $3, updated_at = now()
      where club_id = $4`,
-    [rakePercent, rakeCapBb, sharePct, DEFAULT_CLUB_ID],
+    [rakePercent, rakeCapBb, sharePct, clubId],
   );
   // every cash table uses it from its next hand
   await sql(
     `update cash_tables set rake_percent = $1, rake_cap_bb = $2
      where club_id = $3 and format = 'ring'`,
-    [rakePercent, rakeCapBb, DEFAULT_CLUB_ID],
+    [rakePercent, rakeCapBb, clubId],
   );
-  return getBbjp();
+  return getBbjp(clubId);
 }
 
 /**
@@ -1084,7 +1101,8 @@ export async function joinByInvite(inviteCode: string, displayName: string) {
 
 export async function getTournament(tournamentId: string) {
   await ensureClubSeeded();
-  const rows = await listTournaments();
+  const [owner] = await sql<{ club_id: string }>("select club_id from tournaments where id = $1", [tournamentId]);
+  const rows = await listTournaments(owner?.club_id ?? DEFAULT_CLUB_ID);
   const tournament = rows.find((t) => t.id === tournamentId);
   if (!tournament) throw new Error("Tournament not found");
   return tournament;
@@ -1103,6 +1121,10 @@ export async function registerForTournament(tournamentId: string, memberId: stri
   const tournament = await getTournament(tournamentId);
   if (tournament.status !== "scheduled") {
     throw new Error("Tournament is not open for registration");
+  }
+  const [player] = await sql<{ club_id: string }>("select club_id from members where id = $1", [memberId]);
+  if (!player || player.club_id !== tournament.club_id) {
+    throw new Error("This tournament belongs to another club");
   }
   const entries = Number(tournament.entries ?? 0);
   if (entries >= tournament.max_players) throw new Error("Tournament is full");
@@ -1137,7 +1159,7 @@ export async function registerForTournament(tournamentId: string, memberId: stri
   if (num(tournament.fee) > 0) {
     await sql(
       `update club_rake set total_rake = total_rake + $1, updated_at = now() where club_id = $2`,
-      [num(tournament.fee), DEFAULT_CLUB_ID],
+      [num(tournament.fee), tournament.club_id || DEFAULT_CLUB_ID],
     );
   }
 
@@ -1186,7 +1208,7 @@ export async function unregisterFromTournament(
   if (num(tournament.fee) > 0) {
     await sql(
       `update club_rake set total_rake = greatest(total_rake - $1, 0), updated_at = now() where club_id = $2`,
-      [num(tournament.fee), DEFAULT_CLUB_ID],
+      [num(tournament.fee), tournament.club_id || DEFAULT_CLUB_ID],
     );
   }
   return getTournament(tournamentId);
