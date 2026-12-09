@@ -5,7 +5,8 @@ import { BrandMark } from "../brand-mark";
 import { LobbyWater } from "../lobby-water";
 import { LobbyTournaments, type LobbyTournament } from "./lobby-tournaments";
 import { AdminLink, AskChips } from "./ask-chips";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { LoginOrJoin, SetupLogin, logOut } from "./login-box";
+import { useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isGameType } from "@/lib/poker/variants";
 import { gbp } from "@/lib/money";
 
@@ -38,7 +39,7 @@ type LobbyData = {
     cycle_collections?: number;
     minimum_hand?: string;
   };
-  me: { id: string; display_name: string; chip_balance: string | number } | null;
+  me: { id: string; display_name: string; chip_balance: string | number; username?: string | null } | null;
 };
 
 function money(v: string | number) {
@@ -59,9 +60,6 @@ function Gold3d({ text }: { text: string }) {
 
 export default function LobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null);
-  const [error, setError] = useState("");
-  const [name, setName] = useState("");
-  const [invite, setInvite] = useState("");
   const [game, setGame] = useState("ALL");
   const load = useCallback(async () => {
     const res = await fetch("/api/lobby", { cache: "no-store" });
@@ -95,22 +93,6 @@ export default function LobbyPage() {
     const t = setInterval(() => void load(), 5000);
     return () => clearInterval(t);
   }, [waitingForTournament, load]);
-
-  async function join(e: FormEvent) {
-    e.preventDefault();
-    setError("");
-    const res = await fetch("/api/join", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ inviteCode: invite, displayName: name }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setError(json.error || "Could not join");
-      return;
-    }
-    await load();
-  }
 
   if (!data) {
     return (
@@ -223,43 +205,32 @@ export default function LobbyPage() {
         <div className="mb-5 flex items-center justify-between rounded-xl border border-[var(--line)] bg-black/20 px-4 py-3">
           <div>
             <div className="font-semibold">{data.me.display_name}</div>
-            <div className="text-sm text-[var(--muted)]">Club chips</div>
+            <div className="text-sm text-[var(--muted)]">
+              Club chips
+              {data.me.username ? (
+                <>
+                  {" · "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={async () => {
+                      await logOut();
+                      await load();
+                    }}
+                  >
+                    Log out
+                  </button>
+                </>
+              ) : null}
+            </div>
           </div>
           <div className="brand text-xl text-[var(--gold)]">
             {money(data.me.chip_balance)}
           </div>
         </div>
       ) : null}
-      {data.me ? (
-        <AskChips onAnswered={load} />
-      ) : (
-        <form onSubmit={join} className="panel mb-5 grid gap-3 p-4">
-          <div>
-            <label className="label">Your name</label>
-            <input
-              className="field"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Player name"
-              required
-            />
-          </div>
-          <div>
-            <label className="label">Club invite</label>
-            <input
-              className="field"
-              value={invite}
-              onChange={(e) => setInvite(e.target.value)}
-              placeholder="Club invite code"
-              required
-            />
-          </div>
-          {error ? <p className="text-sm text-[#ffb4b6]">{error}</p> : null}
-          <button className="btn btn-gold" type="submit">
-            Join club
-          </button>
-        </form>
-      )}
+      {data.me && !data.me.username ? <SetupLogin onDone={load} /> : null}
+      {data.me ? <AskChips onAnswered={load} /> : <LoginOrJoin onDone={load} />}
 
       <LobbyTournaments
         tournaments={data.tournaments ?? []}
