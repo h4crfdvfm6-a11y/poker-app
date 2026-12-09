@@ -72,7 +72,7 @@ void test("clubs are kept apart", { timeout: 120_000 }, async (t) => {
 
   // tournaments: register only in your own club
   const tour = await club.createTournament({
-    title: "B weekly", buyIn: 100, fee: 10, startingStack: 1500, maxPlayers: 9, blindMinutes: 5, clubId: b.id,
+    title: "B weekly", buyIn: 100, fee: 10, startingStack: 1500, maxPlayers: 9, blindMinutes: 5, gameType: "NLH", clubId: b.id,
   });
   assert.equal(tour.club_id, b.id);
   assert.equal((await club.getTournament(tour.id)).club_id, b.id);
