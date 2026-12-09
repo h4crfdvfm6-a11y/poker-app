@@ -33,8 +33,8 @@ export async function sitDown(tableId: string, memberId: string, seatNo: number,
   }
 
   await withTransaction(async (q) => {
-    const [open] = await q<{ status: string }>(
-      "select status from cash_tables where id = $1 for update",
+    const [open] = await q<{ status: string; club_id: string }>(
+      "select status, club_id from cash_tables where id = $1 for update",
       [tableId],
     );
     if (!open || open.status !== "open") throw new Error("Table not open");
@@ -48,6 +48,7 @@ export async function sitDown(tableId: string, memberId: string, seatNo: number,
       [memberId],
     );
     if (!member) throw new Error("Player not found");
+    if (member.club_id !== open.club_id) throw new Error("This table belongs to another club");
     if (num(member.chip_balance) < buyIn) throw new Error("Not enough club chips");
     const claimed = await q(
       `update table_seats

@@ -26,7 +26,7 @@ export async function cancelScheduledTournament(tournamentId: string) {
   if (fees > 0) {
     await sql(
       `update club_rake set total_rake = greatest(total_rake - $1, 0), updated_at = now() where club_id = $2`,
-      [fees, DEFAULT_CLUB_ID],
+      [fees, tournament.club_id || DEFAULT_CLUB_ID],
     );
   }
   return { refunded: entries.length };
