@@ -111,3 +111,8 @@ export async function getPlayerId(): Promise<string | null> {
   if (!payload || payload === "admin") return null;
   return payload;
 }
+
+export async function clearPlayerSession() {
+  const jar = await cookies();
+  jar.delete(PLAYER_COOKIE);
+}

@@ -9,6 +9,7 @@ import { getPlayerId } from "@/lib/session";
 import { sql } from "@/lib/db";
 import { after } from "next/server";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
+import { loginNameFor } from "@/lib/accounts";
 
 export async function GET() {
   const overview = await getOverview();
@@ -35,6 +36,7 @@ export async function GET() {
     ).catch(() => 0);
     const fresh = await sql("select chip_balance from members where id = $1", [playerId]);
     if (me && fresh[0]) me = { ...me, chip_balance: fresh[0].chip_balance };
+    if (me) me = { ...me, username: await loginNameFor(playerId) };
     myTournamentIds = await listMyTournamentIds(playerId);
   }
   return Response.json({

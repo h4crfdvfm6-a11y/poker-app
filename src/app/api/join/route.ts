@@ -1,4 +1,4 @@
-import { joinByInvite } from "@/lib/club";
+import { joinWithLogin } from "@/lib/accounts";
 import { withThrottleCookie } from "@/lib/client-key";
 import { assertSameOrigin } from "@/lib/csrf";
 import {
@@ -29,10 +29,12 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     inviteCode?: string;
     displayName?: string;
+    username?: string;
+    password?: string;
   };
-  if (!body.inviteCode?.trim() || !body.displayName?.trim()) {
+  if (!body.inviteCode?.trim() || !body.displayName?.trim() || !body.username?.trim() || !body.password) {
     return Response.json(
-      { error: "Invite code and name required" },
+      { error: "Name, invite code, username and password are required" },
       {
         status: 400,
         headers: withThrottleCookie(undefined, gate.setCookie),
@@ -40,11 +42,16 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const member = await joinByInvite(body.inviteCode, body.displayName);
+    const { member, loginError } = await joinWithLogin({
+      inviteCode: body.inviteCode,
+      displayName: body.displayName,
+      username: body.username,
+      password: body.password,
+    });
     await clearInviteGuessFailures(request, gate.identity);
     await setPlayerSession(member.id);
     return Response.json(
-      { member },
+      { member, loginError },
       { headers: withThrottleCookie(undefined, gate.setCookie) },
     );
   } catch (error) {
