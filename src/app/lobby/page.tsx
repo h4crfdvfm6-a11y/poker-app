@@ -14,7 +14,7 @@ type LobbyData = {
   leaving?: number;
   tournaments?: LobbyTournament[];
   myTournamentIds?: string[];
-  club: { name: string; invite_code?: string };
+  club: { name: string; invite_code?: string; id?: string; isSharkClub?: boolean; hasLogo?: boolean };
   tables: Array<{
     id: string;
     title: string;
@@ -113,10 +113,26 @@ export default function LobbyPage() {
         <div>
           <BrandMark />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          {data.me?.username ? (
+            <Link href="/clubs" className="btn btn-ghost !py-2 !text-sm">
+              My clubs
+            </Link>
+          ) : null}
           <AdminLink />
         </div>
       </div>
+
+      {/* playing in another club: its badge and name */}
+      {data.club.id && data.club.isSharkClub === false ? (
+        <div className="-mt-2 mb-3 flex items-center gap-2">
+          {data.club.hasLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/clubs/${data.club.id}/logo`} alt="" width={32} height={32} className="rounded-lg" />
+          ) : null}
+          <span className="brand text-lg text-[var(--gold)]">{data.club.name}</span>
+        </div>
+      ) : null}
 
       {/* owner: "Free play" in gold, right side, just above the jackpot board */}
       <p
