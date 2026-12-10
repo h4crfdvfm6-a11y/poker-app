@@ -1908,7 +1908,7 @@ export default function TablePage() {
               <option value="room">Tables &amp; backgrounds</option>
               <option value="cards">Cards</option>
               <option value="sound">Sound</option>
-              <option value="players">Players: report &amp; block</option>
+              <option value="players">Report a player</option>
               <option value="log">Hand log</option>
             </select>
             {notice ? (
@@ -2214,8 +2214,8 @@ export default function TablePage() {
             ) : null}
             {menuSection === "players" ? (
               <>
-                <h3>Players</h3>
-                {isDemo ? <p>Join a live table to report or block a player.</p> : <PlayersSafety tableId={tableId} />}
+                <h3>Report a player</h3>
+                {isDemo ? <p>Join a live table to report a player.</p> : <PlayersSafety tableId={tableId} />}
               </>
             ) : null}
             {menuSection === "log" ? (
