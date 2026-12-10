@@ -135,7 +135,8 @@ export function num(v: string | number): number {
 export async function getOverview(clubId = DEFAULT_CLUB_ID) {
   await ensureClubSeeded();
   const envInvite = process.env.CLUB_INVITE?.trim();
-  if (envInvite) {
+  // the CLUB_INVITE setting is Shark Club's invite only
+  if (envInvite && clubId === DEFAULT_CLUB_ID) {
     // only writes when the invite actually changed
     await sql("update clubs set invite_code = $1 where id = $2 and invite_code <> $1", [
       envInvite.slice(0, 32),
@@ -748,7 +749,7 @@ export async function createTournament(input: {
       blindMinutes,
       input.startsAt || null,
       kind,
-      isGameType(input.gameType ?? "NLH") ? input.gameType : "NLH",
+      input.gameType && isGameType(input.gameType) ? input.gameType : "NLH",
       kind === "spin" ? 0 : input.rebuyUntilLevel ?? 0,
     ],
   );
