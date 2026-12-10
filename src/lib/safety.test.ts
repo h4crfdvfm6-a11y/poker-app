@@ -85,7 +85,7 @@ void test("block, report, and pause a club", { timeout: 120_000 }, async (t) => 
   assert.equal(mikeyNow[1]!.paused, true);
   assert.equal(Number(mikeyNow[1]!.chips), 500);
   await assert.rejects(net.memberForSwitch(mikeyAcc, mikeyRR.memberId), /paused/);
-  await assert.rejects(net.requestToJoin(krisAcc, rr.invite_code, "x"), /No club|already/);
+  await assert.rejects(net.requestToJoin(krisAcc, rr.invite_code, "Kris again"), /No club|already/);
   assert.equal(await safety.clubIsPaused(rr.id), true);
 
   // restore: open again
