@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { gbp } from "@/lib/money";
+import { ClubRequests } from "./club-requests";
 
 const OWNER_KEY = "sc_owner";
 
@@ -211,6 +212,8 @@ export function RequestsPanel() {
   return (
     <section className="grid gap-4">
       {msg ? <p className="text-sm text-[var(--gold)]">{msg}</p> : null}
+
+      <ClubRequests />
 
       <div className="panel grid gap-3 p-4">
         <h2 className="brand text-xl">Chip requests</h2>

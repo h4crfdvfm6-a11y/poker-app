@@ -8,7 +8,11 @@ async function post(url: string, body: unknown) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  const json = (await res.json().catch(() => ({}))) as { error?: string; loginError?: string | null };
+  const json = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    loginError?: string | null;
+    pending?: string;
+  };
   return { ok: res.ok, json };
 }
 
@@ -20,11 +24,13 @@ export function LoginOrJoin({ onDone }: { onDone: () => void | Promise<void> }) 
   const [name, setName] = useState("");
   const [invite, setInvite] = useState("");
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
+    setInfo("");
     setBusy(true);
     const { ok, json } =
       mode === "login"
@@ -33,6 +39,13 @@ export function LoginOrJoin({ onDone }: { onDone: () => void | Promise<void> }) 
     setBusy(false);
     if (!ok) {
       setError(json.error || "Something went wrong");
+      return;
+    }
+    if (json.pending) {
+      // another club's club ID: its owner has to let you in first
+      setPassword("");
+      setMode("login");
+      setInfo(`Request sent to ${json.pending}. Log in here once the club's owner lets you in.`);
       return;
     }
     if (json.loginError) alert(`You're in the club, but your login wasn't saved: ${json.loginError}`);
@@ -69,8 +82,8 @@ export function LoginOrJoin({ onDone }: { onDone: () => void | Promise<void> }) 
             <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Player name" required maxLength={40} />
           </div>
           <div>
-            <label className="label">Club invite</label>
-            <input className="field" value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="Club invite code" required />
+            <label className="label">Club invite or club ID</label>
+            <input className="field" value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="Club invite or club ID" required />
           </div>
         </>
       ) : null}
@@ -104,6 +117,7 @@ export function LoginOrJoin({ onDone }: { onDone: () => void | Promise<void> }) 
         ) : null}
       </div>
       {error ? <p className="text-sm text-[#ffb4b6]">{error}</p> : null}
+      {info ? <p className="text-sm text-[var(--gold)]">{info}</p> : null}
       <button className="btn btn-gold" type="submit" disabled={busy}>
         {mode === "login" ? "Log in" : "Join club"}
       </button>
