@@ -3,6 +3,8 @@
 export type Reaction = {
   id: string;
   tableId: string;
+  /** who sent it: used to hide reactions from players you blocked (never sent to phones) */
+  memberId: string;
   seat: number;
   emoji: string;
   name: string;
@@ -62,6 +64,7 @@ export function postReaction(input: {
   const reaction: Reaction = {
     id: `rx_${now}_${input.seat}`,
     tableId: input.tableId,
+    memberId: input.memberId,
     seat: input.seat,
     emoji: input.emoji,
     name: input.name,

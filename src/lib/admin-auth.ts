@@ -23,11 +23,14 @@ export async function adminContext(): Promise<AdminCtx | null> {
   }
   const playerId = await getPlayerId();
   if (!playerId) return null;
-  const [m] = await sql<{ club_id: string; role: string; status: string; display_name: string }>(
-    "select club_id, role, status, display_name from members where id = $1",
+  const [m] = await sql<{ club_id: string; role: string; status: string; display_name: string; club_status: string }>(
+    `select m.club_id, m.role, m.status, m.display_name, c.status as club_status
+     from members m join clubs c on c.id = m.club_id where m.id = $1`,
     [playerId],
   );
   if (!m || m.status === "removed") return null;
+  // a club the app owners paused can't be run until it's restored
+  if (m.club_status !== "active") return null;
   if (m.role !== "owner" && m.role !== "manager") return null;
   return { clubId: m.club_id, super: false, memberId: playerId, role: m.role as "owner" | "manager", name: m.display_name };
 }
