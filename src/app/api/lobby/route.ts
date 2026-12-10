@@ -47,7 +47,10 @@ export async function GET() {
   }
   return Response.json({
     club: {
-      name: overview.club.name,
+      id: clubId,
+      name: clubId === DEFAULT_CLUB_ID ? "Shark Club" : overview.club.name,
+      isSharkClub: clubId === DEFAULT_CLUB_ID,
+      hasLogo: clubId !== DEFAULT_CLUB_ID && (await sql("select 1 from clubs where id = $1 and logo is not null", [clubId])).length > 0,
       // Invite is typed by the player — do not publish it on the anonymous lobby.
     },
     tables,
