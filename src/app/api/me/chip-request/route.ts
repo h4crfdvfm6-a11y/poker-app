@@ -3,6 +3,7 @@ import { cancelMyRequest, myLatestRequest, requestChips } from "@/lib/chip-reque
 import { assertSameOrigin } from "@/lib/csrf";
 import { getPlayerId } from "@/lib/session";
 import { notifyOwners } from "@/lib/web-push";
+import { sql } from "@/lib/db";
 
 /** Your latest chip request (waiting, or answered in the last day). */
 export async function GET() {
@@ -20,7 +21,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { amount?: number };
   try {
     const req = await requestChips(playerId, Number(body.amount));
-    after(() => notifyOwners());
+    const [me] = await sql<{ club_id: string }>("select club_id from members where id = $1", [playerId]);
+    // the owners of the player's own club are told
+    after(() => notifyOwners(me?.club_id));
     return Response.json({ request: req });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 400 });

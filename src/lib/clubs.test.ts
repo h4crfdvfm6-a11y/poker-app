@@ -85,4 +85,34 @@ void test("clubs are kept apart", { timeout: 120_000 }, async (t) => {
   await club.closeTable(ta.id, b.id);
   const [still] = await sql<{ status: string }>("select status from cash_tables where id = $1", [ta.id]);
   assert.equal(still!.status, "open");
+
+  // chip requests, the admin log and owners' phones are per club
+  const { requestChips, pendingCount, listRequests } = await import("./chip-requests");
+  await requestChips(pb.id, 300);
+  assert.equal(await pendingCount(b.id), 1);
+  assert.equal(await pendingCount(A), 0);
+  assert.equal((await listRequests(A)).pending.length, 0);
+  assert.equal((await listRequests(b.id)).pending[0]!.member_id, pb.id);
+
+  const { logAdmin, listAdminAudit } = await import("./admin-audit");
+  await logAdmin("Add chips", "B only", b.id);
+  await logAdmin("Add chips", "Shark Club line");
+  assert.deepEqual((await listAdminAudit(10, b.id)).map((l) => l.detail), ["B only"]);
+  assert.ok(!(await listAdminAudit(10, A)).some((l) => l.detail === "B only"));
+
+  const push = await import("./web-push");
+  await push.savePushDevice({ endpoint: "https://push.example/b1", label: "Bea", clubId: b.id });
+  assert.equal((await push.listPushDevices(b.id)).length, 1);
+  assert.equal((await push.listPushDevices(A)).length, 0);
+  await push.removePushDevice("https://push.example/b1", A); // another club can't remove it
+  assert.equal((await push.listPushDevices(b.id)).length, 1);
+
+  // the CLUB_INVITE setting never overwrites another club's club ID
+  const oldInvite = process.env.CLUB_INVITE;
+  process.env.CLUB_INVITE = "SHARKS";
+  await club.getOverview(b.id);
+  const [code] = await sql<{ invite_code: string }>("select invite_code from clubs where id = $1", [b.id]);
+  assert.equal(code!.invite_code, b.invite_code);
+  if (oldInvite === undefined) delete process.env.CLUB_INVITE;
+  else process.env.CLUB_INVITE = oldInvite;
 });
