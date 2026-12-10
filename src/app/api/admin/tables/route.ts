@@ -1,22 +1,22 @@
 import { logAdmin } from "@/lib/admin-audit";
+import { notMine, requireClubAdmin } from "@/lib/admin-auth";
 import { closeTable, createTable, listTables } from "@/lib/club";
 import { deleteTable } from "@/lib/admin-actions";
-import { requireAdmin } from "@/lib/session";
 import { assertSameOrigin } from "@/lib/csrf";
 import { setTableStraddle } from "@/lib/straddle-settings";
 
 export async function GET() {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-  const tables = (await listTables()).filter((t) => t.status !== "deleted");
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
+  const tables = (await listTables(ctx.clubId)).filter((t) => t.status !== "deleted");
   return Response.json({ tables });
 }
 
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
-  const denied = await requireAdmin();
-  if (denied) return denied;
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
   const body = (await request.json().catch(() => ({}))) as {
     title?: string;
     gameType?: string;
@@ -55,6 +55,7 @@ export async function POST(request: Request) {
       cucuruchoEnabled: Boolean(body.cucuruchoEnabled),
       cucuruchoAnteBb: Number(body.cucuruchoAnteBb ?? 5),
       cucuruchoEveryHands: Number(body.cucuruchoEveryHands ?? 1),
+      clubId: ctx.clubId,
     });
     const straddle = await setTableStraddle(table.id, {
       straddle: Boolean(body.straddleEnabled),
@@ -63,6 +64,7 @@ export async function POST(request: Request) {
     await logAdmin(
       "Open table",
       `${table.title} · ${table.game_type} ${table.sb}/${table.bb} · rake ${table.rake_percent}% cap ${table.rake_cap_bb} BB`,
+      ctx.clubId,
     );
     return Response.json({ table: { ...table, straddle_enabled: straddle.straddle, mississippi_enabled: straddle.mississippi } });
   } catch (error) {
@@ -77,36 +79,40 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
-  const denied = await requireAdmin();
-  if (denied) return denied;
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
   const body = (await request.json().catch(() => ({}))) as {
     id?: string;
     straddleEnabled?: unknown;
     mississippiEnabled?: unknown;
   };
   if (!body.id) return Response.json({ error: "id required" }, { status: 400 });
+  const other = await notMine(ctx, "table", body.id);
+  if (other) return other;
   const flags = await setTableStraddle(body.id, {
     straddle: typeof body.straddleEnabled === "boolean" ? body.straddleEnabled : undefined,
     mississippi:
       typeof body.mississippiEnabled === "boolean" ? body.mississippiEnabled : undefined,
   });
-  await logAdmin("Straddle settings", `${body.id} · straddle ${flags.straddle ? "on" : "off"} · Mississippi ${flags.mississippi ? "on" : "off"}`);
+  await logAdmin("Straddle settings", `${body.id} · straddle ${flags.straddle ? "on" : "off"} · Mississippi ${flags.mississippi ? "on" : "off"}`, ctx.clubId);
   return Response.json(flags);
 }
 
 export async function DELETE(request: Request) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
-  const denied = await requireAdmin();
-  if (denied) return denied;
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
   const { searchParams } = new URL(request.url);
   const tableId = searchParams.get("id");
   if (!tableId) {
     return Response.json({ error: "id required" }, { status: 400 });
   }
+  const other = await notMine(ctx, "table", tableId);
+  if (other) return other;
   // ?delete=1 removes the table for good; otherwise it is just closed
-  if (searchParams.get("delete") === "1") await deleteTable(tableId);
-  else await closeTable(tableId);
-  await logAdmin(searchParams.get("delete") === "1" ? "Delete table" : "Close table", tableId);
+  if (searchParams.get("delete") === "1") await deleteTable(tableId, ctx.clubId);
+  else await closeTable(tableId, ctx.clubId);
+  await logAdmin(searchParams.get("delete") === "1" ? "Delete table" : "Close table", tableId, ctx.clubId);
   return Response.json({ ok: true });
 }

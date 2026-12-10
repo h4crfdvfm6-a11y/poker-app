@@ -19,7 +19,7 @@ export type ChipCheckRow = {
 };
 
 /** Every player's club chips compared with the sum of their chip records. */
-export async function chipCheck() {
+export async function chipCheck(clubId = DEFAULT_CLUB_ID) {
   const rows = await sql<{
     id: string;
     display_name: string;
@@ -36,7 +36,7 @@ export async function chipCheck() {
      from members m
      where m.club_id = $1 and m.role in ('player', 'admin') and coalesce(m.status, 'active') <> 'removed'
      order by m.display_name`,
-    [DEFAULT_CLUB_ID],
+    [clubId],
   );
   const players: ChipCheckRow[] = rows.map((r) => {
     const balance = num(r.chip_balance);
@@ -71,7 +71,7 @@ export async function chipCheck() {
        (select balance from bbjp_settings where club_id = $1) as bbjp,
        (select total_rake from club_rake where club_id = $1) as rake,
        (select bot_float from club_rake where club_id = $1) as bot_float`,
-    [DEFAULT_CLUB_ID],
+    [clubId],
   );
   return {
     ok: players.every((p) => p.diff === 0),
@@ -181,7 +181,7 @@ export async function isTournamentPaused(tableId: string) {
 }
 
 /** Open tables and running tournaments, for the admin Tools tab. */
-export async function liveOverview() {
+export async function liveOverview(clubId = DEFAULT_CLUB_ID) {
   const tables = await sql<{
     id: string;
     title: string;
@@ -198,7 +198,7 @@ export async function liveOverview() {
      left join table_runtime r on r.table_id = t.id
      where t.club_id = $1 and t.status = 'open'
      order by t.title`,
-    [DEFAULT_CLUB_ID],
+    [clubId],
   );
   const tournaments = await sql<{
     id: string;
@@ -209,7 +209,7 @@ export async function liveOverview() {
   }>(
     `select id, title, blind_level, paused_at, table_id from tournaments
      where club_id = $1 and status = 'running' order by created_at desc`,
-    [DEFAULT_CLUB_ID],
+    [clubId],
   );
   return {
     tables: tables.map((t) => ({

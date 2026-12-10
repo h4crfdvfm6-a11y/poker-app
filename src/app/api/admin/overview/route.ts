@@ -1,8 +1,13 @@
+import { requireClubAdmin } from "@/lib/admin-auth";
 import { getOverview } from "@/lib/club";
-import { requireAdmin } from "@/lib/session";
 
 export async function GET() {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-  return Response.json(await getOverview());
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
+  const overview = await getOverview(ctx.clubId);
+  return Response.json({
+    ...overview,
+    // who is signed in: the app owners (PIN) or this club's owner / manager
+    admin: { super: ctx.super, role: ctx.role, name: ctx.name },
+  });
 }
