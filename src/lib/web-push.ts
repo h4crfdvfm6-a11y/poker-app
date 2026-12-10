@@ -61,12 +61,13 @@ export function vapidJwt(endpoint: string, keys: Vapid, nowSec = Math.floor(Date
 }
 
 /** Notify every phone that has notifications switched on. Never throws. */
-export async function notifyOwners(): Promise<{ sent: number; failed: number }> {
+export async function notifyOwners(clubId = "club_fa_poker"): Promise<{ sent: number; failed: number }> {
   let sent = 0;
   let failed = 0;
   try {
     const devices = await sql<{ endpoint: string }>(
-      "select endpoint from push_devices where enabled = true",
+      "select endpoint from push_devices where enabled = true and club_id = $1",
+      [clubId],
     );
     if (!devices.length) return { sent, failed };
     const keys = await vapidKeys();
@@ -103,31 +104,33 @@ export async function notifyOwners(): Promise<{ sent: number; failed: number }> 
   return { sent, failed };
 }
 
-export async function listPushDevices() {
+export async function listPushDevices(clubId = "club_fa_poker") {
   return sql<{ endpoint: string; label: string; enabled: boolean; created_at: string }>(
-    "select endpoint, label, enabled, created_at from push_devices order by created_at asc",
+    "select endpoint, label, enabled, created_at from push_devices where club_id = $1 order by created_at asc",
+    [clubId],
   );
 }
 
-export async function savePushDevice(input: { endpoint: string; keys?: unknown; label?: string }) {
+export async function savePushDevice(input: { endpoint: string; keys?: unknown; label?: string; clubId?: string }) {
   const endpoint = String(input.endpoint || "");
   if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000) throw new Error("Bad subscription");
   await sql(
-    `insert into push_devices (endpoint, keys_json, label, enabled)
-     values ($1, $2, $3, true)
+    `insert into push_devices (endpoint, keys_json, label, enabled, club_id)
+     values ($1, $2, $3, true, $4)
      on conflict (endpoint) do update set keys_json = excluded.keys_json, label = excluded.label,
-       enabled = true, updated_at = now()`,
-    [endpoint, JSON.stringify(input.keys ?? {}), String(input.label ?? "").trim().slice(0, 40)],
+       enabled = true, club_id = excluded.club_id, updated_at = now()`,
+    [endpoint, JSON.stringify(input.keys ?? {}), String(input.label ?? "").trim().slice(0, 40), input.clubId ?? "club_fa_poker"],
   );
 }
 
-export async function setPushDeviceEnabled(endpoint: string, enabled: boolean) {
-  await sql("update push_devices set enabled = $2, updated_at = now() where endpoint = $1", [
+export async function setPushDeviceEnabled(endpoint: string, enabled: boolean, clubId = "club_fa_poker") {
+  await sql("update push_devices set enabled = $2, updated_at = now() where endpoint = $1 and club_id = $3", [
     endpoint,
     enabled,
+    clubId,
   ]);
 }
 
-export async function removePushDevice(endpoint: string) {
-  await sql("delete from push_devices where endpoint = $1", [endpoint]);
+export async function removePushDevice(endpoint: string, clubId = "club_fa_poker") {
+  await sql("delete from push_devices where endpoint = $1 and club_id = $2", [endpoint, clubId]);
 }

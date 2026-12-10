@@ -1,4 +1,4 @@
-import { sendChips } from "./club";
+import { DEFAULT_CLUB_ID, sendChips } from "./club";
 import { sql } from "./db";
 import { id } from "./ids";
 
@@ -54,19 +54,26 @@ export async function cancelMyRequest(memberId: string) {
   );
 }
 
-export async function pendingCount() {
-  const [row] = await sql<{ n: number }>("select count(*)::int as n from chip_requests where status = 'pending'");
+/** Requests waiting in one club. */
+export async function pendingCount(clubId = DEFAULT_CLUB_ID) {
+  const [row] = await sql<{ n: number }>(
+    `select count(*)::int as n from chip_requests r join members m on m.id = r.member_id
+     where r.status = 'pending' and m.club_id = $1`,
+    [clubId],
+  );
   return Number(row?.n ?? 0);
 }
 
-export async function listRequests() {
+export async function listRequests(clubId = DEFAULT_CLUB_ID) {
   const pending = await sql<ChipRequest>(
     `select r.*, m.display_name, m.chip_balance from chip_requests r join members m on m.id = r.member_id
-     where r.status = 'pending' order by r.created_at asc`,
+     where r.status = 'pending' and m.club_id = $1 order by r.created_at asc`,
+    [clubId],
   );
   const recent = await sql<ChipRequest>(
     `select r.*, m.display_name, m.chip_balance from chip_requests r join members m on m.id = r.member_id
-     where r.status in ('sent', 'declined') order by r.handled_at desc limit 20`,
+     where r.status in ('sent', 'declined') and m.club_id = $1 order by r.handled_at desc limit 20`,
+    [clubId],
   );
   return { pending, recent };
 }
