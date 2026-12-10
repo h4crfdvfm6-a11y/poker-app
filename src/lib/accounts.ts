@@ -152,9 +152,9 @@ export async function checkLogin(username: string, password: string): Promise<st
   }
   if (!(await verifyPassword(password, acc.password_hash))) return null;
   const members = await sql<{ id: string; club_id: string }>(
-    `select id, club_id from members
-     where account_id = $1 and status <> 'removed'
-     order by (club_id = $2) desc, created_at asc`,
+    `select m.id, m.club_id from members m join clubs c on c.id = m.club_id
+     where m.account_id = $1 and m.status <> 'removed'
+     order by (c.status = 'active') desc, (m.club_id = $2) desc, m.created_at asc`,
     [acc.id, DEFAULT_CLUB_ID],
   );
   if (!members[0]) {
