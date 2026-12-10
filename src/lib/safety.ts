@@ -4,9 +4,9 @@ import { id } from "./ids";
 import { cancelScheduledTournament } from "./tournament-cancel";
 
 /**
- * Safety (clubs stage 4): players block and report each other (or a whole
- * club); club owners see reports about their players; the app owners see every
- * report and can pause (suspend) a club.
+ * Safety (clubs stage 4): players report each other (or a whole club); club
+ * owners see reports about their players; the app owners see every report and
+ * can pause (suspend) a club. Only admins act on reports — players can't block.
  */
 
 export const REPORT_REASONS = [
@@ -21,9 +21,8 @@ const MAX_REPORTS_PER_DAY = 10;
 
 /** Real players sitting at this table, other than me (by seat). */
 export async function playersAtTable(tableId: string, viewerId: string) {
-  return sql<{ seat: number; member_id: string; name: string; blocked: boolean }>(
-    `select s.seat_no as seat, s.member_id, s.display_name as name,
-            exists (select 1 from player_blocks b where b.blocker_id = $2 and b.blocked_id = s.member_id) as blocked
+  return sql<{ seat: number; member_id: string; name: string }>(
+    `select s.seat_no as seat, s.member_id, s.display_name as name
      from table_seats s
      where s.table_id = $1 and s.member_id is not null and s.member_id <> $2 and not s.is_bot
      order by s.seat_no`,
@@ -36,35 +35,6 @@ export async function seatMember(tableId: string, seat: number, viewerId: string
   const p = players.find((x) => x.seat === seat);
   if (!p) throw new Error("That player isn't at the table any more");
   return p;
-}
-
-export async function blockPlayer(blockerId: string, blockedId: string) {
-  if (blockerId === blockedId) throw new Error("You can't block yourself");
-  await sql(
-    "insert into player_blocks (blocker_id, blocked_id) values ($1, $2) on conflict do nothing",
-    [blockerId, blockedId],
-  );
-}
-
-export async function unblockPlayer(blockerId: string, blockedId: string) {
-  await sql("delete from player_blocks where blocker_id = $1 and blocked_id = $2", [blockerId, blockedId]);
-}
-
-export async function myBlocks(blockerId: string) {
-  return sql<{ id: string; name: string }>(
-    `select m.id, m.display_name as name from player_blocks b join members m on m.id = b.blocked_id
-     where b.blocker_id = $1 order by b.created_at desc`,
-    [blockerId],
-  );
-}
-
-/** Member ids this player has blocked (their reactions are hidden). */
-export async function blockedIds(blockerId: string): Promise<Set<string>> {
-  const rows = await sql<{ blocked_id: string }>(
-    "select blocked_id from player_blocks where blocker_id = $1",
-    [blockerId],
-  );
-  return new Set(rows.map((r) => r.blocked_id));
 }
 
 /** Report a player (reportedId) or, with reportedId null, a whole club. */

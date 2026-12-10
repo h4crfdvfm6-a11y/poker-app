@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type Player = { seat: number; name: string; blocked: boolean };
-type Blocked = { id: string; name: string };
+type Player = { seat: number; name: string };
 
-/** Table ☰ menu → Players: report or block a player at this table. */
+/** Table ☰ menu → Report a player: the report goes to the club's owners (only admins act on it). */
 export function PlayersSafety({ tableId }: { tableId: string }) {
   const [players, setPlayers] = useState<Player[]>([]);
-  const [blocked, setBlocked] = useState<Blocked[]>([]);
   const [reasons, setReasons] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [reporting, setReporting] = useState<Player | null>(null);
@@ -27,7 +25,6 @@ export function PlayersSafety({ tableId }: { tableId: string }) {
       return;
     }
     setPlayers(json.players ?? []);
-    setBlocked(json.blocked ?? []);
     setReasons(json.reasons ?? []);
   }, [tableId]);
 
@@ -35,37 +32,30 @@ export function PlayersSafety({ tableId }: { tableId: string }) {
     void load();
   }, [load]);
 
-  async function send(body: Record<string, unknown>) {
-    setBusy(true);
-    setMsg("");
-    setErr("");
-    const res = await fetch(`/api/table/${tableId}/players`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = await res.json().catch(() => ({}));
-    setBusy(false);
-    if (!res.ok) {
-      setErr(json.error || "Failed");
-      return false;
-    }
-    setMsg(json.message || "Done.");
-    await load();
-    return true;
-  }
-
   async function sendReport() {
     if (!reporting) return;
     if (!reason) {
       setErr("Pick a reason");
       return;
     }
-    if (await send({ action: "report", seat: reporting.seat, reason, note })) {
-      setReporting(null);
-      setReason("");
-      setNote("");
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    const res = await fetch(`/api/table/${tableId}/players`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "report", seat: reporting.seat, reason, note }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setErr(json.error || "Failed");
+      return;
     }
+    setMsg(json.message || "Report sent.");
+    setReporting(null);
+    setReason("");
+    setNote("");
   }
 
   if (!loaded) return <p>Loading…</p>;
@@ -117,57 +107,21 @@ export function PlayersSafety({ tableId }: { tableId: string }) {
           {players.map((p) => (
             <div key={p.seat} className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate">{p.name}</span>
-              <span className="flex shrink-0 gap-2">
-                <button
-                  type="button"
-                  className="cs-sheet-btn"
-                  disabled={busy}
-                  onClick={() => {
-                    setMsg("");
-                    setErr("");
-                    setReporting(p);
-                  }}
-                >
-                  Report
-                </button>
-                {p.blocked ? (
-                  <span className="cs-sheet-btn" aria-disabled="true" style={{ opacity: 0.6 }}>
-                    Blocked
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="cs-sheet-btn"
-                    disabled={busy}
-                    onClick={() => void send({ action: "block", seat: p.seat })}
-                  >
-                    Block
-                  </button>
-                )}
-              </span>
+              <button
+                type="button"
+                className="cs-sheet-btn shrink-0"
+                disabled={busy}
+                onClick={() => {
+                  setMsg("");
+                  setErr("");
+                  setReporting(p);
+                }}
+              >
+                Report
+              </button>
             </div>
           ))}
-          <p style={{ fontSize: 12, opacity: 0.75 }}>
-            Block hides that player&apos;s reactions from you. A report goes to the club&apos;s owners.
-          </p>
-          {blocked.length ? (
-            <>
-              <h3>Blocked players</h3>
-              {blocked.map((b) => (
-                <div key={b.id} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate">{b.name}</span>
-                  <button
-                    type="button"
-                    className="cs-sheet-btn"
-                    disabled={busy}
-                    onClick={() => void send({ action: "unblock", memberId: b.id })}
-                  >
-                    Unblock
-                  </button>
-                </div>
-              ))}
-            </>
-          ) : null}
+          <p style={{ fontSize: 12, opacity: 0.75 }}>A report goes to the club&apos;s owners.</p>
         </>
       )}
     </div>
