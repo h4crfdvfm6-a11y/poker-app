@@ -10,6 +10,7 @@ import {
 } from "@/lib/club-network";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
+import { REPORT_REASONS, makeReport } from "@/lib/safety";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { getPlayerId, setPlayerSession } from "@/lib/session";
 
@@ -29,13 +30,14 @@ export async function GET() {
     myJoinRequests(me.accountId),
     myApplications(me.accountId),
   ]);
-  return Response.json({ current: me.memberId, clubs, joins, applications });
+  return Response.json({ current: me.memberId, clubs, joins, applications, reasons: REPORT_REASONS });
 }
 
 /**
  * { action: "switch", memberId }            — play in another of my clubs
  * { action: "join", code, displayName }     — ask to join a club by its club ID
  * { action: "apply", clubName, logo, note } — ask the app owners to open a club
+ * { action: "report", memberId, reason, note } — report one of my clubs to the app owners
  */
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
     clubName?: string;
     logo?: string;
     note?: string;
+    reason?: string;
   };
   try {
     if (body.action === "switch") {
@@ -78,6 +81,18 @@ export async function POST(request: Request) {
         note: body.note,
       });
       return Response.json({ ok: true, application: app });
+    }
+    if (body.action === "report") {
+      const club = (await myClubs(me.accountId)).find((c) => c.memberId === body.memberId && !c.isSharkClub);
+      if (!club) throw new Error("Pick one of your clubs");
+      await makeReport({
+        reporterId: club.memberId,
+        reportedId: null,
+        clubId: club.clubId,
+        reason: String(body.reason ?? ""),
+        note: body.note,
+      });
+      return Response.json({ ok: true });
     }
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch (error) {

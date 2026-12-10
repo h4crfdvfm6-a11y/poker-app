@@ -7,6 +7,7 @@ import {
   listApplications,
   listJoinRequests,
 } from "@/lib/club-network";
+import { closeReport, listReports, setClubSuspended } from "@/lib/safety";
 import { assertSameOrigin } from "@/lib/csrf";
 
 /**
@@ -18,12 +19,21 @@ export async function GET() {
   if (ctx instanceof Response) return ctx;
   const joins = await listJoinRequests(ctx.clubId);
   const network = ctx.super ? await listApplications() : null;
-  return Response.json({ super: ctx.super, joins, applications: network?.pending ?? [], clubs: network?.clubs ?? [] });
+  const reports = await listReports(ctx);
+  return Response.json({
+    super: ctx.super,
+    joins,
+    reports,
+    applications: network?.pending ?? [],
+    clubs: network?.clubs ?? [],
+  });
 }
 
 /**
  * { action: "accept" | "refuse", id }   — a join request for this club
  * { action: "approve" | "decline", id } — a new club application (app owners only)
+ * { action: "close-report", id }         — a report has been dealt with
+ * { action: "suspend" | "restore", id }  — pause / restore a club (app owners only)
  */
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
@@ -47,6 +57,20 @@ export async function POST(request: Request) {
       }
       const out = await declineApplication(reqId);
       await logAdmin("New club declined", out.club_name);
+      return Response.json(out);
+    }
+    if (body.action === "close-report") {
+      await closeReport(reqId, ctx);
+      await logAdmin("Report closed", reqId, ctx.clubId);
+      return Response.json({ ok: true });
+    }
+    if (body.action === "suspend" || body.action === "restore") {
+      if (!ctx.super) return Response.json({ error: "Only the app owners can pause clubs" }, { status: 403 });
+      const out = await setClubSuspended(reqId, body.action === "suspend");
+      await logAdmin(
+        body.action === "suspend" ? "Club paused" : "Club restored",
+        body.action === "suspend" ? `${out.name} · ${out.tables} tables closed, ${out.tournaments} tournaments cancelled` : out.name,
+      );
       return Response.json(out);
     }
     return Response.json({ error: "Unknown action" }, { status: 400 });
