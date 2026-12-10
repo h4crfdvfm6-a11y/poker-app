@@ -1,6 +1,6 @@
 import { logAdmin } from "@/lib/admin-audit";
+import { requireClubAdmin } from "@/lib/admin-auth";
 import { createTournament, listTournaments } from "@/lib/club";
-import { requireAdmin } from "@/lib/session";
 import { assertSameOrigin } from "@/lib/csrf";
 import { isGameType, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { setTournamentPayouts, tournamentResults } from "@/lib/mtt";
@@ -8,9 +8,9 @@ import { readPayoutInput } from "@/lib/payouts";
 import { sql } from "@/lib/db";
 
 export async function GET() {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-  const tournaments = await listTournaments();
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
+  const tournaments = await listTournaments(ctx.clubId);
   // finishing places and prizes so far (running and finished tournaments)
   const withResults = await Promise.all(
     tournaments.map(async (t) =>
@@ -25,8 +25,8 @@ export async function GET() {
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
-  const denied = await requireAdmin();
-  if (denied) return denied;
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
   const body = (await request.json().catch(() => ({}))) as {
     title?: string;
     buyIn?: number;
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
       kind: body.kind === "spin" ? "spin" : "mtt",
       gameType,
       rebuyUntilLevel: Number(body.rebuyUntilLevel ?? 0),
+      clubId: ctx.clubId,
     });
     if (payouts) await setTournamentPayouts(tournament.id, payouts);
     const bountyPct =
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
     await logAdmin(
       "Create tournament",
       `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}`,
+      ctx.clubId,
     );
     return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct } });
   } catch (error) {

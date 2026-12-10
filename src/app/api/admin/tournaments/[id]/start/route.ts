@@ -1,5 +1,5 @@
 import { logAdmin } from "@/lib/admin-audit";
-import { requireAdmin } from "@/lib/session";
+import { notMine, requireClubAdmin } from "@/lib/admin-auth";
 import { startTournament } from "@/lib/tournament";
 import { assertSameOrigin } from "@/lib/csrf";
 
@@ -9,12 +9,14 @@ export async function POST(
 ) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
-  const denied = await requireAdmin();
-  if (denied) return denied;
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
   const { id } = await context.params;
+  const other = await notMine(ctx, "tournament", id);
+  if (other) return other;
   try {
     const tournament = await startTournament(id);
-    await logAdmin("Start tournament", tournament?.title ?? id);
+    await logAdmin("Start tournament", tournament?.title ?? id, ctx.clubId);
     return Response.json({ tournament });
   } catch (error) {
     return Response.json(

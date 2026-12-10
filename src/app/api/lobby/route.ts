@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CLUB_ID,
   getBbjp,
   getOverview,
   listMyTournamentIds,
@@ -12,13 +13,18 @@ import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { loginNameFor } from "@/lib/accounts";
 
 export async function GET() {
-  const overview = await getOverview();
-  const tables = (await listPublicTables()).filter((t) => t.status === "open");
-  const tournaments = (await listTournaments()).filter((t) =>
+  const playerId = await getPlayerId();
+  // the lobby shows the player's own club (Shark Club for visitors)
+  const [mine] = playerId
+    ? await sql<{ club_id: string }>("select club_id from members where id = $1 and status <> 'removed'", [playerId])
+    : [];
+  const clubId = mine?.club_id ?? DEFAULT_CLUB_ID;
+  const overview = await getOverview(clubId);
+  const tables = (await listPublicTables(clubId)).filter((t) => t.status === "open");
+  const tournaments = (await listTournaments(clubId)).filter((t) =>
     ["scheduled", "running"].includes(t.status),
   );
-  const bbjp = await getBbjp();
-  const playerId = await getPlayerId();
+  const bbjp = await getBbjp(clubId);
   let me = null;
   let myTournamentIds: string[] = [];
   let leaving = 0;
