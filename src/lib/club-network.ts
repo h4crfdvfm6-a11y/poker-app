@@ -23,6 +23,8 @@ export type MyClub = {
   chips: string;
   hasLogo: boolean;
   isSharkClub: boolean;
+  /** paused by the app owners: can't play there until it's restored */
+  paused: boolean;
 };
 
 export async function accountOf(memberId: string): Promise<string | null> {
@@ -42,11 +44,12 @@ export async function myClubs(accountId: string): Promise<MyClub[]> {
     role: string;
     chip_balance: string;
     has_logo: boolean;
+    status: string;
   }>(
     `select m.id as member_id, c.id as club_id, c.name, c.invite_code, m.role, m.chip_balance,
-            (c.logo is not null) as has_logo
+            (c.logo is not null) as has_logo, c.status
      from members m join clubs c on c.id = m.club_id
-     where m.account_id = $1 and m.status <> 'removed' and c.status = 'active'
+     where m.account_id = $1 and m.status <> 'removed' and c.status in ('active', 'suspended')
      order by (c.id = $2) desc, m.created_at asc`,
     [accountId, DEFAULT_CLUB_ID],
   );
@@ -60,13 +63,16 @@ export async function myClubs(accountId: string): Promise<MyClub[]> {
     chips: r.chip_balance,
     hasLogo: Boolean(r.has_logo),
     isSharkClub: r.club_id === DEFAULT_CLUB_ID,
+    paused: r.status === "suspended",
   }));
 }
 
 /** The member to play as after switching club — only one of this login's own clubs. */
 export async function memberForSwitch(accountId: string, memberId: string) {
   const mine = await myClubs(accountId);
-  if (!mine.some((c) => c.memberId === memberId)) throw new Error("That isn't one of your clubs");
+  const club = mine.find((c) => c.memberId === memberId);
+  if (!club) throw new Error("That isn't one of your clubs");
+  if (club.paused) throw new Error("This club is paused by the Shark Club team");
   return memberId;
 }
 
@@ -286,7 +292,7 @@ export async function answerJoinRequest(requestId: string, accept: boolean, club
 /** The club's logo as bytes, or null. */
 export async function clubLogo(clubId: string) {
   const [row] = await sql<{ logo: string | null }>(
-    "select logo from clubs where id = $1 and status = 'active'",
+    "select logo from clubs where id = $1 and status in ('active', 'suspended')",
     [clubId],
   );
   const m = row?.logo?.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);

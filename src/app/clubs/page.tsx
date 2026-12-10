@@ -15,9 +15,10 @@ type MyClub = {
   chips: string;
   hasLogo: boolean;
   isSharkClub: boolean;
+  paused?: boolean;
 };
 type Waiting = { id: string; club_name: string; status: string; created_at: string };
-type Data = { current: string; clubs: MyClub[]; joins: Waiting[]; applications: Waiting[] };
+type Data = { current: string; clubs: MyClub[]; joins: Waiting[]; applications: Waiting[]; reasons?: string[] };
 
 const ROLE: Record<string, string> = { owner: "Owner", manager: "Manager", admin: "Admin" };
 
@@ -75,6 +76,9 @@ export default function ClubsPage() {
   const [clubName, setClubName] = useState("");
   const [logo, setLogo] = useState("");
   const [about, setAbout] = useState("");
+  const [reportClub, setReportClub] = useState("");
+  const [reportReason, setReportReason] = useState("");
+  const [reportNote, setReportNote] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/me/clubs", { cache: "no-store" });
@@ -150,7 +154,18 @@ export default function ClubsPage() {
     await load();
   }
 
+  async function report(e: FormEvent) {
+    e.preventDefault();
+    const out = await post({ action: "report", memberId: reportClub, reason: reportReason, note: reportNote });
+    if (!out) return;
+    setReportClub("");
+    setReportReason("");
+    setReportNote("");
+    setNote("Thanks. Your report went to the Shark Club team.");
+  }
+
   const waitingApp = data?.applications.find((a) => a.status === "pending");
+  const otherClubs = data?.clubs.filter((c) => !c.isSharkClub) ?? [];
 
   return (
     <>
@@ -181,7 +196,7 @@ export default function ClubsPage() {
                 <button
                   key={c.memberId}
                   type="button"
-                  disabled={busy}
+                  disabled={busy || c.paused}
                   onClick={() => void open(c)}
                   className={`panel flex items-center gap-3 p-3 text-left ${c.memberId === data.current ? "!border-[var(--gold)]" : ""}`}
                 >
@@ -189,7 +204,7 @@ export default function ClubsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{c.name}</span>
                     <span className="block text-xs text-[var(--muted)]">
-                      {[c.clubCode ? `Club ID ${c.clubCode}` : "", ROLE[c.role] ?? "", c.memberId === data.current ? "You're here" : ""]
+                      {[c.clubCode ? `Club ID ${c.clubCode}` : "", ROLE[c.role] ?? "", c.paused ? "Paused by Shark Club" : "", c.memberId === data.current ? "You're here" : ""]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
@@ -293,6 +308,62 @@ export default function ClubsPage() {
                 </>
               )}
             </form>
+
+            {otherClubs.length ? (
+              <form onSubmit={report} className="panel mt-5 grid gap-3 p-4">
+                <h2 className="brand text-xl">Report a club</h2>
+                <p className="text-sm text-[var(--muted)]">
+                  Something wrong in a club, like selling chips for real money? Tell the Shark Club team.
+                </p>
+                <div>
+                  <label className="label" htmlFor="report-club">Club</label>
+                  <select
+                    id="report-club"
+                    className="field"
+                    value={reportClub}
+                    onChange={(e) => setReportClub(e.target.value)}
+                    required
+                  >
+                    <option value="">Choose a club…</option>
+                    {otherClubs.map((c) => (
+                      <option key={c.memberId} value={c.memberId}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="report-reason">Why?</label>
+                  <select
+                    id="report-reason"
+                    className="field"
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    required
+                  >
+                    <option value="">Choose a reason…</option>
+                    {(data.reasons ?? []).map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="report-note">What happened? (optional)</label>
+                  <input
+                    id="report-note"
+                    className="field"
+                    value={reportNote}
+                    onChange={(e) => setReportNote(e.target.value)}
+                    maxLength={300}
+                  />
+                </div>
+                <button className="btn btn-ghost" type="submit" disabled={busy}>
+                  Send report
+                </button>
+              </form>
+            ) : null}
           </>
         )}
       </main>

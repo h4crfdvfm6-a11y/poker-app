@@ -11,6 +11,7 @@ import { sql } from "@/lib/db";
 import { after } from "next/server";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { loginNameFor } from "@/lib/accounts";
+import { clubIsPaused } from "@/lib/safety";
 
 export async function GET() {
   const playerId = await getPlayerId();
@@ -20,10 +21,12 @@ export async function GET() {
     : [];
   const clubId = mine?.club_id ?? DEFAULT_CLUB_ID;
   const overview = await getOverview(clubId);
-  const tables = (await listPublicTables(clubId)).filter((t) => t.status === "open");
-  const tournaments = (await listTournaments(clubId)).filter((t) =>
-    ["scheduled", "running"].includes(t.status),
-  );
+  // a club the app owners paused shows no games
+  const paused = clubId !== DEFAULT_CLUB_ID && (await clubIsPaused(clubId));
+  const tables = paused ? [] : (await listPublicTables(clubId)).filter((t) => t.status === "open");
+  const tournaments = paused
+    ? []
+    : (await listTournaments(clubId)).filter((t) => ["scheduled", "running"].includes(t.status));
   const bbjp = await getBbjp(clubId);
   let me = null;
   let myTournamentIds: string[] = [];
@@ -50,6 +53,7 @@ export async function GET() {
       id: clubId,
       name: clubId === DEFAULT_CLUB_ID ? "Shark Club" : overview.club.name,
       isSharkClub: clubId === DEFAULT_CLUB_ID,
+      paused,
       hasLogo: clubId !== DEFAULT_CLUB_ID && (await sql("select 1 from clubs where id = $1 and logo is not null", [clubId])).length > 0,
       // Invite is typed by the player — do not publish it on the anonymous lobby.
     },

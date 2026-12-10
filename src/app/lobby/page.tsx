@@ -14,7 +14,7 @@ type LobbyData = {
   leaving?: number;
   tournaments?: LobbyTournament[];
   myTournamentIds?: string[];
-  club: { name: string; invite_code?: string; id?: string; isSharkClub?: boolean; hasLogo?: boolean };
+  club: { name: string; invite_code?: string; id?: string; isSharkClub?: boolean; hasLogo?: boolean; paused?: boolean };
   tables: Array<{
     id: string;
     title: string;
@@ -132,6 +132,12 @@ export default function LobbyPage() {
           ) : null}
           <span className="brand text-lg text-[var(--gold)]">{data.club.name}</span>
         </div>
+      ) : null}
+      {data.club.paused ? (
+        <p className="panel mb-4 p-3 text-sm text-[#ffb4b6]">
+          This club is paused by the Shark Club team, so there are no games here for now. Tap My clubs to play in
+          another club.
+        </p>
       ) : null}
 
       {/* owner: "Free play" in gold, right side, just above the jackpot board */}
