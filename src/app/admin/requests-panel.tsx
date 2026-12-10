@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { gbp } from "@/lib/money";
 
-/** The club's owners: each picks their name on their own phone. */
-const OWNERS = ["Kris", "Mikey", "Chelsie"];
 const OWNER_KEY = "sc_owner";
 
 type Req = {
@@ -50,6 +48,8 @@ export function RequestsPanel() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [owner, setOwner] = useState("");
+  /** names to pick from: Shark Club's owners, or just your own name in another club */
+  const [owners, setOwners] = useState<string[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [publicKey, setPublicKey] = useState("");
   const [myEndpoint, setMyEndpoint] = useState<string | null>(null);
@@ -69,6 +69,10 @@ export function RequestsPanel() {
     if (!res.ok) return;
     setDevices(json.devices ?? []);
     setPublicKey(json.publicKey ?? "");
+    const names: string[] = Array.isArray(json.owners) ? json.owners.filter(Boolean) : [];
+    setOwners(names);
+    // a club owner / manager is named by their login: nothing to choose
+    if (names.length === 1) setOwner(names[0]!);
   }, []);
 
   useEffect(() => {
@@ -265,7 +269,7 @@ export function RequestsPanel() {
           <label className="label" htmlFor="owner-name">This phone belongs to</label>
           <select id="owner-name" className="field" value={owner} onChange={(e) => pickOwner(e.target.value)}>
             <option value="">Choose your name…</option>
-            {OWNERS.map((o) => (
+            {owners.map((o) => (
               <option key={o} value={o}>
                 {o}
               </option>

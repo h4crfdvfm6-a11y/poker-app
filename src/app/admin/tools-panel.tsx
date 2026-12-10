@@ -38,6 +38,8 @@ type ToolsData = {
     tournaments: Array<{ id: string; title: string; level: number; paused: boolean }>;
   };
   audit: Array<{ id: string; action: string; detail: string; created_at: string }>;
+  /** only the app owners (admin PIN) can reset Shark Club */
+  canReset?: boolean;
 };
 
 function money(v: number) {
@@ -279,6 +281,7 @@ export function ToolsPanel() {
         </div>
       </div>
 
+      {data?.canReset ? (
       <div className="panel grid gap-3 p-4">
         <h2 className="brand text-xl">Reset club for a test</h2>
         <p className="text-sm text-[var(--muted)]">
@@ -308,6 +311,7 @@ export function ToolsPanel() {
           Reset club
         </button>
       </div>
+      ) : null}
 
       <div className="panel grid gap-2 p-4">
         <h2 className="brand text-xl">Admin log</h2>
