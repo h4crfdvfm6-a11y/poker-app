@@ -3,15 +3,11 @@ import { freeEmojis, listReactions, postReaction } from "@/lib/reactions";
 import { getPlayerId } from "@/lib/session";
 import { sql } from "@/lib/db";
 import { getMemberCosmetics } from "@/lib/shop";
-import { blockedIds } from "@/lib/safety";
 import type { Reaction } from "@/lib/reactions";
 
-/** Reactions for this viewer: none from players they blocked, and no member ids. */
-async function forViewer(list: Reaction[], viewerId: string | null) {
-  const hidden = viewerId && list.length ? await blockedIds(viewerId) : new Set<string>();
-  return list
-    .filter((r) => !hidden.has(r.memberId))
-    .map(({ memberId: _memberId, ...rest }) => rest);
+/** Reactions for phones: no member ids. */
+function forViewer(list: Reaction[]) {
+  return list.map(({ memberId: _memberId, ...rest }) => rest);
 }
 
 export async function GET(
@@ -28,7 +24,7 @@ export async function GET(
     return Response.json({ reactions: [], emojis: freeEmojis() });
   }
   return Response.json({
-    reactions: await forViewer(listReactions(id), await getPlayerId()),
+    reactions: forViewer(listReactions(id)),
     emojis: freeEmojis(),
   });
 }
@@ -75,7 +71,7 @@ export async function POST(
     const { memberId: _memberId, ...mine } = reaction;
     return Response.json({
       reaction: mine,
-      reactions: await forViewer(listReactions(id), playerId),
+      reactions: forViewer(listReactions(id)),
       emojis: allowFire ? [...freeEmojis(), "💥", "🚀", "🫠", "👀"] : freeEmojis(),
     });
   } catch (error) {
