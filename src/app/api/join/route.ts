@@ -42,13 +42,20 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const { member, loginError } = await joinWithLogin({
+    const { member, loginError, pendingClub } = await joinWithLogin({
       inviteCode: body.inviteCode,
       displayName: body.displayName,
       username: body.username,
       password: body.password,
     });
     await clearInviteGuessFailures(request, gate.identity);
+    // another club's club ID: the request waits for that club's owner
+    if (!member) {
+      return Response.json(
+        { pending: pendingClub },
+        { headers: withThrottleCookie(undefined, gate.setCookie) },
+      );
+    }
     await setPlayerSession(member.id);
     return Response.json(
       { member, loginError },

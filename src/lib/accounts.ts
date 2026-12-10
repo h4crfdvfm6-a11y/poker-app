@@ -86,15 +86,43 @@ export async function createLoginForMember(memberId: string, username: string, p
   });
 }
 
-/** New player: join the club with the invite code and make their login at the same time. */
+/**
+ * New player: make their login and join a club at the same time. Shark Club's
+ * invite lets you straight in; another club's club ID sends that club a request
+ * to join (you can log in once its owner lets you in).
+ */
 export async function joinWithLogin(input: {
   inviteCode: string;
   displayName: string;
   username: string;
   password: string;
-}) {
+}): Promise<
+  | { member: Awaited<ReturnType<typeof joinByInvite>>; loginError: string | null; pendingClub?: undefined }
+  | { member: null; loginError: null; pendingClub: string }
+> {
   const u = cleanInput(input.username, input.password);
   if (await usernameTaken(u)) throw new Error("That username is taken");
+  const name = input.displayName.trim().slice(0, 40);
+  const [other] = await sql<{ id: string; name: string }>(
+    "select id, name from clubs where upper(invite_code) = upper($1) and id <> $2 and status = 'active'",
+    [input.inviteCode.trim(), DEFAULT_CLUB_ID],
+  );
+  if (other) {
+    if (name.length < 2) throw new Error("Name at the table: at least 2 letters");
+    const hash = await hashPassword(input.password);
+    await withTransaction(async (q) => {
+      const accountId = id("acc");
+      await q(
+        "insert into accounts (id, username, username_key, password_hash) values ($1, $2, $3, $4)",
+        [accountId, u, u.toLowerCase(), hash],
+      );
+      await q(
+        "insert into club_join_requests (id, club_id, account_id, display_name) values ($1, $2, $3, $4)",
+        [id("cjr"), other.id, accountId, name],
+      );
+    });
+    return { member: null, loginError: null, pendingClub: other.name };
+  }
   const member = await joinByInvite(input.inviteCode, input.displayName);
   try {
     await createLoginForMember(member.id, u, input.password);
@@ -107,10 +135,11 @@ export async function joinWithLogin(input: {
 }
 
 /**
- * Check a username + password. Returns the member to sign in as (stage 1: their
- * Shark Club membership), or null when the details are wrong.
+ * Check a username + password. Returns the member to sign in as (their Shark
+ * Club membership first), "pending" when the login is right but no club has let
+ * them in yet, or null when the details are wrong.
  */
-export async function checkLogin(username: string, password: string): Promise<string | null> {
+export async function checkLogin(username: string, password: string): Promise<string | "pending" | null> {
   const u = username.trim().toLowerCase();
   const [acc] = await sql<{ id: string; password_hash: string }>(
     "select id, password_hash from accounts where username_key = $1",
@@ -128,7 +157,13 @@ export async function checkLogin(username: string, password: string): Promise<st
      order by (club_id = $2) desc, created_at asc`,
     [acc.id, DEFAULT_CLUB_ID],
   );
-  if (!members[0]) return null;
+  if (!members[0]) {
+    const waiting = await sql(
+      "select 1 from club_join_requests where account_id = $1 and status = 'pending' limit 1",
+      [acc.id],
+    );
+    return waiting.length ? "pending" : null;
+  }
   await sql("update accounts set last_login_at = now() where id = $1", [acc.id]);
   return members[0].id;
 }

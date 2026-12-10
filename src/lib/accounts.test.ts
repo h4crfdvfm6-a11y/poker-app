@@ -34,10 +34,10 @@ void test("join with a login, log in, old players set a login", { timeout: 120_0
     password: "password-one",
   });
   assert.equal(joined.loginError, null);
-  assert.equal(await acc.checkLogin("krisp", "password-one"), joined.member.id); // any case
+  assert.equal(await acc.checkLogin("krisp", "password-one"), joined.member!.id); // any case
   assert.equal(await acc.checkLogin("KrisP", "wrong-pass"), null);
   assert.equal(await acc.checkLogin("nobody", "password-one"), null);
-  assert.equal(await acc.loginNameFor(joined.member.id), "KrisP");
+  assert.equal(await acc.loginNameFor(joined.member!.id), "KrisP");
 
   // the same username can't be used twice
   await assert.rejects(

@@ -38,6 +38,12 @@ export async function POST(request: Request) {
   }
 
   const memberId = await checkLogin(username, password);
+  if (memberId === "pending") {
+    return Response.json(
+      { error: "Your club hasn't let you in yet — try again once the owner accepts you" },
+      { status: 403, headers: withThrottleCookie(undefined, who.setCookie) },
+    );
+  }
   if (!memberId) {
     const results = await Promise.all([
       recordThrottleFailure(keys.global, GLOBAL_MAX),
