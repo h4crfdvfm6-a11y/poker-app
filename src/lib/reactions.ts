@@ -3,7 +3,7 @@
 export type Reaction = {
   id: string;
   tableId: string;
-  /** who sent it: used to hide reactions from players you blocked (never sent to phones) */
+  /** who sent it (for the cooldown; never sent to phones) */
   memberId: string;
   seat: number;
   emoji: string;

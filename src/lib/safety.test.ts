@@ -4,7 +4,7 @@ import test from "node:test";
 // Each test file runs in its own Node worker. Never use a deployment database.
 process.env.DATABASE_URL = "";
 
-void test("block, report, and pause a club", { timeout: 120_000 }, async (t) => {
+void test("report a player or a club, and pause a club", { timeout: 120_000 }, async (t) => {
   const { sql, closeDatabase } = await import("./db");
   t.after(closeDatabase);
   const club = await import("./club");
@@ -37,14 +37,10 @@ void test("block, report, and pause a club", { timeout: 120_000 }, async (t) => 
   await sitAtTable(table.id, krisRR.memberId, 0, 200);
   await sitAtTable(table.id, mikeyRR.memberId, 1, 200);
 
-  // Mikey sees Kris at the table and blocks him
+  // Mikey sees Kris at the table (bots and himself not listed)
   const seen = await safety.playersAtTable(table.id, mikeyRR.memberId);
   assert.deepEqual(seen.map((p) => p.name), ["Kris"]);
-  const target = await safety.seatMember(table.id, 0, mikeyRR.memberId);
-  await safety.blockPlayer(mikeyRR.memberId, target.member_id);
-  assert.ok((await safety.blockedIds(mikeyRR.memberId)).has(krisRR.memberId));
-  assert.equal((await safety.playersAtTable(table.id, mikeyRR.memberId))[0]!.blocked, true);
-  await assert.rejects(safety.blockPlayer(mikeyRR.memberId, mikeyRR.memberId), /yourself/);
+  assert.equal((await safety.seatMember(table.id, 0, mikeyRR.memberId)).member_id, krisRR.memberId);
 
   // reports: a bad reason is refused, the same report twice is refused
   await assert.rejects(
@@ -92,7 +88,4 @@ void test("block, report, and pause a club", { timeout: 120_000 }, async (t) => 
   await safety.setClubSuspended(rr.id, false);
   assert.equal(await safety.clubIsPaused(rr.id), false);
   assert.equal(await net.memberForSwitch(mikeyAcc, mikeyRR.memberId), mikeyRR.memberId);
-
-  await safety.unblockPlayer(mikeyRR.memberId, krisRR.memberId);
-  assert.equal((await safety.myBlocks(mikeyRR.memberId)).length, 0);
 });
