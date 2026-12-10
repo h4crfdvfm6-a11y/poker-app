@@ -22,6 +22,7 @@ import { LOGO_NAME_SRC } from "../../brand-mark";
 import { FeltPicker, RoomPicker } from "../../felt-choice";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
 import { AvatarPicker, DeckPicker, FacePicker } from "./looks-menu";
+import { PlayersSafety } from "./safety-menu";
 import "./table-skin.css";
 import "./table-inputs.css";
 import {
@@ -1907,6 +1908,7 @@ export default function TablePage() {
               <option value="room">Tables &amp; backgrounds</option>
               <option value="cards">Cards</option>
               <option value="sound">Sound</option>
+              <option value="players">Players: report &amp; block</option>
               <option value="log">Hand log</option>
             </select>
             {notice ? (
@@ -2208,6 +2210,12 @@ export default function TablePage() {
                     Test sound
                   </button>
                 </div>
+              </>
+            ) : null}
+            {menuSection === "players" ? (
+              <>
+                <h3>Players</h3>
+                {isDemo ? <p>Join a live table to report or block a player.</p> : <PlayersSafety tableId={tableId} />}
               </>
             ) : null}
             {menuSection === "log" ? (
