@@ -1085,10 +1085,11 @@ export default function TablePage() {
     reactions.find((r) => r.seat === seatNo);
 
   const foldAction = view.actions.find((a) => a.type === "fold");
-  const passiveAction =
-    view.actions.find((a) => a.type === "check") ||
-    view.actions.find((a) => a.type === "call");
+  const checkAction = view.actions.find((a) => a.type === "check");
+  const callAction = view.actions.find((a) => a.type === "call");
   const allinAction = view.actions.find((a) => a.type === "allin");
+  // no slider (All-in or Fold, Cucurucho, short stack): the 4th button is the one bet allowed
+  const fixedBet = view.sizing ? undefined : (allinAction ?? view.actions.find((a) => a.type === "bet"));
   const sizing = view.sizing;
   const raiseValue = sizing
     ? Math.min(sizing.max, Math.max(sizing.min, Number(raiseTo || sizing.min)))
@@ -1804,53 +1805,95 @@ export default function TablePage() {
                   FOLD
                 </button>
               )}
+              {/* no separate ALL-IN button (owner: too easy to hit by mistake);
+                  FOLD | CHECK | CALL | RAISE. All-in = raise to the max, or the
+                  RAISE button becomes ALL-IN when that's the only bet left. */}
               {preEligible ? (
-                // not your turn yet: tick CHECK (nothing to call) or CALL the amount shown
+                // not your turn yet: tick CHECK only (never folds)
                 <button
                   type="button"
                   className="cs-action call"
-                  style={preTicked(toCall > 0 ? "call" : "check") ? PRE_ON : undefined}
-                  onClick={() => togglePre(toCall > 0 ? "call" : "check")}
+                  style={preTicked("check") ? PRE_ON : undefined}
+                  disabled={toCall > 0}
+                  onClick={() => togglePre("check")}
                 >
-                  {preTicked(toCall > 0 ? "call" : "check") ? "☑" : "☐"}{" "}
-                  {toCall > 0 ? `CALL ${fmt(Math.min(toCall, me?.stack ?? toCall))}` : "CHECK"}
+                  {preTicked("check") ? "☑" : "☐"} CHECK
                 </button>
               ) : (
                 <button
                   type="button"
                   className="cs-action call"
-                  disabled={busy || !myTurn || !passiveAction}
-                  onClick={() =>
-                    passiveAction && act(passiveAction.type, passiveAction.amount)
-                  }
+                  disabled={busy || !myTurn || !checkAction}
+                  onClick={() => act("check")}
                 >
-                  {passiveAction?.type === "call"
-                    ? `CALL ${fmt(passiveAction.amount ?? toCall)}`
-                    : "CHECK"}
+                  CHECK
                 </button>
               )}
-              <button
-                type="button"
-                className="cs-action raise"
-                disabled={busy || !myTurn || !sizing}
-                onClick={() => sizing && act(sizing.kind, raiseValue)}
-              >
-                {sizing?.kind === "bet" ? "BET" : "RAISE TO"}
-                {sizing && myTurn ? (
-                  <>
-                    <br />
-                    {fmt(raiseValue)}
-                  </>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                className="cs-action allin"
-                disabled={busy || !myTurn || !allinAction}
-                onClick={() => allinAction && act("allin", allinAction.amount)}
-              >
-                ALL-IN
-              </button>
+              {preEligible ? (
+                // not your turn yet: tick CALL the amount shown
+                <button
+                  type="button"
+                  className="cs-action call"
+                  style={preTicked("call") ? PRE_ON : undefined}
+                  disabled={toCall <= 0}
+                  onClick={() => togglePre("call")}
+                >
+                  {preTicked("call") ? "☑" : "☐"} CALL
+                  {toCall > 0 ? (
+                    <>
+                      <br />
+                      {fmt(Math.min(toCall, me?.stack ?? toCall))}
+                    </>
+                  ) : null}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cs-action call"
+                  disabled={busy || !myTurn || !callAction}
+                  onClick={() => callAction && act("call", callAction.amount)}
+                >
+                  CALL
+                  {callAction ? (
+                    <>
+                      <br />
+                      {fmt(callAction.amount ?? toCall)}
+                    </>
+                  ) : null}
+                </button>
+              )}
+              {myTurn && fixedBet ? (
+                // the only bet left: all-in (short stack, All-in or Fold) or Cucurucho's pot bet
+                <button
+                  type="button"
+                  className={`cs-action ${fixedBet.type === "allin" ? "allin" : "raise"}`}
+                  disabled={busy}
+                  onClick={() => act(fixedBet.type, fixedBet.amount)}
+                >
+                  {fixedBet.type === "allin" ? "ALL-IN" : "BET"}
+                  {fixedBet.amount ? (
+                    <>
+                      <br />
+                      {fmt(fixedBet.amount)}
+                    </>
+                  ) : null}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cs-action raise"
+                  disabled={busy || !myTurn || !sizing}
+                  onClick={() => sizing && act(sizing.kind, raiseValue)}
+                >
+                  {sizing?.kind === "bet" ? "BET" : "RAISE TO"}
+                  {sizing && myTurn ? (
+                    <>
+                      <br />
+                      {fmt(raiseValue)}
+                    </>
+                  ) : null}
+                </button>
+              )}
             </div>
           )}
         </div>
