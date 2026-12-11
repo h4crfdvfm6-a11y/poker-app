@@ -1,5 +1,6 @@
 import { actionClock, enforceActionTimeout } from "@/lib/action-timeout";
 import { applyShownCards } from "@/lib/hand-shows";
+import { orderHands } from "@/lib/poker/hand-order";
 import { markSeen, processPendingLeaves, recentLeave } from "@/lib/seat-presence";
 import { straddleView } from "@/lib/straddle-settings";
 import { getTableView } from "@/lib/table-play";
@@ -24,9 +25,12 @@ export async function GET(
     await processPendingLeaves(id).catch(() => undefined);
     // test mode: bots keep the table full and free a seat for anyone joining
     await manageTestBots(id, playerId).catch(() => undefined);
-    const view = await getTableView(id, playerId, {
-      advance: admin || (TEST_BOTS && Boolean(playerId)),
-    });
+    // Omaha hands are shown sorted high to low, for everyone
+    const view = orderHands(
+      await getTableView(id, playerId, {
+        advance: admin || (TEST_BOTS && Boolean(playerId)),
+      }),
+    );
     // cards players chose to show after the hand
     await applyShownCards(id, view.hand as Parameters<typeof applyShownCards>[1], view.meSeat).catch(
       () => undefined,

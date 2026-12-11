@@ -5,6 +5,7 @@ import { isRemoved } from "@/lib/admin-actions";
 import { getPlayerId } from "@/lib/session";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
+import { orderHands } from "@/lib/poker/hand-order";
 
 export async function POST(
   request: Request,
@@ -49,7 +50,7 @@ export async function POST(
     // a hand being played: you take the seat now and are dealt in from the next hand
     const view = await sitDown(id, playerId, seatNo, Number(body.buyIn ?? 0));
     await markSeen(id, playerId).catch(() => undefined);
-    return Response.json(view);
+    return Response.json(orderHands(view));
   } catch (error) {
     let message = error instanceof Error ? error.message : "Failed";
     if (message === "Not enough club chips" && (await chipsOnOtherTable(playerId, id).catch(() => false))) {
