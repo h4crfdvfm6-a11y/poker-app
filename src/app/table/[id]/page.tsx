@@ -1793,7 +1793,7 @@ export default function TablePage() {
                   onClick={() => togglePre("checkfold")}
                 >
                   {preTicked("checkfold") ? "☑" : "☐"} CHECK
-                  <br />/ FOLD
+                  <br />FOLD
                 </button>
               ) : (
                 <button
