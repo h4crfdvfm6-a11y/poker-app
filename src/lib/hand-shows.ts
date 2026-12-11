@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { serializeCards, type EngineState } from "./poker/engine";
+import { sortHoleIds } from "./poker/hand-order";
 
 /**
  * After a hand, a player can choose which of their cards to show the table
@@ -118,7 +119,7 @@ export async function applyShownCards(tableId: string, hand: ViewHand, mySeat: n
     const s = hand.seats.find((x) => x.seat === seatNo);
     const real = state.seats.find((x) => x.seat === seatNo);
     if (!s || !real) continue;
-    const all = serializeCards(real.hole);
+    const all = sortHoleIds(serializeCards(real.hole));
     s.hole = all.map((c, i) => (picked.includes(c) ? c : (s.hole[i] ?? "xx")));
   }
 }
