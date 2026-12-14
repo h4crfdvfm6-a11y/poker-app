@@ -176,7 +176,10 @@ export default function LobbyPage() {
           ‹
         </Link>
         <h1>Club</h1>
-        <span />
+        {/* always a way in for the owners: the PIN sign-in, or Club Admin once signed in */}
+        <Link href={canAdmin ? "/admin/club" : "/admin"} className="hub-back" aria-label="Admin" style={{ fontSize: "1.3rem" }}>
+          ⚙️
+        </Link>
       </header>
 
       <div className="hub-body">
