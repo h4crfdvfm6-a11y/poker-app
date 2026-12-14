@@ -28,7 +28,9 @@
   display: grid;
   grid-template-columns: 3rem 1fr 3rem;
   align-items: center;
-  height: 3.4rem;
+  /* Home Screen app on iPhone: keep the bar below the clock and battery */
+  height: calc(3.4rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
   background: var(--hub-top);
   border-bottom: 1px solid var(--hub-line);
 }
@@ -209,13 +211,17 @@
   font-size: 1.05rem;
 }
 .hub-tag {
-  writing-mode: vertical-rl;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.04em;
   color: #fff;
+}
+.hub-tag > span {
+  writing-mode: vertical-rl;
 }
 .hub-tag.NLH { background: #1d8a5b; }
 .hub-tag.PLO { background: #2856c8; }
