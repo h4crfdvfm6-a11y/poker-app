@@ -52,6 +52,7 @@ import {
   tournamentRebuyView,
 } from "./tournament-rebuy";
 import { cardId } from "./poker/cards";
+import { recordHandFees } from "./club-fees";
 import {
   getTournamentByTable,
   markBustedPlayers,
@@ -459,6 +460,7 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
   const rake = state.result.rake || 0;
   const bbjpFee = state.result.bbjpFee || 0;
   const clubId = await tableClubId(tableId);
+  await recordHandFees(tableId, clubId, state);
   if (rake > 0) {
     await sql(
       `update club_rake set total_rake = total_rake + $1, updated_at = now() where club_id = $2`,
