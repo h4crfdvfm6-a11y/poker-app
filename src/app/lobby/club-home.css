@@ -1,0 +1,332 @@
+/* Club home page (the lobby): ClubGG-style layout, Shark Club navy + gold. */
+.ch {
+  padding-bottom: 6.5rem;
+}
+.ch-head {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 0.8rem;
+  align-items: start;
+}
+.ch-logo {
+  position: relative;
+  width: 4.6rem;
+  height: 4.6rem;
+  border-radius: 0.8rem;
+  background: #060d22;
+  border: 1px solid var(--hub-line);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.ch-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ch-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 185, 73, 0.5);
+  color: var(--hub-gold);
+  background: rgba(233, 185, 73, 0.08);
+}
+.ch-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+  word-break: break-word;
+}
+.ch-id {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--hub-muted);
+  background: var(--hub-card2);
+  border-radius: 0.4rem;
+  padding: 0.1rem 0.45rem;
+}
+.ch-count {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--hub-muted);
+}
+.ch-count b {
+  color: var(--hub-text);
+}
+.ch-wallet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--hub-card2);
+  border: 1px solid var(--hub-line);
+  font-size: 0.95rem;
+}
+.ch-coin {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe7a3, #e9b949 55%, #9c7420);
+  border: 2px dashed rgba(255, 255, 255, 0.55);
+  flex: none;
+}
+.ch-notice-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--hub-muted);
+}
+.ch-edit {
+  border: 0;
+  background: var(--hub-gold);
+  color: #1b1405;
+  border-radius: 50%;
+  width: 1.4rem;
+  height: 1.4rem;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.ch-notice {
+  white-space: pre-wrap;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  min-height: 3rem;
+}
+.ch-notice textarea {
+  width: 100%;
+  min-height: 6rem;
+  background: #060d22;
+  color: var(--hub-text);
+  border: 1px solid var(--hub-line);
+  border-radius: 0.6rem;
+  padding: 0.6rem;
+  font-size: 16px;
+}
+.ch-btn {
+  border: 0;
+  border-radius: 0.6rem;
+  padding: 0.55rem 1rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  background: var(--hub-gold);
+  color: #1b1405;
+}
+.ch-btn.ghost {
+  background: var(--hub-card2);
+  color: var(--hub-text);
+  border: 1px solid var(--hub-line);
+}
+.ch-tabs {
+  display: flex;
+  gap: 0.2rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--hub-line);
+}
+.ch-tabs button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--hub-muted);
+  padding: 0.6rem 0.75rem;
+  font-size: 1rem;
+  border-bottom: 3px solid transparent;
+}
+.ch-tabs button.on {
+  color: var(--hub-text);
+  font-weight: 700;
+  border-bottom-color: var(--hub-gold);
+}
+.ch-filters {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  font-size: 0.9rem;
+  color: var(--hub-text);
+}
+.ch-filters label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.ch-filters input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--hub-gold);
+}
+.ch-create {
+  display: block;
+  text-align: center;
+  padding: 0.85rem;
+  border: 1.5px solid var(--hub-gold);
+  border-radius: 0.8rem;
+  color: var(--hub-gold);
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+  background: rgba(233, 185, 73, 0.06);
+}
+/* a table card: seats ring on the left, game tag strip on the right */
+.ch-table {
+  display: grid;
+  grid-template-columns: 4rem 1fr auto 2.1rem;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--hub-card);
+  border: 1px solid var(--hub-line);
+  border-radius: 0.9rem;
+  overflow: hidden;
+  color: var(--hub-text);
+  text-decoration: none;
+  min-height: 5.6rem;
+}
+.ch-ring {
+  margin-left: 0.6rem;
+  width: 3.3rem;
+  height: 3.3rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  background: conic-gradient(var(--hub-gold) var(--fill), #2a3768 0);
+  position: relative;
+}
+.ch-ring::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--hub-card);
+}
+.ch-ring span {
+  position: relative;
+}
+.ch-tmain {
+  min-width: 0;
+  padding: 0.6rem 0;
+}
+.ch-ttitle {
+  font-size: 0.95rem;
+  color: var(--hub-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ch-blinds {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.ch-extra {
+  margin-top: 0.15rem;
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.ch-extra span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.3rem;
+  background: rgba(233, 185, 73, 0.15);
+  color: var(--hub-gold);
+}
+.ch-buyin {
+  text-align: right;
+  font-size: 0.78rem;
+  color: var(--hub-muted);
+  padding-right: 0.2rem;
+}
+.ch-buyin b {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--hub-text);
+  font-weight: 600;
+}
+.ch-table .hub-tag {
+  align-self: stretch;
+}
+/* the admin bar along the bottom */
+.ch-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(0.7rem + env(safe-area-inset-bottom));
+  width: min(30.5rem, calc(100% - 1.4rem));
+  display: grid;
+  grid-template-columns: repeat(5, 1fr) 2.6rem;
+  align-items: center;
+  background: linear-gradient(180deg, #f0c85e, #c9962e);
+  color: #1b1405;
+  border-radius: 1.4rem;
+  padding: 0.45rem 0.3rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+}
+.ch-bar a,
+.ch-bar button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1b1405;
+  text-decoration: none;
+  background: none;
+  border: 0;
+}
+.ch-bar .i {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.ch-badge {
+  position: absolute;
+  top: -0.3rem;
+  right: 0.35rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 0.68rem;
+  display: grid;
+  place-items: center;
+  padding: 0 0.25rem;
+}
+.ch-bar-open {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(0.9rem + env(safe-area-inset-bottom));
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  border: 0;
+  background: linear-gradient(180deg, #f0c85e, #c9962e);
+  color: #1b1405;
+  font-size: 1.3rem;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+}
+.ch-bb {
+  position: relative;
+  aspect-ratio: 944 / 272;
+  background: #10233a;
+  border-radius: 0.7rem;
+  overflow: hidden;
+}
+.ch-bb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
