@@ -140,7 +140,9 @@ export default function ClubDataPage() {
                       </span>
                     </div>
                   </div>
-                  <div className={`hub-tag ${g.tag}`}>{g.tag}</div>
+                  <div className={`hub-tag ${g.tag}`}>
+                    <span>{g.tag}</span>
+                  </div>
                 </div>
               ))}
             </section>

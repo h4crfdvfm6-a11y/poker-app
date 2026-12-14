@@ -419,7 +419,9 @@ export default function LobbyPage() {
                     Buy-in
                     <b>{gbp(t.buyin_min)}</b>
                   </div>
-                  <div className={`hub-tag ${tag}`}>{tag}</div>
+                  <div className={`hub-tag ${tag}`}>
+                    <span>{tag}</span>
+                  </div>
                 </Link>
               );
             })
