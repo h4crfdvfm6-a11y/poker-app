@@ -393,7 +393,8 @@ export default function LobbyPage() {
                 t.bbjp_enabled ? "BAD BEAT" : "",
                 t.squid_enabled ? `SQUID ${t.squid_target || 3}` : "",
                 t.cucurucho_enabled ? `CUCURUCHO ${t.cucurucho_ante_bb || 5}BB` : "",
-                Number(t.rake_percent) > 0 ? `FEE ${Number(t.rake_percent)}%` : "",
+                // the rake is for the owners/managers to see, not the players
+                canAdmin && Number(t.rake_percent) > 0 ? `FEE ${Number(t.rake_percent)}%` : "",
               ].filter(Boolean);
               return (
                 <Link key={t.id} href={`/table/${t.id}`} className="ch-table">
