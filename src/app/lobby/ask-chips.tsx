@@ -128,7 +128,7 @@ export function AdminLink() {
   }, []);
   return (
     <Link
-      href={waiting ? "/admin?tab=requests" : "/admin"}
+      href={waiting ? "/admin?tab=requests" : "/admin/club"}
       className="btn btn-ghost relative !py-2 !text-sm"
       aria-label={waiting ? `Admin, ${waiting} chip requests waiting` : "Admin"}
     >
