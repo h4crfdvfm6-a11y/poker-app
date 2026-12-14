@@ -6,12 +6,13 @@ import {
   listPublicTables,
   listTournaments,
 } from "@/lib/club";
-import { getPlayerId } from "@/lib/session";
+import { getPlayerId, isAdmin } from "@/lib/session";
 import { sql } from "@/lib/db";
 import { after } from "next/server";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
+import { clubNotice, clubPlayerCount, seatedByTable } from "@/lib/club-home";
 
 export async function GET() {
   const playerId = await getPlayerId();
@@ -48,8 +49,18 @@ export async function GET() {
     if (me) me = { ...me, username: await loginNameFor(playerId) };
     myTournamentIds = await listMyTournamentIds(playerId);
   }
+  const seated = await seatedByTable(tables.map((t) => t.id));
+  const role = String((me as { role?: string } | null)?.role ?? "");
+  const canAdmin =
+    (clubId === DEFAULT_CLUB_ID && (await isAdmin())) || role === "owner" || role === "manager";
+  const [codeRow] = await sql<{ invite_code: string }>("select invite_code from clubs where id = $1", [clubId]);
   return Response.json({
+    canAdmin,
     club: {
+      notice: await clubNotice(clubId),
+      players: await clubPlayerCount(clubId),
+      // the club ID players type to join — Shark Club's invite stays private
+      code: clubId === DEFAULT_CLUB_ID ? null : (codeRow?.invite_code ?? null),
       id: clubId,
       name: clubId === DEFAULT_CLUB_ID ? "Shark Club" : overview.club.name,
       isSharkClub: clubId === DEFAULT_CLUB_ID,
@@ -57,7 +68,7 @@ export async function GET() {
       hasLogo: clubId !== DEFAULT_CLUB_ID && (await sql("select 1 from clubs where id = $1 and logo is not null", [clubId])).length > 0,
       // Invite is typed by the player — do not publish it on the anonymous lobby.
     },
-    tables,
+    tables: tables.map((t) => ({ ...t, seated: seated[t.id] ?? 0 })),
     tournaments,
     bbjp: {
       balance: bbjp.balance,
