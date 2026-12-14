@@ -88,6 +88,9 @@ export default function ClubAdminPage() {
             </div>
           </div>
           <nav className="hub-menu">
+            <Link href="/admin/members">
+              <span className="ico">👥</span>Members<span className="go">›</span>
+            </Link>
             <Link href="/admin/data">
               <span className="ico">📊</span>Game Data<span className="go">›</span>
             </Link>

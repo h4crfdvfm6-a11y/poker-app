@@ -445,7 +445,7 @@ export default function LobbyPage() {
               <span className="i">✉️</span>Inbox
               {inbox ? <span className="ch-badge">{inbox}</span> : null}
             </Link>
-            <Link href="/admin">
+            <Link href="/admin/members">
               <span className="i">👥</span>Members
             </Link>
             <Link href="/admin">
