@@ -1,0 +1,16 @@
+import { logAdmin } from "@/lib/admin-audit";
+import { requireClubAdmin } from "@/lib/admin-auth";
+import { setClubNotice } from "@/lib/club-home";
+import { assertSameOrigin } from "@/lib/csrf";
+
+/** The club's owner/managers change the notice on the club home page. { text } */
+export async function POST(request: Request) {
+  const csrf = assertSameOrigin(request);
+  if (csrf) return csrf;
+  const ctx = await requireClubAdmin();
+  if (ctx instanceof Response) return ctx;
+  const body = (await request.json().catch(() => ({}))) as { text?: string };
+  const notice = await setClubNotice(ctx.clubId, String(body.text ?? ""));
+  await logAdmin("Club notice changed", notice.slice(0, 80), ctx.clubId);
+  return Response.json({ notice });
+}
