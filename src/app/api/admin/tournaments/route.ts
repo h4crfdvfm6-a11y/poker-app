@@ -42,6 +42,8 @@ export async function POST(request: Request) {
     payouts?: string | number[] | null;
     /** Bounty Hunters: % of each buy-in that becomes a bounty (50 = progressive knockout) */
     bountyPct?: number;
+    /** repeating Sit & Go: starts when full, then an identical one opens (one table only) */
+    repeats?: boolean;
   };
   const gameType = body.gameType && isGameType(body.gameType) ? body.gameType : "NLH";
   if (isOfc(gameType)) {
@@ -54,6 +56,13 @@ export async function POST(request: Request) {
   const seatCap = Math.min(9, maxSeatsFor(gameType));
   const cap = body.kind === "spin" ? 3 : 200;
   const maxPlayers = Math.max(2, Math.min(cap, Math.floor(Number(body.maxPlayers) || seatCap)));
+  const repeats = Boolean(body.repeats);
+  if (repeats && maxPlayers > seatCap) {
+    return Response.json(
+      { error: `A repeating Sit & Go is one table: ${seatCap} players at most for this game` },
+      { status: 400 },
+    );
+  }
   try {
     const payouts = body.kind === "spin" ? null : readPayoutInput(body.payouts);
     const tournament = await createTournament({
@@ -75,12 +84,15 @@ export async function POST(request: Request) {
     if (bountyPct > 0) {
       await sql("update tournaments set bounty_pct = $2 where id = $1", [tournament.id, bountyPct]);
     }
+    if (repeats) {
+      await sql("update tournaments set repeats = true where id = $1", [tournament.id]);
+    }
     await logAdmin(
       "Create tournament",
-      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}`,
+      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}`,
       ctx.clubId,
     );
-    return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct } });
+    return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct, repeats } });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Failed" },

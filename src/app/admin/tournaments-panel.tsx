@@ -25,6 +25,8 @@ type Tournament = {
   payouts_json?: string | null;
   /** Bounty Hunters: % of each buy-in that is a bounty (0 = normal) */
   bounty_pct?: number;
+  /** repeating Sit & Go: starts when full, then a new one opens */
+  repeats?: boolean;
   results?: Array<{ member_id: string; display_name: string; finish_place: number; prize: string }>;
 };
 
@@ -111,6 +113,7 @@ export function TournamentsPanel() {
     rebuyUntilLevel: "0",
     payouts: "",
     bounty: false,
+    repeats: false,
   });
 
   const load = useCallback(async () => {
@@ -146,6 +149,7 @@ export function TournamentsPanel() {
         rebuyUntilLevel: form.kind === "spin" ? 0 : Number(form.rebuyUntilLevel),
         payouts: form.kind === "spin" ? null : form.payouts,
         bountyPct: form.kind !== "spin" && form.bounty ? 50 : 0,
+        repeats: form.repeats,
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -236,6 +240,19 @@ export function TournamentsPanel() {
           {form.kind === "spin" ? null : field("maxPlayers", "Max players (2–200)")}
           {form.kind === "spin" ? null : field("blindMinutes", "Minutes per blind level")}
         </div>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={form.repeats}
+            onChange={(e) => setForm((s) => ({ ...s, repeats: e.target.checked }))}
+          />
+          <span>
+            <b>Repeat</b> (one table, players only — no bots): it starts by itself as soon as every seat is
+            taken, and a new one just the same opens straight away for the next players. To stop it, cancel
+            the one that is waiting for players.
+          </span>
+        </label>
         {form.kind !== "spin" ? (
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -297,7 +314,8 @@ export function TournamentsPanel() {
                 </div>
                 <p className="text-sm text-[var(--muted)]">
                   {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"}
-                  {Number(t.bounty_pct ?? 0) > 0 ? " · Bounty Hunters" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
+                  {Number(t.bounty_pct ?? 0) > 0 ? " · Bounty Hunters" : ""}
+                  {t.repeats ? " · Repeats" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
                 </p>
                 {!spin ? (
                   <p className="text-sm text-[var(--muted)]">

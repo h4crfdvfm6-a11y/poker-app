@@ -163,8 +163,10 @@ export default function LobbyPage() {
   });
   const tournaments = (data.tournaments ?? []).filter((t) => {
     if (tab === "All") return true;
-    if (tab === "MTT") return (t.kind || "mtt") === "mtt";
-    if (tab === "SNG") return (t.kind || "mtt") !== "mtt";
+    // one table (Sit & Go, Spin & Gold) under SNG; several tables under MTT
+    const oneTable = t.kind === "spin" || t.max_players <= 9;
+    if (tab === "MTT") return !oneTable;
+    if (tab === "SNG") return oneTable;
     return false;
   });
   const logo = club.hasLogo && club.id ? `/api/clubs/${club.id}/logo` : "/banners/app-icon.png";
