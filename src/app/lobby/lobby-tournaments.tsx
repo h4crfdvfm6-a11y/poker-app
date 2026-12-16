@@ -24,6 +24,8 @@ export type LobbyTournament = {
   payouts_json?: string | null;
   /** Bounty Hunters: % of each buy-in that is a bounty (0 = normal) */
   bounty_pct?: number;
+  /** repeating Sit & Go: starts when full, then a new one opens */
+  repeats?: boolean;
 };
 
 function money(v: string | number) {
@@ -79,7 +81,8 @@ export function LobbyTournaments({
                 <span className="chip">{playing ? "Playing" : `${entries}/${t.max_players}`}</span>
               </div>
               <p className="text-sm text-[var(--muted)]">
-                {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"} ·{" "}
+                {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"}
+                {t.repeats && !playing ? " · starts when full" : ""} ·{" "}
                 {gameTypeLabel((t.game_type || "NLH") as GameType)}
               </p>
               {Number(t.bounty_pct ?? 0) > 0 ? (
