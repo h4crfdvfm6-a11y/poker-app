@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import type { EngineState } from "./poker/engine";
+import { creditFee } from "./counter";
 import { recordHand } from "./hand-history";
 import { GAME_GROUPS, gameGroup, gameTag, type GameGroup } from "./game-groups";
 
@@ -64,6 +65,8 @@ export async function recordHandFees(tableId: string, clubId: string, state: Eng
     );
     if (!row) return;
     await recordHand(row.id, tableId, state);
+    // the fee (rake, not the jackpot part) goes into the club's Counter balance
+    await creditFee(clubId, rake);
     for (const s of shares) {
       await sql(
         `insert into member_fees (hand_fee_id, club_id, member_id, fee, net)

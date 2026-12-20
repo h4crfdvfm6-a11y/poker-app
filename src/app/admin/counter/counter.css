@@ -1,0 +1,166 @@
+/* Counter: navy club page, plain font, gold accents. */
+.ct-bal {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  text-align: center;
+}
+.ct-bal > b {
+  font-size: 1.9rem;
+}
+.ct-sub {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.8rem;
+  color: var(--hub-muted);
+}
+.ct-sub b {
+  color: var(--hub-text);
+}
+.ct-row {
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+}
+.ct-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.6rem;
+  background: var(--hub-card2);
+  color: var(--hub-text);
+  font-size: 16px;
+}
+.ct-btn {
+  border: 0;
+  border-radius: 0.6rem;
+  padding: 0.6rem 1rem;
+  background: var(--hub-gold);
+  color: #1b1405;
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.ct-btn:disabled {
+  opacity: 0.5;
+}
+.ct-btn.ghost {
+  background: none;
+  color: var(--hub-gold);
+  border: 1px solid var(--hub-line);
+}
+.ct-req {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.8rem;
+  background: var(--hub-card);
+  color: var(--hub-text);
+  text-decoration: none;
+}
+.ct-req em {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  margin-right: 0.4rem;
+  border-radius: 1rem;
+  background: var(--hub-red);
+  color: #fff;
+  font-style: normal;
+  font-size: 0.75rem;
+}
+.ct-error {
+  margin: 0;
+  color: var(--hub-red);
+  font-size: 0.9rem;
+}
+.ct-done {
+  margin: 0;
+  color: var(--hub-green);
+  font-size: 0.9rem;
+}
+.ct-all {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--hub-muted);
+}
+.ct-list {
+  display: grid;
+  gap: 0.35rem;
+}
+.ct-member,
+.ct-trade {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.7rem;
+  background: var(--hub-card);
+  font-size: 0.9rem;
+}
+.ct-trade {
+  grid-template-columns: 4.2rem 1fr auto;
+}
+.ct-member.on {
+  border-color: var(--hub-gold);
+}
+.ct-member img {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ct-member input,
+.ct-all input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: #e9b949;
+}
+.ct-who {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-who small {
+  color: var(--hub-muted);
+  font-size: 0.72rem;
+}
+.ct-kind {
+  text-align: center;
+  padding: 0.2rem 0;
+  border-radius: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.ct-kind.k-send {
+  background: rgba(255, 93, 98, 0.15);
+  color: var(--hub-red);
+}
+.ct-kind.k-claim {
+  background: rgba(60, 207, 127, 0.15);
+  color: var(--hub-green);
+}
+.ct-kind.k-topup {
+  background: rgba(233, 185, 73, 0.15);
+  color: var(--hub-gold);
+}
+.ct-bar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 -0.9rem;
+  padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom));
+  background: var(--hub-top);
+  border-top: 1px solid var(--hub-line);
+}

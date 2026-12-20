@@ -468,7 +468,7 @@ export default function LobbyPage() {
             <Link href="/admin/members">
               <span className="i">👥</span>Members
             </Link>
-            <Link href="/admin">
+            <Link href="/admin/counter">
               <span className="i">💷</span>Counter
             </Link>
             <Link href="/admin/data">

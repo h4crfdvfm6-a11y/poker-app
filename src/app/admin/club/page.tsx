@@ -91,6 +91,9 @@ export default function ClubAdminPage() {
             <Link href="/admin/members">
               <span className="ico">👥</span>Members<span className="go">›</span>
             </Link>
+            <Link href="/admin/counter">
+              <span className="ico">💷</span>Counter<span className="go">›</span>
+            </Link>
             <Link href="/admin/data">
               <span className="ico">📊</span>Game Data<span className="go">›</span>
             </Link>
