@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { gameTag } from "@/lib/game-groups";
+import { gbp } from "@/lib/money";
+import "../admin/hub.css";
+import "./me.css";
+
+type Stats = {
+  hands: number;
+  won: number;
+  net: number;
+  fee: number;
+  biggestWin: number;
+  biggestLoss: number;
+  games: Array<{ gameType: string; hands: number; net: number }>;
+};
+
+const PERIODS = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 0, label: "All time" },
+] as const;
+
+const signed = (n: number) => (n > 0 ? `+${gbp(n)}` : gbp(n));
+const tone = (n: number) => (n > 0 ? "hub-pos" : n < 0 ? "hub-neg" : "");
+
+/** My Data (ClubGG style): your cash-game numbers and a way into your hand history. */
+export default function MyDataPage() {
+  const [days, setDays] = useState<number>(7);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [needLogin, setNeedLogin] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setStats(null);
+    void fetch(`/api/me/stats?days=${days}`, { cache: "no-store" }).then(async (res) => {
+      if (!live) return;
+      if (res.status === 401) return setNeedLogin(true);
+      setStats(((await res.json()) as { stats: Stats }).stats);
+    });
+    return () => {
+      live = false;
+    };
+  }, [days]);
+
+  return (
+    <main className="hub">
+      <header className="hub-top">
+        <Link href="/lobby" className="hub-back" aria-label="Back to the club">
+          ‹
+        </Link>
+        <h1>My Data</h1>
+        <span />
+      </header>
+      {needLogin ? (
+        <p className="hub-empty">Log in to see your numbers.</p>
+      ) : (
+        <div className="hub-body">
+          <div className="hub-seg">
+            {PERIODS.map((p) => (
+              <button key={p.days} className={days === p.days ? "on" : ""} onClick={() => setDays(p.days)}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {!stats ? (
+            <p className="hub-empty">Loading…</p>
+          ) : (
+            <>
+              <section className="md-big hub-card">
+                <span className="hub-muted">Win / loss</span>
+                <b className={tone(stats.net)}>{signed(stats.net)}</b>
+                <span className="hub-muted">Cash games only</span>
+              </section>
+
+              <section className="md-grid">
+                <div className="hub-card">
+                  <span className="hub-muted">Hands</span>
+                  <b>{stats.hands.toLocaleString("en-GB")}</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">Hands won</span>
+                  <b>{stats.hands ? Math.round((stats.won / stats.hands) * 100) : 0}%</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">Biggest win</span>
+                  <b className={tone(stats.biggestWin)}>{signed(stats.biggestWin)}</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">Biggest loss</span>
+                  <b className={tone(stats.biggestLoss)}>{signed(stats.biggestLoss)}</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">Fee paid</span>
+                  <b>{gbp(stats.fee)}</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">Per 100 hands</span>
+                  <b className={tone(stats.net)}>{stats.hands ? signed(Math.round((stats.net / stats.hands) * 10000) / 100) : gbp(0)}</b>
+                </div>
+              </section>
+
+              {stats.games.length ? (
+                <section className="md-games">
+                  <h3>By game</h3>
+                  {stats.games.map((g) => (
+                    <div key={g.gameType} className="md-game">
+                      <span className="md-tag">{gameTag(g.gameType)}</span>
+                      <span className="hub-muted">{g.hands.toLocaleString("en-GB")} hands</span>
+                      <b className={tone(g.net)}>{signed(g.net)}</b>
+                    </div>
+                  ))}
+                </section>
+              ) : null}
+            </>
+          )}
+
+          <Link href="/hands" className="md-link">
+            Hand History <span>›</span>
+          </Link>
+        </div>
+      )}
+    </main>
+  );
+}

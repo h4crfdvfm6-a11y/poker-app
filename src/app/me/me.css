@@ -1,0 +1,65 @@
+/* My Data: navy club page, plain font, gold accents. */
+.md-big {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1.1rem;
+}
+.md-big b {
+  font-size: 2rem;
+}
+.md-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.md-grid > div {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 0.8rem;
+}
+.md-grid b {
+  font-size: 1.15rem;
+}
+.md-games {
+  display: grid;
+  gap: 0.4rem;
+}
+.md-games h3 {
+  margin: 0.2rem 0;
+  font-size: 0.95rem;
+  color: var(--hub-gold);
+}
+.md-game {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--hub-card);
+  font-size: 0.9rem;
+}
+.md-tag {
+  text-align: center;
+  padding: 0.15rem 0;
+  border-radius: 0.35rem;
+  background: var(--hub-gold);
+  color: #1b1405;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+.md-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--hub-gold);
+  border-radius: 0.8rem;
+  color: var(--hub-gold);
+  text-decoration: none;
+  font-size: 1rem;
+}
+.md-link span {
+  font-size: 1.3rem;
+}

@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { serializeCards, type EngineState } from "./poker/engine";
 import { sortHoleIds } from "./poker/hand-order";
+import { botShows, markShown } from "./hand-history";
 
 /**
  * After a hand, a player can choose which of their cards to show the table
@@ -68,6 +69,8 @@ export async function setShownCards(
      do update set hand_no = excluded.hand_no, seat_no = excluded.seat_no, cards = excluded.cards`,
     [tableId, memberId, state.handNo, seat.seat, pick.join(",")],
   );
+  // the hand history may already be written: mark these cards as shown there too
+  if (pick.length && state.street === "showdown") await markShown(tableId, state.handNo, seat.seat);
   return pick;
 }
 
@@ -109,9 +112,7 @@ export async function applyShownCards(tableId: string, hand: ViewHand, mySeat: n
     if (!real.isBot || !real.hole.length || picks.has(real.seat) || real.seat === mySeat) continue;
     const uncontested = live.length === 1 && live[0]!.seat === real.seat;
     if (!real.folded && !uncontested) continue; // a real showdown shows them anyway
-    let h = 0;
-    for (const ch of `${tableId}:${state.handNo}:${real.seat}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    if (h % 100 < (uncontested ? 8 : 2)) picks.set(real.seat, serializeCards(real.hole));
+    if (botShows(tableId, state.handNo, real.seat, uncontested)) picks.set(real.seat, serializeCards(real.hole));
   }
 
   for (const [seatNo, picked] of picks) {
