@@ -1,0 +1,45 @@
+/* Leaderboard: navy club page, plain font, gold accents. */
+.lb-list {
+  display: grid;
+  gap: 0.35rem;
+}
+.lb-row {
+  display: grid;
+  grid-template-columns: 2.2rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.7rem;
+  background: var(--hub-card);
+  font-size: 0.92rem;
+}
+.lb-row.top1 {
+  border-color: var(--hub-gold);
+}
+.lb-row.me {
+  outline: 2px solid var(--hub-gold);
+}
+.lb-rank {
+  text-align: center;
+  font-weight: 700;
+  color: var(--hub-muted);
+}
+.lb-row.top .lb-rank {
+  font-size: 1.2rem;
+}
+.lb-name {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-name small {
+  color: var(--hub-muted);
+  font-size: 0.72rem;
+}
+.lb-note {
+  text-align: center;
+  font-size: 0.8rem;
+}

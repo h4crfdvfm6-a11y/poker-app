@@ -39,6 +39,8 @@ type LobbyData = {
     id?: string;
     code?: string | null;
     notice?: string;
+    popup?: { text: string; at: string | null };
+    level?: number;
     players?: number;
     isSharkClub?: boolean;
     hasLogo?: boolean;
@@ -95,6 +97,30 @@ export default function LobbyPage() {
     }, 10_000);
     return () => clearInterval(t);
   }, [load]);
+
+  // the club's pop-up notice: shown once per version (remembered on this phone)
+  const [popup, setPopup] = useState<string | null>(null);
+  const popupKey = data?.club.id && data.club.popup?.at ? `sc_popup_${data.club.id}` : null;
+  const popupAt = data?.club.popup?.at ?? null;
+  const popupText = data?.club.popup?.text ?? "";
+  useEffect(() => {
+    if (!popupKey || !popupAt || !popupText) return;
+    let seen: string | null = null;
+    try {
+      seen = window.localStorage.getItem(popupKey);
+    } catch {
+      /* storage unavailable: show it */
+    }
+    if (seen !== popupAt) setPopup(popupText);
+  }, [popupKey, popupAt, popupText]);
+  function closePopup() {
+    setPopup(null);
+    try {
+      if (popupKey && popupAt) window.localStorage.setItem(popupKey, popupAt);
+    } catch {
+      /* ignore */
+    }
+  }
 
   // a table you just left was mid-hand: your chips come back when it ends
   const leaving = data?.leaving ?? 0;
@@ -193,7 +219,7 @@ export default function LobbyPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={logo} alt="" />
             </div>
-            <div className="ch-level">◆ Lv 1</div>
+            <div className="ch-level">◆ Lv {club.level ?? 1}</div>
           </div>
           <div style={{ minWidth: 0 }}>
             <div className="ch-name">{club.name}</div>
@@ -214,6 +240,7 @@ export default function LobbyPage() {
               <div className="ch-mylinks">
                 <Link href="/me">My Data</Link>
                 <Link href="/hands">Hand History</Link>
+                <Link href="/leaderboard">Leaderboard</Link>
               </div>
             ) : null}
           </div>
@@ -454,6 +481,17 @@ export default function LobbyPage() {
         ) : null}
         {(tab === "SNG" || tab === "MTT") && tournaments.length === 0 ? (
           <p className="hub-empty">No {tab === "SNG" ? "Sit & Go" : "tournaments"} right now.</p>
+        ) : null}
+        {popup ? (
+          <div className="ch-pop-bg" role="dialog" aria-modal="true" aria-label="Club notice">
+            <div className="ch-pop">
+              <b>{club.name}</b>
+              <p>{popup}</p>
+              <button className="ch-btn" onClick={closePopup}>
+                Got it
+              </button>
+            </div>
+          </div>
         ) : null}
         <nav className="ch-legal">
           <Link href="/privacy">Privacy</Link>
