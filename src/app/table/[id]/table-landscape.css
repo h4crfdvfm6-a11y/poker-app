@@ -73,7 +73,7 @@
 }
 .cs-bet i {
   width: clamp(18px, 5.6cqw, 26px);
-  aspect-ratio: 32 / 17;
+  aspect-ratio: 180 / 92;
   background: var(--chip) center / 100% 100% no-repeat;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
 }
