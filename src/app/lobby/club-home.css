@@ -335,3 +335,21 @@
   width: 100%;
   height: 100%;
 }
+
+/* club card: My Data and Hand History links */
+.ch-mylinks {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+.ch-mylinks a {
+  flex: 1;
+  text-align: center;
+  padding: 0.35rem 0.3rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.5rem;
+  color: var(--hub-gold);
+  font-size: 0.8rem;
+  text-decoration: none;
+  white-space: nowrap;
+}

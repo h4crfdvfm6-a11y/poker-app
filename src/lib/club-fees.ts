@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import type { EngineState } from "./poker/engine";
+import { recordHand } from "./hand-history";
 import { GAME_GROUPS, gameGroup, gameTag, type GameGroup } from "./game-groups";
 
 export { GAME_GROUPS, gameGroup, gameTag, type GameGroup };
@@ -62,6 +63,7 @@ export async function recordHandFees(tableId: string, clubId: string, state: Eng
       [clubId, tableId, state.handNo, pot, rake, jackpot],
     );
     if (!row) return;
+    await recordHand(row.id, tableId, state);
     for (const s of shares) {
       await sql(
         `insert into member_fees (hand_fee_id, club_id, member_id, fee, net)

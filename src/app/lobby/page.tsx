@@ -209,6 +209,12 @@ export default function LobbyPage() {
                 <b className="hub-goldtxt">{gbp(data.me.chip_balance)}</b>
               </div>
             ) : null}
+            {data.me ? (
+              <div className="ch-mylinks">
+                <Link href="/me">My Data</Link>
+                <Link href="/hands">Hand History</Link>
+              </div>
+            ) : null}
           </div>
         </section>
 
