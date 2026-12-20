@@ -455,6 +455,11 @@ export default function LobbyPage() {
         {(tab === "SNG" || tab === "MTT") && tournaments.length === 0 ? (
           <p className="hub-empty">No {tab === "SNG" ? "Sit & Go" : "tournaments"} right now.</p>
         ) : null}
+        <nav className="ch-legal">
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+          <Link href="/support">Support</Link>
+        </nav>
       </div>
 
       {/* owner / managers: the admin bar along the bottom */}

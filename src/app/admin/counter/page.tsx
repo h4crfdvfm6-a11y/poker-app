@@ -253,7 +253,7 @@ export default function CounterPage() {
                   <label key={m.id} className={`ct-member${picked.has(m.id) ? " on" : ""}`}>
                     <input type="checkbox" checked={picked.has(m.id)} onChange={() => toggle(m.id)} />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={sized(avatarSrc(m.avatar ?? defaultAvatar(m.name)), 64)} alt="" />
+                    <img src={sized(avatarSrc(m.avatar) ?? avatarSrc(defaultAvatar(m.name))!, 64)} alt="" />
                     <span className="ct-who">
                       {m.name}
                       <small>ID {m.number}</small>
