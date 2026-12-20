@@ -78,6 +78,7 @@ export default function LobbyPage() {
   const [barOpen, setBarOpen] = useState(true);
   const [inbox, setInbox] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [noticeText, setNoticeText] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -225,7 +226,8 @@ export default function LobbyPage() {
           </p>
         ) : null}
 
-        {/* notice board: the owner/managers write it */}
+        {/* notice board: the owner/managers write it (hidden while empty, except for them) */}
+        {club.notice || canAdmin ? (
         <section style={{ display: "grid", gap: "0.4rem" }}>
           <div className="ch-notice-label">
             Notice
@@ -267,6 +269,7 @@ export default function LobbyPage() {
             )}
           </div>
         </section>
+        ) : null}
 
         {/* Bad Beat Jackpot: the owner's wooden board video, amount + losing hand on its lower half */}
         <div className="ch-bb">
@@ -356,7 +359,16 @@ export default function LobbyPage() {
           </div>
         ) : null}
         {data.me && !data.me.username ? <SetupLogin onDone={load} /> : null}
-        {data.me ? <AskChips onAnswered={load} /> : <LoginOrJoin onDone={load} />}
+        {data.me ? (
+          <AskChips onAnswered={load} />
+        ) : showLogin ? (
+          <LoginOrJoin onDone={load} />
+        ) : (
+          // logged out: one button, so the tables show without scrolling past the form
+          <button className="ch-btn ch-login" onClick={() => setShowLogin(true)}>
+            Log in or join the club
+          </button>
+        )}
 
         {/* games */}
         <nav className="ch-tabs" role="tablist" aria-label="Games">
