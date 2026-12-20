@@ -125,3 +125,12 @@ main.cs-room .cs-corner-info .cs-bbjp-hand {
   font-weight: 800;
   letter-spacing: 0.06em;
 }
+
+/* Hand log: link to the full hand history page */
+.cs-room .cs-history-link {
+  display: block;
+  margin: 0 0 0.6rem;
+  color: #ffd34d;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
