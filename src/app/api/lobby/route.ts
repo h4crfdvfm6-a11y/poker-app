@@ -12,7 +12,7 @@ import { after } from "next/server";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
-import { clubNotice, clubPlayerCount, seatedByTable } from "@/lib/club-home";
+import { clubLevel, clubNotice, clubPlayerCount, clubPopup, seatedByTable } from "@/lib/club-home";
 
 export async function GET() {
   const playerId = await getPlayerId();
@@ -58,6 +58,8 @@ export async function GET() {
     canAdmin,
     club: {
       notice: await clubNotice(clubId),
+      popup: await clubPopup(clubId).catch(() => ({ text: "", at: null })),
+      level: (await clubLevel(clubId).catch(() => ({ level: 1 }))).level,
       players: await clubPlayerCount(clubId),
       // the club ID players type to join — Shark Club's invite stays private
       code: clubId === DEFAULT_CLUB_ID ? null : (codeRow?.invite_code ?? null),

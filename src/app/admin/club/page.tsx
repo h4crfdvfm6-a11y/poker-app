@@ -15,6 +15,28 @@ export default function ClubAdminPage() {
   const [data, setData] = useState<AdminData | null>(null);
   const [denied, setDenied] = useState(false);
   const [group, setGroup] = useState("NLH");
+  const [popup, setPopup] = useState("");
+  const [popupMsg, setPopupMsg] = useState("");
+
+  useEffect(() => {
+    void fetch("/api/lobby", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j: { club?: { popup?: { text?: string } } }) => setPopup(j.club?.popup?.text ?? ""))
+      .catch(() => undefined);
+  }, []);
+
+  async function savePopup(text: string) {
+    setPopupMsg("");
+    const res = await fetch("/api/admin/notice", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ popup: text }),
+    });
+    if (res.ok) {
+      setPopup(text);
+      setPopupMsg(text ? "Saved. Every player sees it once, next time they open the club." : "Pop-up turned off.");
+    } else setPopupMsg("Could not save it.");
+  }
 
   useEffect(() => {
     void (async () => {
@@ -87,6 +109,43 @@ export default function ClubAdminPage() {
               </div>
             </div>
           </div>
+          <section className="hub-card" style={{ display: "grid", gap: "0.5rem" }}>
+            <b className="hub-goldtxt">Pop-up message</b>
+            <span className="hub-muted" style={{ fontSize: "0.85rem" }}>
+              Shows once to each player when they open the club. Saving it again shows it again.
+            </span>
+            <textarea
+              value={popup}
+              maxLength={300}
+              rows={3}
+              onChange={(e) => setPopup(e.target.value)}
+              placeholder="e.g. Tournament tonight at 8pm!"
+              style={{
+                width: "100%",
+                padding: "0.6rem",
+                borderRadius: "0.6rem",
+                border: "1px solid #24356a",
+                background: "#0f1b3d",
+                color: "#eef1f8",
+                fontSize: 16,
+              }}
+            />
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button
+                onClick={() => void savePopup(popup.trim())}
+                style={{ flex: 1, padding: "0.55rem", border: 0, borderRadius: "0.6rem", background: "#e9b949", color: "#1b1405", fontWeight: 600 }}
+              >
+                Save and show
+              </button>
+              <button
+                onClick={() => void savePopup("")}
+                style={{ padding: "0.55rem 0.9rem", border: "1px solid #24356a", borderRadius: "0.6rem", background: "none", color: "#eef1f8" }}
+              >
+                Turn off
+              </button>
+            </div>
+            {popupMsg ? <span style={{ fontSize: "0.85rem", color: "#3ccf7f" }}>{popupMsg}</span> : null}
+          </section>
           <nav className="hub-menu">
             <Link href="/admin/members">
               <span className="ico">👥</span>Members<span className="go">›</span>

@@ -371,3 +371,33 @@
   color: var(--hub-muted);
   text-decoration: none;
 }
+
+/* pop-up notice, shown once to each player */
+.ch-pop-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(3, 8, 22, 0.72);
+}
+.ch-pop {
+  display: grid;
+  gap: 0.7rem;
+  width: min(22rem, 100%);
+  padding: 1.2rem;
+  border: 1px solid var(--hub-gold);
+  border-radius: 1rem;
+  background: var(--hub-card);
+  text-align: center;
+}
+.ch-pop b {
+  color: var(--hub-gold);
+  font-size: 1.05rem;
+}
+.ch-pop p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
