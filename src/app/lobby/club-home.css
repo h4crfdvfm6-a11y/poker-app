@@ -358,3 +358,16 @@
   padding: 0.8rem 1rem;
   font-size: 1rem;
 }
+
+/* Privacy / Terms / Support at the bottom of the lobby (clear of the admin bar) */
+.ch-legal {
+  display: flex;
+  justify-content: center;
+  gap: 1.2rem;
+  padding: 1rem 0 5rem;
+  font-size: 0.8rem;
+}
+.ch-legal a {
+  color: var(--hub-muted);
+  text-decoration: none;
+}

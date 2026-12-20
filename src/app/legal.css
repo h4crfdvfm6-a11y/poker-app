@@ -1,0 +1,34 @@
+/* Privacy, Terms and Support: readable text on the navy club page. */
+.lg {
+  padding: 1rem 1.1rem 2rem;
+  line-height: 1.55;
+  font-size: 0.95rem;
+}
+.lg h2 {
+  margin: 1.4rem 0 0.4rem;
+  font-size: 1.05rem;
+  color: var(--hub-gold);
+}
+.lg p,
+.lg li {
+  color: var(--hub-text);
+}
+.lg ul {
+  padding-left: 1.2rem;
+  margin: 0.4rem 0;
+}
+.lg a {
+  color: var(--hub-gold);
+}
+.lg-links {
+  display: flex;
+  gap: 1.2rem;
+  justify-content: center;
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hub-line);
+}
+.lg h3 {
+  margin: 0.9rem 0 0.2rem;
+  font-size: 0.95rem;
+}
