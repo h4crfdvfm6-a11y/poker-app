@@ -184,7 +184,7 @@
   position: absolute;
   left: -16%;
   width: 132%;
-  aspect-ratio: 32 / 17;
+  aspect-ratio: 180 / 92;
   background: var(--chip) center / 100% 100% no-repeat;
 }
 .cs-chip-count {

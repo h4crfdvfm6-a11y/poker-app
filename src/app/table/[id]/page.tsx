@@ -213,6 +213,8 @@ const TABLE_ASSET_BASE = (
 ).replace(/\/$/, "");
 
 const asset = (name: string) => `url("${TABLE_ASSET_BASE}/${name}")`;
+// Shark Club chips ship with the app, independent of the background asset host.
+const chipAsset = (color: string) => `url("/table/chip-${color}.png")`;
 
 const SKIN_VARS = {
   "--cs-bg-landscape": asset("landscape-casino.jpg"),
@@ -1330,7 +1332,7 @@ export default function TablePage() {
                     className="cs-vstack"
                     style={
                       {
-                        "--chip": asset(`chip-${st.color}.png`),
+                        "--chip": chipAsset(st.color),
                       } as CSSProperties
                     }
                   >
@@ -1530,7 +1532,7 @@ export default function TablePage() {
               >
                 <i
                   style={
-                    { "--chip": asset(`chip-${chip}.png`) } as CSSProperties
+                    { "--chip": chipAsset(chip) } as CSSProperties
                   }
                 />
                 <span>{fmt(s.bet)}</span>
