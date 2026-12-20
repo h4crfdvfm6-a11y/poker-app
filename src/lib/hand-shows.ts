@@ -111,7 +111,7 @@ export async function applyShownCards(tableId: string, hand: ViewHand, mySeat: n
     if (!real.folded && !uncontested) continue; // a real showdown shows them anyway
     let h = 0;
     for (const ch of `${tableId}:${state.handNo}:${real.seat}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    if (h % 100 < (uncontested ? 30 : 12)) picks.set(real.seat, serializeCards(real.hole));
+    if (h % 100 < (uncontested ? 8 : 2)) picks.set(real.seat, serializeCards(real.hole));
   }
 
   for (const [seatNo, picked] of picks) {

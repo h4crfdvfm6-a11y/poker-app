@@ -39,8 +39,16 @@ type Profile = {
   reraise: number;
   /** after the flop: strength it bets / raises for value */
   value: number;
-  /** chance to bet or raise with nothing (bluff), or with a draw ×2 */
+  /** pre-flop: chance to steal the blinds with a weak hand (×0.4) */
   bluff: number;
+  /**
+   * After the flop, heads-up, checked to and holding nothing: chance to bluff on
+   * the flop, turn and river (Hold'em / Short Deck). With a draw on the flop or
+   * turn it is twice as likely (semi-bluff). Each extra opponent cuts it a lot.
+   */
+  bluffs: [number, number, number];
+  /** the same for Omaha (PLO 4/5/6, Hi-Lo) */
+  bluffsPlo: [number, number, number];
   /** after the flop: weakest hand it still calls with */
   callFloor: number;
   /** 0 = folds to big bets, 1 = calls almost anything */
@@ -58,19 +66,19 @@ type Profile = {
 };
 
 export const PROFILES: Record<BotStyle, Profile> = {
-  tag: { label: "Tight-Aggressive (TAG)", enter: 0.4, raise: 0.42, reraise: 0.6, value: 0.55, bluff: 0.1, callFloor: 0.45, sticky: 0.25, size: 0.66, position: true, mistakes: 0, buyIn: "min", think: 650 },
-  lag: { label: "Loose-Aggressive (LAG)", enter: 0.3, raise: 0.33, reraise: 0.5, value: 0.5, bluff: 0.25, callFloor: 0.38, sticky: 0.35, size: 0.75, position: true, mistakes: 0, buyIn: "min", think: 500 },
-  nit: { label: "Tight-Passive (Nit / Rock)", enter: 0.48, raise: 0.6, reraise: 0.75, value: 0.72, bluff: 0.02, callFloor: 0.55, sticky: 0.2, size: 0.5, position: false, mistakes: 0, buyIn: "min", think: 800 },
-  station: { label: "Loose-Passive (Calling Station)", enter: 0.2, raise: 0.8, reraise: 0.92, value: 0.85, bluff: 0.02, callFloor: 0.14, sticky: 0.9, size: 0.5, position: false, mistakes: 0.05, buyIn: "min", think: 700 },
-  maniac: { label: "Maniac", enter: 0.15, raise: 0.2, reraise: 0.33, value: 0.35, bluff: 0.35, callFloor: 0.25, sticky: 0.7, size: 0.8, position: false, mistakes: 0.05, buyIn: "min", think: 350 },
-  omc: { label: "Old Man Coffee", enter: 0.55, raise: 0.6, reraise: 0.75, value: 0.75, bluff: 0, callFloor: 0.6, sticky: 0.15, size: 0.6, position: false, mistakes: 0, buyIn: "min", think: 1000 },
-  shortstack: { label: "Short-Stack", enter: 0.42, raise: 0.42, reraise: 0.55, value: 0.5, bluff: 0.05, callFloor: 0.5, sticky: 0.3, size: 1, position: true, mistakes: 0, buyIn: "min", think: 550 },
-  fish: { label: "Fish / Donkey", enter: 0.2, raise: 0.55, reraise: 0.8, value: 0.6, bluff: 0.08, callFloor: 0.22, sticky: 0.7, size: 0.4, position: false, mistakes: 0.15, buyIn: "min", think: 900 },
-  whale: { label: "Whale", enter: 0.18, raise: 0.4, reraise: 0.62, value: 0.5, bluff: 0.15, callFloor: 0.2, sticky: 0.8, size: 0.8, position: false, mistakes: 0.1, buyIn: "max", think: 600 },
-  rec: { label: "Recreational", enter: 0.28, raise: 0.5, reraise: 0.72, value: 0.58, bluff: 0.08, callFloor: 0.32, sticky: 0.45, size: 0.6, position: false, mistakes: 0.05, buyIn: "min", think: 750 },
-  reg: { label: "Regular (Reg)", enter: 0.36, raise: 0.4, reraise: 0.6, value: 0.52, bluff: 0.14, callFloor: 0.42, sticky: 0.3, size: 0.66, position: true, mistakes: 0, buyIn: "min", think: 600 },
-  abc: { label: "ABC Player", enter: 0.4, raise: 0.45, reraise: 0.65, value: 0.56, bluff: 0, callFloor: 0.48, sticky: 0.2, size: 0.66, position: false, mistakes: 0, buyIn: "min", think: 650 },
-  shark: { label: "Pro / Shark", enter: 0.34, raise: 0.38, reraise: 0.56, value: 0.5, bluff: 0.18, callFloor: 0.4, sticky: 0.35, size: 0.7, position: true, mistakes: 0, buyIn: "min", think: 600 },
+  tag: { label: "Tight-Aggressive (TAG)", enter: 0.4, raise: 0.42, reraise: 0.6, value: 0.55, bluff: 0.1, bluffs: [0.175, 0.2, 0.36], bluffsPlo: [0.14, 0.25, 0.8], callFloor: 0.45, sticky: 0.25, size: 0.66, position: true, mistakes: 0, buyIn: "min", think: 650 },
+  lag: { label: "Loose-Aggressive (LAG)", enter: 0.3, raise: 0.33, reraise: 0.5, value: 0.5, bluff: 0.25, bluffs: [0.3, 0.34, 0.85], bluffsPlo: [0.36, 0.95, 0.95], callFloor: 0.38, sticky: 0.35, size: 0.75, position: true, mistakes: 0, buyIn: "min", think: 500 },
+  nit: { label: "Tight-Passive (Nit / Rock)", enter: 0.48, raise: 0.6, reraise: 0.75, value: 0.72, bluff: 0.02, bluffs: [0.012, 0.008, 0.015], bluffsPlo: [0.008, 0.005, 0.018], callFloor: 0.55, sticky: 0.2, size: 0.5, position: false, mistakes: 0, buyIn: "min", think: 800 },
+  station: { label: "Loose-Passive (Calling Station)", enter: 0.2, raise: 0.8, reraise: 0.92, value: 0.85, bluff: 0.02, bluffs: [0.005, 0.005, 0.01], bluffsPlo: [0.005, 0.005, 0.025], callFloor: 0.14, sticky: 0.9, size: 0.5, position: false, mistakes: 0.05, buyIn: "min", think: 700 },
+  maniac: { label: "Maniac", enter: 0.15, raise: 0.2, reraise: 0.33, value: 0.35, bluff: 0.35, bluffs: [0.72, 0.95, 0.95], bluffsPlo: [0.95, 0.95, 0.95], callFloor: 0.25, sticky: 0.7, size: 0.8, position: false, mistakes: 0.05, buyIn: "min", think: 350 },
+  omc: { label: "Old Man Coffee", enter: 0.55, raise: 0.6, reraise: 0.75, value: 0.75, bluff: 0, bluffs: [0, 0, 0], bluffsPlo: [0, 0, 0], callFloor: 0.6, sticky: 0.15, size: 0.6, position: false, mistakes: 0, buyIn: "min", think: 1000 },
+  shortstack: { label: "Short-Stack", enter: 0.42, raise: 0.42, reraise: 0.55, value: 0.5, bluff: 0.05, bluffs: [0.1, 0.1, 0.19], bluffsPlo: [0.11, 0.18, 0.38], callFloor: 0.5, sticky: 0.3, size: 1, position: true, mistakes: 0, buyIn: "min", think: 550 },
+  fish: { label: "Fish / Donkey", enter: 0.2, raise: 0.55, reraise: 0.8, value: 0.6, bluff: 0.08, bluffs: [0.03, 0.04, 0.07], bluffsPlo: [0.022, 0.05, 0.16], callFloor: 0.22, sticky: 0.7, size: 0.4, position: false, mistakes: 0.15, buyIn: "min", think: 900 },
+  whale: { label: "Whale", enter: 0.18, raise: 0.4, reraise: 0.62, value: 0.5, bluff: 0.15, bluffs: [0.08, 0.21, 0.4], bluffsPlo: [0.15, 0.46, 0.95], callFloor: 0.2, sticky: 0.8, size: 0.8, position: false, mistakes: 0.1, buyIn: "max", think: 600 },
+  rec: { label: "Recreational", enter: 0.28, raise: 0.5, reraise: 0.72, value: 0.58, bluff: 0.08, bluffs: [0.06, 0.07, 0.19], bluffsPlo: [0.05, 0.09, 0.34], callFloor: 0.32, sticky: 0.45, size: 0.6, position: false, mistakes: 0.05, buyIn: "min", think: 750 },
+  reg: { label: "Regular (Reg)", enter: 0.36, raise: 0.4, reraise: 0.6, value: 0.52, bluff: 0.14, bluffs: [0.2, 0.22, 0.43], bluffsPlo: [0.19, 0.4, 0.95], callFloor: 0.42, sticky: 0.3, size: 0.66, position: true, mistakes: 0, buyIn: "min", think: 600 },
+  abc: { label: "ABC Player", enter: 0.4, raise: 0.45, reraise: 0.65, value: 0.56, bluff: 0, bluffs: [0.05, 0.05, 0.07], bluffsPlo: [0.033, 0.05, 0.13], callFloor: 0.48, sticky: 0.2, size: 0.66, position: false, mistakes: 0, buyIn: "min", think: 650 },
+  shark: { label: "Pro / Shark", enter: 0.34, raise: 0.38, reraise: 0.56, value: 0.5, bluff: 0.18, bluffs: [0.3, 0.38, 0.6], bluffsPlo: [0.28, 0.74, 0.95], callFloor: 0.4, sticky: 0.35, size: 0.7, position: true, mistakes: 0, buyIn: "min", think: 600 },
 };
 
 export { BOT_PERSONAS };
@@ -277,7 +285,8 @@ function postflopStrength(state: EngineState, hole: Card[]): { made: number; dra
 
 /* ------------------------------- decisions -------------------------------- */
 
-type Decision = { type: ActionType; amount?: number };
+/** `bluff`: the bot is betting or raising without a hand worth it (for tests and tuning). */
+type Decision = { type: ActionType; amount?: number; bluff?: boolean };
 
 export function decideBotAction(
   state: EngineState,
@@ -355,7 +364,8 @@ export function decideBotAction(
   // the odd silly play from fish, whales and stations
   if (p.mistakes > 0 && rnd() < p.mistakes) {
     if (toCall > 0 && toCall < seat.stack * 0.5) return call();
-    if (toCall === 0 && rnd() < 0.5 && seat.stack > state.bb) return putIn(seat.bet + Math.round(pot * p.size));
+    // calling stations call; they don't fire chips in with nothing
+    if (toCall === 0 && style !== "station" && rnd() < 0.5 && seat.stack > state.bb) return { ...putIn(seat.bet + Math.round(pot * p.size)), bluff: true };
   }
 
   if (preflop) {
@@ -391,7 +401,7 @@ export function decideBotAction(
     if (toCall === 0) return { type: "check" };
     // LAG / maniac / shark steal now and then
     if (!raised && rnd() < p.bluff * 0.4 && seat.stack > state.bb * 3) {
-      return putIn(Math.round(state.bb * 2.5));
+      return { ...putIn(Math.round(state.bb * 2.5)), bluff: true };
     }
     return { type: "fold" };
   }
@@ -401,14 +411,21 @@ export function decideBotAction(
   // more players in the pot: bet only better hands and bluff less
   const opponents = Math.max(1, state.seats.filter((s) => !s.folded && s.hole.length > 0).length - 1);
   const valueLine = p.value + 0.04 * (opponents - 1);
-  const bluffRate = p.bluff / opponents;
+  // realistic bluffing (Dec 2026): most real players bluff the flop most, the
+  // river least, and hardly ever into several opponents
+  const street = state.board.length <= 3 ? 0 : state.board.length === 4 ? 1 : 2;
+  const bluffRate = Math.min(0.95, (omaha ? p.bluffsPlo : p.bluffs)[street]) / Math.pow(opponents, omaha ? 1 : 1.6);
   // a bet that would put most of the stack in is kept for strong hands (maniacs aside)
   const potControl = betSize >= seat.stack * 0.6 && strength < 0.75 && style !== "maniac";
   if (toCall === 0) {
-    if (potControl) return { type: "check" };
+    if (potControl) {
+      // a big bet with a medium hand is avoided, but a bet with nothing can still be a bluff
+      if (strength < 0.45 && rnd() < bluffRate * 0.8) return { ...putIn(seat.bet + betSize), bluff: true };
+      return { type: "check" };
+    }
     if (strength >= valueLine) return putIn(seat.bet + betSize);
-    if (draw > 0 && rnd() < bluffRate * 2) return putIn(seat.bet + betSize);
-    if (rnd() < bluffRate) return putIn(seat.bet + betSize);
+    if (draw > 0 && street < 2 && rnd() < bluffRate * 2) return { ...putIn(seat.bet + betSize), bluff: true };
+    if (rnd() < bluffRate) return { ...putIn(seat.bet + betSize), bluff: true };
     return { type: "check" };
   }
 
@@ -425,7 +442,7 @@ export function decideBotAction(
   if (strength + draw >= needed) return call();
   if (draw > 0 && price < 0.3 && rnd() < 0.6) return call();
   if (level === 1 && rnd() < bluffRate * 0.3 && seat.stack > toCall * 3) {
-    return putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * 0.8)));
+    return { ...putIn(state.currentBet + Math.max(state.minRaise, Math.round((pot + toCall) * 0.8))), bluff: true };
   }
   return checkOrFold();
 }
