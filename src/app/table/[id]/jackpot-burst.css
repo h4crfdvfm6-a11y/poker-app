@@ -1,60 +1,61 @@
-/* Bad Beat Jackpot hit: short gold-coin rain over the table, never takes taps */
-.jb-wrap {
+/* Bad Beat Jackpot hit: small gold card under the top bar, never takes taps */
+.jb-card {
   position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  overflow: hidden;
-  animation: jb-fade 4.5s ease-in forwards;
-}
-.jb-banner {
-  position: absolute;
-  top: calc(3.6rem + env(safe-area-inset-top));
+  top: calc(3.3rem + env(safe-area-inset-top));
   left: 50%;
-  transform: translateX(-50%);
-  padding: 0.45rem 1rem;
+  z-index: 60;
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  width: max-content;
+  max-width: min(15rem, 58vw);
+  padding: 0.3rem 0.75rem;
   border: 1px solid #ffd34d;
-  border-radius: 999px;
-  background: rgba(8, 20, 58, 0.88);
+  border-radius: 0.7rem;
+  background: rgba(8, 20, 58, 0.92);
+  box-shadow: 0 0 16px rgba(255, 211, 77, 0.45);
+  color: #fff;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: jb-in 0.35s ease-out, jb-out 0.6s ease-in 5.4s forwards;
+}
+.jb-title {
   color: #ffd34d;
+  font-size: 0.68rem;
   font-weight: 800;
-  font-size: 1rem;
   letter-spacing: 0.06em;
+}
+.jb-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+.jb-amount {
+  color: #ffd34d;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+.jb-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  box-shadow: 0 0 18px rgba(255, 211, 77, 0.55);
-  animation: jb-pulse 0.8s ease-in-out infinite alternate;
+  font-size: 0.66rem;
+  opacity: 0.9;
 }
-.jb-coin {
-  position: absolute;
-  top: -2rem;
-  font-size: 1.4rem;
-  opacity: 0.85;
-  animation-name: jb-fall;
-  animation-timing-function: linear;
-  animation-iteration-count: 2;
-}
-@keyframes jb-fall {
+@keyframes jb-in {
   from {
-    transform: translateY(0) rotate(0deg);
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.9);
   }
   to {
-    transform: translateY(110vh) rotate(320deg);
-  }
-}
-@keyframes jb-pulse {
-  from {
-    box-shadow: 0 0 10px rgba(255, 211, 77, 0.35);
-  }
-  to {
-    box-shadow: 0 0 24px rgba(255, 211, 77, 0.8);
-  }
-}
-@keyframes jb-fade {
-  0%,
-  80% {
     opacity: 1;
+    transform: translate(-50%, 0) scale(1);
   }
-  100% {
+}
+@keyframes jb-out {
+  to {
     opacity: 0;
   }
 }

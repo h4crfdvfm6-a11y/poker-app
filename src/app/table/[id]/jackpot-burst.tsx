@@ -1,40 +1,36 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { gbp } from "@/lib/money";
 import "./jackpot-burst.css";
 
-const COINS = Array.from({ length: 18 }, (_, i) => ({
-  left: (i * 37) % 100,
-  delay: (i % 6) * 0.22,
-  dur: 1.8 + ((i * 7) % 5) * 0.2,
-  icon: i % 3 === 0 ? "💰" : "🪙",
-}));
+type Hit = { pool?: number; loserName?: string; loserHand?: string; winnerName?: string };
 
 /**
- * Bad Beat Jackpot hit at this table: gold coins rain for a few seconds and a
- * banner shows at the top. It never takes taps and goes away by itself, so it
- * doesn't get in the way of names, cards or buttons.
+ * Bad Beat Jackpot hit at this table: a small gold card under the top bar
+ * (like the lobby pop-up, but small). It never takes taps and fades out by
+ * itself after a few seconds, so it doesn't get in the players' way.
  */
-export function JackpotBurst() {
+export function JackpotBurst({ hit }: { hit: unknown }) {
+  const h = (hit && typeof hit === "object" ? hit : {}) as Hit;
   const [on, setOn] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setOn(false), 4500);
+    const t = setTimeout(() => setOn(false), 6000);
     return () => clearTimeout(t);
   }, []);
   if (!on) return null;
   return (
-    <div className="jb-wrap" aria-live="polite">
-      <div className="jb-banner">BAD BEAT JACKPOT!</div>
-      {COINS.map((c, i) => (
-        <span
-          key={i}
-          className="jb-coin"
-          aria-hidden="true"
-          style={{ left: `${c.left}%`, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }}
-        >
-          {c.icon}
+    <div className="jb-card" aria-live="polite">
+      <span className="jb-row">
+        <span className="jb-title">💰 BAD BEAT JACKPOT</span>
+        {h.pool ? <b className="jb-amount">{gbp(h.pool)}</b> : null}
+      </span>
+      {h.loserName ? (
+        <span className="jb-line">
+          {h.loserName} lost with {h.loserHand || "a monster"}
+          {h.winnerName ? ` to ${h.winnerName}` : ""}
         </span>
-      ))}
+      ) : null}
     </div>
   );
 }

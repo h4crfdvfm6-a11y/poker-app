@@ -552,6 +552,10 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
              where club_id = $1 returning balance as start`,
         [clubId],
       );
+      // for the small "jackpot hit" card on the table
+      hit.pool = pool;
+      hit.loserName = loser.name;
+      hit.winnerName = winner.name;
       await recordBbjpHit({
         clubId,
         tableId,
