@@ -59,7 +59,33 @@ export type HandResult = {
   };
 };
 
+/** What happened, in order, for hand history. Contains no hole cards. */
+export type HistoryKind = "blind" | "ante" | "fold" | "check" | "call" | "bet" | "raise";
+
+export type HistoryEvent = {
+  /** position in the hand, 0-based; never reset, never skipped */
+  n: number;
+  street: Street;
+  seat: number;
+  memberId: string;
+  kind: HistoryKind;
+  /** chips this action put into the pot */
+  amount: number;
+  /** the seat is all-in after this action */
+  allIn: boolean;
+  /** everything this seat has put in this hand, after this action */
+  contributed: number;
+  /** total of everyone's contributions this hand, after this action */
+  pot: number;
+};
+
+export type StartStack = { seat: number; memberId: string; stack: number };
+
 export type EngineState = {
+  /** Full action sequence for hand history. Optional so hands saved before it existed still load. */
+  history?: HistoryEvent[];
+  /** Stacks at the start of the hand, before blinds and antes. */
+  startStacks?: StartStack[];
   handNo: number;
   street: Street;
   deck: Card[];
@@ -614,6 +640,8 @@ export function startHand(
     cucurucho: cucuruchoAnte > 0,
     squidCollected: 0,
     squidPaidOut: 0,
+    history: [],
+    startStacks: seats.map((s) => ({ seat: s.seat, memberId: s.memberId, stack: s.stack })),
   };
 
   const active = seats.filter((s) => !s.sittingOut && s.stack > 0);
@@ -636,6 +664,7 @@ export function startHand(
   if (state.cucurucho) {
     for (const s of active) {
       takeFromStack(s, cucuruchoAnte);
+      recordEvent(state, s, "ante", s.bet);
     }
     collectBets(state);
     state.street = "flop";
@@ -660,6 +689,7 @@ export function startHand(
     const ante = opts.bb;
     for (const s of active) {
       takeFromStack(s, ante);
+      recordEvent(state, s, "ante", s.bet);
     }
     collectBets(state);
     state.street = "flop";
@@ -695,7 +725,9 @@ export function startHand(
   const sbPlayer = state.seats.find((s) => s.seat === sbSeat)!;
   const bbPlayer = state.seats.find((s) => s.seat === bbSeat)!;
   takeFromStack(sbPlayer, opts.sb);
+  recordEvent(state, sbPlayer, "blind", sbPlayer.bet);
   takeFromStack(bbPlayer, opts.bb);
+  recordEvent(state, bbPlayer, "blind", bbPlayer.bet);
   state.currentBet = Math.max(sbPlayer.bet, bbPlayer.bet);
   state.minRaise = opts.bb;
 
@@ -720,6 +752,7 @@ export function startHand(
 function takeSquidAnte(state: EngineState, ante: number) {
   if (ante <= 0) return;
   let collected = 0;
+  const paid: Array<{ seat: EngineSeat; pay: number }> = [];
   for (const s of state.seats) {
     if (!s.hole.length || s.sittingOut || s.folded) continue;
     if (s.stack <= 0) continue; // already all-in on blinds/bomb
@@ -731,8 +764,13 @@ function takeSquidAnte(state: EngineState, ante: number) {
       s.allIn = true;
     }
     collected += pay;
+    paid.push({ seat: s, pay });
   }
   state.squidCollected = collected;
+  for (const { seat, pay } of paid) {
+    // Squid chips sit outside the main pot, so they are not in the pot total used for contributions.
+    recordEvent(state, seat, "ante", pay, cents(state.seats.reduce((a, x) => a + x.contributed, 0) + collected));
+  }
   if (collected > 0) {
     pushLog(state, `Squid ante ${ante} · pot +${collected}`);
   }
@@ -750,7 +788,60 @@ export function potLimitMaxTo(state: EngineState, seatNo: number): number {
 
 export type ActionType = "fold" | "check" | "call" | "bet" | "raise" | "allin";
 
+/** Records one betting action in state.history, then leaves the betting rules to applyActionCore. */
 export function applyAction(
+  state: EngineState,
+  seatNo: number,
+  type: ActionType,
+  amount = 0,
+): EngineState {
+  const before = state.seats.find((s) => s.seat === seatNo);
+  const contributedBefore = before?.contributed ?? 0;
+  const foldedBefore = before?.folded ?? false;
+  const streetBefore = state.street;
+  const currentBefore = state.currentBet;
+  const result = applyActionCore(state, seatNo, type, amount);
+  const seat = result.seats.find((s) => s.seat === seatNo);
+  if (!seat) return result;
+  const delta = cents(seat.contributed - contributedBefore);
+  let kind: HistoryKind;
+  if (seat.folded && !foldedBefore) kind = "fold";
+  else if (delta <= 0) kind = "check";
+  else if (currentBefore <= 0) kind = "bet";
+  else if (result.currentBet > currentBefore) kind = "raise";
+  else kind = "call";
+  recordEvent(result, seat, kind, delta, undefined, streetBefore);
+  return result;
+}
+
+/** Records a blind or straddle that was posted outside startHand (see straddle.ts). */
+export function recordPost(state: EngineState, seat: EngineSeat, kind: "blind" | "ante") {
+  recordEvent(state, seat, kind, seat.bet);
+}
+
+function recordEvent(
+  state: EngineState,
+  seat: EngineSeat,
+  kind: HistoryKind,
+  amount: number,
+  potOverride?: number,
+  street: Street = state.street,
+) {
+  if (!state.history) state.history = [];
+  state.history.push({
+    n: state.history.length,
+    street,
+    seat: seat.seat,
+    memberId: seat.memberId,
+    kind,
+    amount: cents(amount),
+    allIn: seat.allIn,
+    contributed: seat.contributed,
+    pot: potOverride ?? cents(state.seats.reduce((a, s) => a + s.contributed, 0)),
+  });
+}
+
+function applyActionCore(
   state: EngineState,
   seatNo: number,
   type: ActionType,

@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { serializeCards, type EngineState } from "./poker/engine";
 import { sortHoleIds } from "./poker/hand-order";
+import type { HistoryEvent, HistoryKind, StartStack } from "./poker/engine";
 
 /**
  * Hand history (ClubGG style). Every finished cash hand that is kept in
@@ -8,6 +9,18 @@ import { sortHoleIds } from "./poker/hand-order";
  * action log. A player only ever sees their own cards, cards that were shown
  * at a showdown, and cards a player (or bot) chose to show.
  */
+
+/** One action in the hand, without the player's id: use the seat to match players. */
+export type HistoryStep = {
+  n: number;
+  street: HistoryEvent["street"];
+  seat: number;
+  kind: HistoryKind;
+  amount: number;
+  allIn: boolean;
+  contributed: number;
+  pot: number;
+};
 
 export type RecordPlayer = {
   seat: number;
@@ -74,8 +87,8 @@ export async function recordHand(handFeeId: string, tableId: string, state: Engi
       /* hand_shows not made yet */
     }
     await sql(
-      `insert into hand_records (hand_fee_id, board, button, players_json, log_json)
-       values ($1, $2, $3, $4, $5)
+      `insert into hand_records (hand_fee_id, board, button, players_json, log_json, history_json)
+       values ($1, $2, $3, $4, $5, $6)
        on conflict (hand_fee_id) do nothing`,
       [
         handFeeId,
@@ -83,6 +96,7 @@ export async function recordHand(handFeeId: string, tableId: string, state: Engi
         state.button ?? 0,
         JSON.stringify(recordPlayers(tableId, state, chosen)),
         JSON.stringify((state.log || []).slice(-60)),
+        JSON.stringify({ v: 2, startStacks: state.startStacks ?? [], history: state.history ?? [] }),
       ],
     );
   } catch (error) {
@@ -177,7 +191,37 @@ export type HandDetail = HandSummary & {
   button: number;
   players: Array<Omit<RecordPlayer, "memberId"> & { me: boolean }>;
   log: string[];
+  /** Every action in order. Empty for hands saved before structured history. */
+  history: HistoryStep[];
+  startStacks: Array<{ seat: number; stack: number }>;
 };
+
+/** Reads history_json. Old rows and bad JSON give an empty history. Never includes player ids or cards. */
+export function parseHistory(raw: string | null | undefined): {
+  history: HistoryStep[];
+  startStacks: Array<{ seat: number; stack: number }>;
+} {
+  if (!raw) return { history: [], startStacks: [] };
+  try {
+    const data = JSON.parse(raw) as { v?: number; history?: HistoryEvent[]; startStacks?: StartStack[] };
+    if (data.v !== 2) return { history: [], startStacks: [] };
+    return {
+      history: (data.history ?? []).map((e) => ({
+        n: e.n,
+        street: e.street,
+        seat: e.seat,
+        kind: e.kind,
+        amount: e.amount,
+        allIn: e.allIn,
+        contributed: e.contributed,
+        pot: e.pot,
+      })),
+      startStacks: (data.startStacks ?? []).map((x) => ({ seat: x.seat, stack: x.stack })),
+    };
+  } catch {
+    return { history: [], startStacks: [] };
+  }
+}
 
 /** One hand, only if you played in it. Other players' cards only when shown. */
 export async function handDetail(memberId: string, id: string): Promise<HandDetail | null> {
@@ -197,9 +241,10 @@ export async function handDetail(memberId: string, id: string): Promise<HandDeta
     button: number | null;
     players_json: string | null;
     log_json: string | null;
+    history_json: string | null;
   }>(
     `select f.id, f.created_at, f.table_id, f.hand_no, f.title, f.game_type, f.sb, f.bb, f.pot,
-            m.net, r.board, r.button, r.players_json, r.log_json
+            m.net, r.board, r.button, r.players_json, r.log_json, r.history_json
      from member_fees m
      join hand_fees f on f.id = m.hand_fee_id
      left join hand_records r on r.hand_fee_id = f.id
@@ -223,6 +268,7 @@ export async function handDetail(memberId: string, id: string): Promise<HandDeta
     board: r.board ? r.board.split(",").filter(Boolean) : [],
     button: Number(r.button ?? 0),
     log: r.log_json ? (JSON.parse(r.log_json) as string[]) : [],
+    ...parseHistory(r.history_json),
     players: players.map(({ memberId: who, ...p }) => {
       const me = who === memberId;
       return { ...p, me, cards: me || p.shown ? p.cards : p.cards.map(() => "xx") };
