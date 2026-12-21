@@ -60,7 +60,7 @@ export type HandResult = {
 };
 
 /** What happened, in order, for hand history. Contains no hole cards. */
-export type HistoryKind = "blind" | "ante" | "fold" | "check" | "call" | "bet" | "raise";
+export type HistoryKind = "blind" | "ante" | "fold" | "check" | "call" | "bet" | "raise" | "refund";
 
 export type HistoryEvent = {
   /** position in the hand, 0-based; never reset, never skipped */
@@ -75,8 +75,15 @@ export type HistoryEvent = {
   allIn: boolean;
   /** everything this seat has put in this hand, after this action */
   contributed: number;
-  /** total of everyone's contributions this hand, after this action */
+  /** total of everyone's contributions this hand (the main pot), after this action */
   pot: number;
+  /** Squid chips collected this hand. Kept apart from the main pot. */
+  squidPot: number;
+  /**
+   * When the action happened (ms). Set by the table code after each action, never by the
+   * engine, so engine results stay the same for the same cards and actions.
+   */
+  at?: number;
 };
 
 export type StartStack = { seat: number; memberId: string; stack: number };
@@ -181,6 +188,7 @@ function returnUncalled(state: EngineState) {
     seat.stack = Math.round((seat.stack + back) * 100) / 100;
     if (seat.bet > matched) seat.bet = matched;
     if (seat.stack > 0) seat.allIn = false;
+    recordEvent(state, seat, "refund", back);
   }
 }
 
@@ -768,8 +776,8 @@ function takeSquidAnte(state: EngineState, ante: number) {
   }
   state.squidCollected = collected;
   for (const { seat, pay } of paid) {
-    // Squid chips sit outside the main pot, so they are not in the pot total used for contributions.
-    recordEvent(state, seat, "ante", pay, cents(state.seats.reduce((a, x) => a + x.contributed, 0) + collected));
+    // Squid chips sit outside the main pot: they go in squidPot, not pot.
+    recordEvent(state, seat, "ante", pay);
   }
   if (collected > 0) {
     pushLog(state, `Squid ante ${ante} · pot +${collected}`);
@@ -810,7 +818,7 @@ export function applyAction(
   else if (currentBefore <= 0) kind = "bet";
   else if (result.currentBet > currentBefore) kind = "raise";
   else kind = "call";
-  recordEvent(result, seat, kind, delta, undefined, streetBefore);
+  recordEvent(result, seat, kind, delta, streetBefore);
   return result;
 }
 
@@ -824,7 +832,6 @@ function recordEvent(
   seat: EngineSeat,
   kind: HistoryKind,
   amount: number,
-  potOverride?: number,
   street: Street = state.street,
 ) {
   if (!state.history) state.history = [];
@@ -837,8 +844,16 @@ function recordEvent(
     amount: cents(amount),
     allIn: seat.allIn,
     contributed: seat.contributed,
-    pot: potOverride ?? cents(state.seats.reduce((a, s) => a + s.contributed, 0)),
+    pot: cents(state.seats.reduce((a, s) => a + s.contributed, 0)),
+    squidPot: cents(state.squidCollected || 0),
   });
+}
+
+/** Table code calls this after each action with the time it happened; only unstamped events are touched. */
+export function stampHistory(state: EngineState, at: number) {
+  for (const e of state.history ?? []) {
+    if (e.at == null) e.at = at;
+  }
 }
 
 function applyActionCore(

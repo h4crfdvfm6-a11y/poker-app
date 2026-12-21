@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyAction, startHand, type EngineState } from "./engine";
+import { applyAction, startHand, stampHistory, type EngineState } from "./engine";
 
 function table(stacks: number[]): EngineState {
   return startHand(
@@ -116,4 +116,54 @@ test("hands saved before history existed still play", () => {
   applyAction(state, state.toAct!, "call");
   assert.equal(state.history!.length, 1);
   assert.equal(state.history![0]!.kind, "call");
+});
+
+test("uncalled chips handed back are recorded as a refund, with the amount", () => {
+  const state = table([500, 500]);
+  // p0 (button, SB) raises to 200; p1 folds, so the unmatched part comes back to p0
+  applyAction(state, 0, "raise", 200);
+  applyAction(state, 1, "fold");
+  const refunds = (state.history ?? []).filter((e) => e.kind === "refund");
+  assert.equal(refunds.length, 1);
+  assert.equal(refunds[0]!.seat, 0);
+  assert.equal(refunds[0]!.amount, 180); // p0 put in 200, the BB matched only 20
+  assert.equal(refunds[0]!.memberId, "p0");
+});
+
+test("stamps are applied only when the table code asks, and only once per event", () => {
+  const state = table([500, 500, 500]);
+  applyAction(state, 0, "call");
+  applyAction(state, 1, "call");
+  stampHistory(state, 1000);
+  applyAction(state, 2, "check");
+  stampHistory(state, 2000);
+  const stamps = (state.history ?? []).map((e) => e.at);
+  assert.deepEqual(stamps.slice(0, 3), [1000, 1000, 1000]); // blinds and p0's call, stamped at the first call
+  assert.equal(stamps[stamps.length - 1], 2000);
+});
+
+test("squid chips are kept out of the main pot and reported separately", () => {
+  const state = startHand(
+    [0, 1, 2].map((seat) => ({ seat, memberId: `p${seat}`, name: `P${seat}`, stack: 500, isBot: false, sittingOut: false })),
+    {
+      handNo: 9,
+      button: 0,
+      sb: 10,
+      bb: 20,
+      rakePercent: 0,
+      rakeCapBb: 0,
+      bbjpEnabled: false,
+      bbjpTrigger: "AAAKK",
+      gameType: "NLH",
+      squidAnte: 5,
+    } as Parameters<typeof startHand>[1],
+  );
+  const squidEvents = (state.history ?? []).filter((e) => e.kind === "ante");
+  assert.equal(squidEvents.length, 3);
+  for (const e of squidEvents) {
+    assert.equal(e.squidPot, 15);
+  }
+  const last = state.history![state.history!.length - 1]!;
+  // the main pot is blinds only: squid chips are not in it
+  assert.equal(last.pot, 30);
 });
