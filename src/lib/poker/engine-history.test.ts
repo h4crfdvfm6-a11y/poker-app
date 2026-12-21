@@ -125,6 +125,11 @@ test("uncalled chips handed back are recorded as a refund, with the amount", () 
   applyAction(state, 1, "fold");
   const refunds = (state.history ?? []).filter((e) => e.kind === "refund");
   assert.equal(refunds.length, 1);
+  // the refund comes after the fold that caused it, and is the last event
+  const log = state.history ?? [];
+  assert.equal(log[log.length - 2]!.kind, "fold");
+  assert.equal(log[log.length - 1]!.kind, "refund");
+  assert.deepEqual(log.map((e) => e.n), log.map((_, i) => i));
   assert.equal(refunds[0]!.seat, 0);
   assert.equal(refunds[0]!.amount, 180); // p0 put in 200, the BB matched only 20
   assert.equal(refunds[0]!.memberId, "p0");
@@ -160,9 +165,9 @@ test("squid chips are kept out of the main pot and reported separately", () => {
   );
   const squidEvents = (state.history ?? []).filter((e) => e.kind === "ante");
   assert.equal(squidEvents.length, 3);
-  for (const e of squidEvents) {
-    assert.equal(e.squidPot, 15);
-  }
+  // each payment shows the running squid total, not the final one
+  assert.deepEqual(squidEvents.map((e) => e.squidPot), [5, 10, 15]);
+  assert.deepEqual(squidEvents.map((e) => e.amount), [5, 5, 5]);
   const last = state.history![state.history!.length - 1]!;
   // the main pot is blinds only: squid chips are not in it
   assert.equal(last.pot, 30);

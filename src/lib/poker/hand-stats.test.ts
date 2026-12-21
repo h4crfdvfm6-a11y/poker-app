@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HistoryEvent, HistoryKind } from "./engine";
 import { applyAction, startHand } from "./engine";
-import { handFlags, summarizePreflop } from "./hand-stats";
+import { handFlags, isCompleteHand, summarizePreflop, type HandRecord } from "./hand-stats";
 import { applyStraddles } from "./straddle";
 
 function ev(seat: number, kind: HistoryKind, street: HistoryEvent["street"] = "preflop"): HistoryEvent {
@@ -18,6 +18,11 @@ function ev(seat: number, kind: HistoryKind, street: HistoryEvent["street"] = "p
     pot: 0,
     squidPot: 0,
   };
+}
+
+/** A stored record for a finished hand. */
+function rec(events: HistoryEvent[], complete = true): HandRecord {
+  return { complete, events };
 }
 
 /** Numbers each hand's events from 0, as the engine does. */
@@ -36,7 +41,7 @@ test("VPIP, PFR and 3-Bet from three hands for p1", () => {
     // p1 is not in this hand at all
     hand(ev(0, "blind"), ev(2, "fold")),
   ];
-  const s = summarizePreflop(hands, "p1");
+  const s = summarizePreflop(hands.map((h) => rec(h)), "p1");
   assert.equal(s.hands, 3);
   assert.equal(s.vpip, 33.3); // only the 3-bet hand
   assert.equal(s.pfr, 33.3);
@@ -46,7 +51,7 @@ test("VPIP, PFR and 3-Bet from three hands for p1", () => {
 
 test("blinds and antes are not voluntary", () => {
   const hands: HistoryEvent[][] = [hand(ev(1, "ante"), ev(1, "blind"), ev(0, "fold"))];
-  const s = summarizePreflop(hands, "p1");
+  const s = summarizePreflop(hands.map((h) => rec(h)), "p1");
   assert.equal(s.vpip, 0);
   assert.equal(s.pfr, 0);
   assert.equal(s.threeBet, null); // no chance to 3-bet
@@ -61,13 +66,13 @@ test("a real engine hand gives the same flags as the events", () => {
   applyAction(state, 0, "raise", 60);
   applyAction(state, 1, "call");
   applyAction(state, 2, "fold");
-  const s = summarizePreflop([state.history!], "p0");
+  const s = summarizePreflop([rec(state.history!)], "p0");
   assert.equal(s.vpip, 100);
   assert.equal(s.pfr, 100);
-  const sb = summarizePreflop([state.history!], "p1");
+  const sb = summarizePreflop([rec(state.history!)], "p1");
   assert.equal(sb.vpip, 100);
   assert.equal(sb.pfr, 0);
-  const bb = summarizePreflop([state.history!], "p2");
+  const bb = summarizePreflop([rec(state.history!)], "p2");
   assert.equal(bb.vpip, 0);
 });
 
@@ -95,7 +100,7 @@ test("a 4-bet is not counted as a 3-bet", () => {
   assert.equal(f0.fourBet, true);
   assert.equal(f0.fourBetOpportunity, true); // p0 faced the 3-bet before its 4-bet
   const f1 = handFlags(h, "p1")!;
-  assert.equal(f1.fourBetOpportunity, true); // p1 faced a 3-bet when it was their turn to act again
+  assert.equal(f1.fourBetOpportunity, false); // p1 faced the 4-bet, not a 3-bet: no 4-bet chance
 });
 
 test("a 3-bet opportunity counts a raise that came in after the player's first action", () => {
@@ -109,7 +114,43 @@ test("a 3-bet opportunity counts a raise that came in after the player's first a
 test("a hand with no history, or a history with a gap, is skipped by the stats", () => {
   const good = hand(ev(1, "blind"), ev(2, "blind"), ev(0, "raise"), ev(1, "call"));
   const gap = [ev(1, "blind"), ev(2, "blind"), ev(0, "raise")].map((e, i) => ({ ...e, n: i * 2 }));
-  const s = summarizePreflop([good, gap, []], "p1");
+  const s = summarizePreflop([rec(good), rec(gap), rec([])], "p1");
   assert.equal(s.hands, 1);
   assert.equal(s.skipped, 2);
+});
+
+test("a truncated record is skipped even if it only has the opening blinds", () => {
+  // the record never says the hand finished, so the blinds alone are not enough
+  const truncated = hand(ev(1, "blind"), ev(2, "blind"));
+  assert.equal(isCompleteHand(rec(truncated, false)), false);
+  const s = summarizePreflop([rec(truncated, false)], "p1");
+  assert.equal(s.hands, 0);
+  assert.equal(s.skipped, 1);
+});
+
+test("a finished hand where everyone is all-in after the blinds still counts", () => {
+  // automatic all-in: no actions after the blinds, but the hand did finish
+  const allIn = hand(ev(1, "blind"), ev(2, "blind"));
+  assert.equal(isCompleteHand(rec(allIn, true)), true);
+  const s = summarizePreflop([rec(allIn, true)], "p1");
+  assert.equal(s.hands, 1);
+  assert.equal(s.skipped, 0);
+});
+
+test("facing an existing 3-bet is a 4-bet opportunity, not a 3-bet opportunity", () => {
+  // p0 opens, p1 3-bets, p0 faces the 3-bet and folds
+  const h = hand(ev(1, "blind"), ev(2, "blind"), ev(0, "raise"), ev(1, "raise"), ev(0, "fold"));
+  const f0 = handFlags(h, "p0")!;
+  assert.equal(f0.threeBetOpportunity, false);
+  assert.equal(f0.fourBetOpportunity, true);
+  assert.equal(f0.fourBet, false);
+});
+
+test("a short all-in raise counts as a raise for the opportunity and for the 3-bet", () => {
+  // p0 limps, p1 raises all-in for less than a full raise, p0 gets to 3-bet it
+  const h = hand(ev(1, "blind"), ev(2, "blind"), ev(0, "call"), ev(1, "raise"), ev(0, "raise"));
+  const f0 = handFlags(h, "p0")!;
+  assert.equal(f0.threeBetOpportunity, true);
+  assert.equal(f0.threeBet, true);
+  assert.equal(f0.vpip, true);
 });
