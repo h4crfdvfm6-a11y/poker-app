@@ -12,6 +12,7 @@ import { after } from "next/server";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
+import { latestBbjpHit } from "@/lib/bbjp-hits";
 import { clubLevel, clubNotice, clubPlayerCount, clubPopup, seatedByTable } from "@/lib/club-home";
 
 export async function GET() {
@@ -78,6 +79,9 @@ export async function GET() {
       trigger_hand: bbjp.trigger_hand,
       cycle_collections: bbjp.cycle_collections,
       minimum_hand: bbjp.minimum_hand,
+      omaha_balance: bbjp.omaha_balance,
+      // the newest win of the last 2 days: every player sees a "jackpot hit" pop-up once
+      last_hit: await latestBbjpHit(clubId),
     },
     me,
     myTournamentIds,

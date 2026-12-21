@@ -49,6 +49,9 @@ export type HandResult = {
     winnerShare: number;
     othersShare: number;
     others: number[];
+    /** e.g. "Full House" / "Four of a Kind", for the winners list */
+    loserHand?: string;
+    winnerHand?: string;
   };
 };
 
@@ -470,6 +473,8 @@ function showdown(state: EngineState) {
         others: state.dealtIn.filter(
           (s) => s !== loser.seat.seat && s !== winner.seat.seat,
         ),
+        loserHand: handName(loser.score),
+        winnerHand: handName(winner.score),
       };
       pushLog(
         state,

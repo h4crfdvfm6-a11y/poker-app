@@ -356,8 +356,12 @@ export function cmpHands(
 }
 
 /** Loser's hand is at least the ladder hand (a full house as good or better; quads / SF always). */
+/** Omaha jackpot: the losing hand must be Four of a Kind or better. */
+export const OMAHA_BBJP_TRIGGER = "QUADS";
+
 export function meetsBbjpTrigger(score: HandScore, trigger: string): boolean {
   const cat = score[0] ?? -1;
+  if (trigger === OMAHA_BBJP_TRIGGER) return cat >= CAT.quads;
   if (cat > CAT.fullHouse) return true; // quads / SF
   if (cat < CAT.fullHouse) return false;
   const trip = score[1] ?? 0;

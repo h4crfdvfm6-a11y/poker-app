@@ -126,7 +126,8 @@ export async function resetClubForTest(keepName: string) {
     // 5. club totals: rake 0, jackpot 0 (ladder back to the top), bot fund to its start
     await q("update club_rake set total_rake = 0, updated_at = now() where club_id = $1", [DEFAULT_CLUB_ID]);
     await q(
-      `update bbjp_settings set balance = 0, cycle_collections = 0, ladder_base_idx = 0,
+      `update bbjp_settings set balance = 0, backup = 0, omaha_balance = 0, omaha_backup = 0,
+       cycle_collections = 0, ladder_base_idx = 0,
        ladder_base_balance = 0, updated_at = now() where club_id = $1`,
       [DEFAULT_CLUB_ID],
     );

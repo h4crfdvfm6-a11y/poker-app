@@ -39,9 +39,12 @@ import {
   isAllInOrFold,
   isGameType,
   isOfc,
+  isOmaha,
   isPotLimit,
   type GameType,
 } from "./poker/variants";
+import { OMAHA_BBJP_TRIGGER } from "./poker/eval";
+import { recordBbjpHit } from "./bbjp-hits";
 import { getMemberCosmetics } from "./shop";
 import { countHandPlayed } from "./time-bank";
 import { applyPendingAddOns, pendingAddOn } from "./table-addon";
@@ -467,26 +470,46 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
       [rake, clubId],
     );
   }
+  // Omaha games have their own jackpot (see migration 038)
+  const omaha = isOmaha(state.gameType);
   if (bbjpFee > 0) {
-    const hand = await bumpBbjpCollections(bbjpFee, clubId);
-    await sql(
-      `update bbjp_settings
-       set balance = balance + $1, trigger_hand = $2, updated_at = now()
-       where club_id = $3`,
-      [bbjpFee, hand, clubId],
+    // part of every fee goes to the backup pot: the next jackpot starts from it
+    const [cfg] = await sql<{ backup_pct: string | null }>(
+      `select backup_pct from bbjp_settings where club_id = $1`,
+      [clubId],
     );
+    const pct = Math.max(0, Math.min(50, num(cfg?.backup_pct ?? 20)));
+    const toBackup = Math.round(bbjpFee * pct) / 100;
+    const toPot = Math.round((bbjpFee - toBackup) * 100) / 100;
+    if (omaha) {
+      await sql(
+        `update bbjp_settings
+         set omaha_balance = omaha_balance + $1, omaha_backup = omaha_backup + $2, updated_at = now()
+         where club_id = $3`,
+        [toPot, toBackup, clubId],
+      );
+    } else {
+      const hand = await bumpBbjpCollections(toPot, clubId);
+      await sql(
+        `update bbjp_settings
+         set balance = balance + $1, backup = backup + $2, trigger_hand = $3, updated_at = now()
+         where club_id = $4`,
+        [toPot, toBackup, hand, clubId],
+      );
+    }
   }
   if (state.result.bbjpHit) {
+    const col = omaha ? "omaha_balance" : "balance";
     const claimed = await sql<{ pool: string }>(
       `with old as (
-         select club_id, balance as pool
+         select club_id, ${col} as pool
          from bbjp_settings
-         where club_id = $1 and enabled = true and balance > 0
+         where club_id = $1 and enabled = true and ${col} > 0
        )
        update bbjp_settings b
-       set balance = 0, updated_at = now()
+       set ${col} = 0, updated_at = now()
        from old
-       where b.club_id = old.club_id and b.balance = old.pool
+       where b.club_id = old.club_id and b.${col} = old.pool
        returning old.pool`,
       [clubId],
     );
@@ -516,7 +539,36 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
         });
       }
       // Award starts a new jackpot collections cycle (ladder → AAAKK).
-      await resetBbjpCollectionsCycle(clubId);
+      if (!omaha) await resetBbjpCollectionsCycle(clubId);
+      // the next jackpot starts from the backup pot, not from zero
+      const [restart] = await sql<{ start: string }>(
+        omaha
+          ? `update bbjp_settings
+             set omaha_balance = omaha_balance + omaha_backup, omaha_backup = 0, updated_at = now()
+             where club_id = $1 returning omaha_balance as start`
+          : `update bbjp_settings
+             set balance = balance + backup, ladder_base_balance = balance + backup, backup = 0,
+                 updated_at = now()
+             where club_id = $1 returning balance as start`,
+        [clubId],
+      );
+      await recordBbjpHit({
+        clubId,
+        tableId,
+        gameType: state.gameType,
+        handNo: state.handNo,
+        potKind: omaha ? "omaha" : "holdem",
+        pool,
+        loserName: loser.name,
+        loserHand: hit.loserHand ?? "",
+        loserPay,
+        winnerName: winner.name,
+        winnerHand: hit.winnerHand ?? "",
+        winnerPay,
+        othersPay: othersPool,
+        othersCount: others.length,
+        nextStart: num(restart?.start ?? 0),
+      });
       state.log.push(
         `BBJP paid ${loserPay} to ${loser.name}, ${winnerPay} to ${winner.name} · ladder reset`,
       );
@@ -863,13 +915,22 @@ export async function getTableView(
     sizing: legal.sizing,
     phase: runtime.phase,
     version: runtime.version,
-    bbjp: {
-      balance: num(bbjp.balance),
-      enabled: bbjp.enabled,
-      trigger: bbjp.minimum_hand ?? bbjp.trigger_hand,
-      collections: num(bbjp.cycle_collections ?? 0),
-      minimumHand: bbjp.minimum_hand ?? bbjp.trigger_hand,
-    },
+    // Omaha tables show the Omaha jackpot (Four of a Kind or better)
+    bbjp: isOmaha(gameType)
+      ? {
+          balance: num(bbjp.omaha_balance),
+          enabled: bbjp.enabled,
+          trigger: "QUADS",
+          collections: 0,
+          minimumHand: "QUADS",
+        }
+      : {
+          balance: num(bbjp.balance),
+          enabled: bbjp.enabled,
+          trigger: bbjp.minimum_hand ?? bbjp.trigger_hand,
+          collections: num(bbjp.cycle_collections ?? 0),
+          minimumHand: bbjp.minimum_hand ?? bbjp.trigger_hand,
+        },
   };
 }
 
@@ -1074,7 +1135,8 @@ async function beginNextHand(tableId: string) {
       rakePercent: isTournament ? 0 : num(table.rake_percent),
       rakeCapBb: isTournament ? 0 : num(table.rake_cap_bb),
       bbjpEnabled: !isTournament && Boolean(table.bbjp_enabled) && bbjp.enabled,
-      bbjpTrigger: bbjp.trigger_hand,
+      // Omaha has its own jackpot: the loser needs Four of a Kind or better
+      bbjpTrigger: isOmaha(gameType) ? OMAHA_BBJP_TRIGGER : bbjp.trigger_hand,
       gameType,
       squidAnte,
       cucuruchoAnte,

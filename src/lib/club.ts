@@ -783,10 +783,15 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
     drop_every: string;
     ladder_base_idx: number;
     ladder_base_balance: string;
+    backup: string | null;
+    backup_pct: string | null;
+    omaha_balance: string | null;
+    omaha_backup: string | null;
   }>(
     `select balance, enabled, trigger_hand, coalesce(cycle_collections, 0) as cycle_collections,
             frozen, frozen_hand, rake_share_pct, club_rake_percent, club_rake_cap_bb,
-            drop_every, ladder_base_idx, ladder_base_balance
+            drop_every, ladder_base_idx, ladder_base_balance,
+            backup, backup_pct, omaha_balance, omaha_backup
      from bbjp_settings where club_id = $1`,
     [clubId],
   );
@@ -846,6 +851,13 @@ export async function getBbjp(clubId = DEFAULT_CLUB_ID) {
     club_rake_percent: row?.club_rake_percent == null ? null : num(row.club_rake_percent),
     club_rake_cap_bb: row?.club_rake_cap_bb == null ? null : num(row.club_rake_cap_bb),
     topups,
+    /** kept back from each fee: the next Hold'em jackpot starts from it */
+    backup: num(row?.backup ?? 0),
+    /** % of each jackpot fee that goes to the backup pot */
+    backup_pct: num(row?.backup_pct ?? 20),
+    /** the separate Omaha jackpot (losing hand: Four of a Kind or better) and its backup */
+    omaha_balance: num(row?.omaha_balance ?? 0),
+    omaha_backup: num(row?.omaha_backup ?? 0),
   };
 }
 
