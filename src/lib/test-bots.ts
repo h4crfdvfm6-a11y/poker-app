@@ -36,11 +36,13 @@ function ensureTestSchema() {
   return schemaReady;
 }
 
-type TableInfo = { format: string; status: string; hold_active: boolean };
+type TableInfo = { format: string; status: string; hold_active: boolean; bots_enabled: boolean };
 
 async function tableInfo(tableId: string) {
+  await sql(`alter table cash_tables add column if not exists bots_enabled boolean not null default true`);
   const [t] = await sql<TableInfo>(
-    `select format, status, coalesce(bot_hold_until > now(), false) as hold_active
+    `select format, status, coalesce(bot_hold_until > now(), false) as hold_active,
+            coalesce(bots_enabled, true) as bots_enabled
      from cash_tables where id = $1`,
     [tableId],
   );
@@ -71,6 +73,15 @@ export async function manageTestBots(tableId: string, viewerId: string | null) {
   const table = await tableInfo(tableId);
   if (!table || table.format === "tournament" || table.status !== "open") return;
   if (!(await betweenHands(tableId))) return;
+  // This table was opened without bots: stand any bots up and leave the seats empty.
+  if (!table.bots_enabled) {
+    const bots = await sql<{ member_id: string }>(
+      `select member_id from table_seats where table_id = $1 and is_bot and member_id is not null`,
+      [tableId],
+    );
+    for (const bot of bots) await leaveTable(tableId, bot.member_id).catch(() => undefined);
+    return;
+  }
 
   // Bots that ran out of chips stood up as "Sitting out" and kept the seat for
   // good (bomb pots, with an ante every hand, emptied the table of live bots).

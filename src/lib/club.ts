@@ -59,6 +59,7 @@ export type CashTable = {
   cucurucho_enabled?: boolean;
   cucurucho_ante_bb?: string | number;
   cucurucho_every_hands?: number;
+  bots_enabled?: boolean;
 };
 
 export type Tournament = {
@@ -376,6 +377,8 @@ export async function createTable(input: {
   cucuruchoEnabled?: boolean;
   cucuruchoAnteBb?: number;
   cucuruchoEveryHands?: number;
+  /** When false, this cash table is never filled with bots. Default true. */
+  botsEnabled?: boolean;
   clubId?: string;
 }) {
   await ensureClubSeeded();
@@ -383,6 +386,7 @@ export async function createTable(input: {
     throw new Error("Rake percent must be between 0 and 20");
   }
   await ensureTablePlaySchema();
+  await sql(`alter table cash_tables add column if not exists bots_enabled boolean not null default true`);
   const requested = input.gameType ?? "NLH";
   if (!isGameType(requested)) throw new Error("Unknown game");
   const gameType = requested as GameType;
@@ -406,8 +410,8 @@ export async function createTable(input: {
       id, club_id, title, game_type, format, sb, bb, seats,
       buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private,
       squid_enabled, squid_target,
-      cucurucho_enabled, cucurucho_ante_bb, cucurucho_every_hands, status
-    ) values ($1,$2,$3,$4,'ring',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'open')`,
+      cucurucho_enabled, cucurucho_ante_bb, cucurucho_every_hands, bots_enabled, status
+    ) values ($1,$2,$3,$4,'ring',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'open')`,
     [
       tableId,
       input.clubId ?? DEFAULT_CLUB_ID,
@@ -427,6 +431,7 @@ export async function createTable(input: {
       false, // club v1: no Cucurucho
       cucuruchoAnteBb,
       cucuruchoEveryHands,
+      input.botsEnabled !== false,
     ],
   );
   const [table] = await sql<CashTable>("select * from cash_tables where id = $1", [
@@ -713,9 +718,11 @@ export async function createTournament(input: {
   gameType?: string;
   rebuyUntilLevel?: number;
   clubId?: string;
+  botsEnabled?: boolean;
 }) {
   await ensureClubSeeded();
   await ensureRebuySchema();
+  await sql(`alter table tournaments add column if not exists bots_enabled boolean not null default false`);
   const clubId = input.clubId ?? DEFAULT_CLUB_ID;
   if (!Number.isInteger(input.rebuyUntilLevel ?? 0) || (input.rebuyUntilLevel ?? 0) < 0 || (input.rebuyUntilLevel ?? 0) > 17) throw new Error("Last rebuy level must be 0–17");
   if (!Number.isFinite(input.buyIn) || input.buyIn < 0) throw new Error("Buy-in must be zero or more");
@@ -759,6 +766,9 @@ export async function createTournament(input: {
       kind === "spin" ? 0 : input.rebuyUntilLevel ?? 0,
     ],
   );
+  if (input.botsEnabled) {
+    await sql("update tournaments set bots_enabled = true where id = $1", [tournamentId]);
+  }
   const rows = await listTournaments(clubId);
   return rows.find((t) => t.id === tournamentId)!;
 }

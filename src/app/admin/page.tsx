@@ -51,6 +51,7 @@ type Table = {
   format?: string;
   straddle_enabled?: boolean;
   mississippi_enabled?: boolean;
+  bots_enabled?: boolean;
   status: string;
 };
 
@@ -108,6 +109,7 @@ export default function AdminPage() {
     isPrivate: false,
     straddleEnabled: false,
     mississippiEnabled: false,
+    botsEnabled: true,
   });
 
   const [bbjpAmount, setBbjpAmount] = useState("1000");
@@ -245,6 +247,7 @@ export default function AdminPage() {
         isPrivate: tableForm.isPrivate,
         straddleEnabled: tableForm.straddleEnabled,
         mississippiEnabled: tableForm.mississippiEnabled,
+        botsEnabled: tableForm.botsEnabled,
       }),
     });
     const json = await res.json();
@@ -278,7 +281,7 @@ export default function AdminPage() {
   /** Switch straddles / Mississippi straddle on or off for a cash table. */
   async function setStraddle(
     id: string,
-    flags: { straddleEnabled?: boolean; mississippiEnabled?: boolean },
+    flags: { straddleEnabled?: boolean; mississippiEnabled?: boolean; botsEnabled?: boolean },
   ) {
     setError("");
     const res = await fetch("/api/admin/tables", {
@@ -692,6 +695,19 @@ export default function AdminPage() {
                 Mississippi straddle
               </label>
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={tableForm.botsEnabled}
+                onChange={(e) =>
+                  setTableForm((s) => ({ ...s, botsEnabled: e.target.checked }))
+                }
+              />
+              <span>
+                <b>Add bots</b> — fill empty seats so the table can run. Turn this off for a players-only table.
+              </span>
+            </label>
             <button className="btn btn-gold" type="submit">
               Create table with rake
             </button>
@@ -719,6 +735,7 @@ export default function AdminPage() {
                     : ""}
                   {t.straddle_enabled ? " · Straddles" : ""}
                   {t.mississippi_enabled ? " · Mississippi" : ""}
+                  {t.format !== "tournament" ? (t.bots_enabled === false ? " · No bots" : " · Bots") : ""}
                 </p>
                 {t.format !== "tournament" && t.status === "open" ? (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -739,6 +756,15 @@ export default function AdminPage() {
                       }
                     >
                       Mississippi {t.mississippi_enabled ? "ON" : "OFF"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn !py-2 !text-sm ${t.bots_enabled === false ? "btn-ghost" : "btn-gold"}`}
+                      onClick={() =>
+                        void setStraddle(t.id, { botsEnabled: t.bots_enabled === false })
+                      }
+                    >
+                      Bots {t.bots_enabled === false ? "OFF" : "ON"}
                     </button>
                   </div>
                 ) : null}

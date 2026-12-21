@@ -53,6 +53,12 @@ async function payPlace(
        values ($1,$2,$3,$4,$5,'system')`,
       [id("led"), t.club_id, memberId, amount, `mtt_prize:${t.id}:${place}`],
     );
+  } else if (amount > 0 && isBot) {
+    // A bot's prize stays in the club, in the bot fund.
+    await q(
+      `update club_rake set bot_float = bot_float + $1, updated_at = now() where club_id = $2`,
+      [amount, t.club_id],
+    );
   }
 }
 

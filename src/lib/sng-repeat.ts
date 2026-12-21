@@ -42,10 +42,10 @@ export async function openNextRepeat(tournamentId: string) {
   await sql(
     `insert into tournaments (
        id, club_id, title, buy_in, fee, starting_stack, max_players, blind_minutes,
-       status, starts_at, kind, game_type, rebuy_until_level, payouts_json, bounty_pct, repeats
+       status, starts_at, kind, game_type, rebuy_until_level, payouts_json, bounty_pct, repeats, bots_enabled
      )
      select $2, club_id, title, buy_in, fee, starting_stack, max_players, blind_minutes,
-            'scheduled', null, kind, game_type, rebuy_until_level, payouts_json, bounty_pct, true
+            'scheduled', null, kind, game_type, rebuy_until_level, payouts_json, bounty_pct, true, bots_enabled
      from tournaments where id = $1`,
     [tournamentId, newId],
   );

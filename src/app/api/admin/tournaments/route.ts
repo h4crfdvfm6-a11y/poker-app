@@ -44,6 +44,7 @@ export async function POST(request: Request) {
     bountyPct?: number;
     /** repeating Sit & Go: starts when full, then an identical one opens (one table only) */
     repeats?: boolean;
+    botsEnabled?: boolean;
   };
   const gameType = body.gameType && isGameType(body.gameType) ? body.gameType : "NLH";
   if (isOfc(gameType)) {
@@ -77,6 +78,7 @@ export async function POST(request: Request) {
       gameType,
       rebuyUntilLevel: Number(body.rebuyUntilLevel ?? 0),
       clubId: ctx.clubId,
+      botsEnabled: Boolean(body.botsEnabled),
     });
     if (payouts) await setTournamentPayouts(tournament.id, payouts);
     const bountyPct =
@@ -89,10 +91,10 @@ export async function POST(request: Request) {
     }
     await logAdmin(
       "Create tournament",
-      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}`,
+      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}${body.botsEnabled ? " · bots" : ""}`,
       ctx.clubId,
     );
-    return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct, repeats } });
+    return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct, repeats, bots_enabled: Boolean(body.botsEnabled) } });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Failed" },

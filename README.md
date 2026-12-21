@@ -8,8 +8,8 @@ Live at https://sharkclub.uk (also https://shark-club-eight.vercel.app).
 ## What's in it
 
 - **Lobby**: join with the club invite code, Bad Beat Jackpot board, open tables, tournaments
-- **Tables**: Hold'em, PLO / PLO5 / PLO6, PLO Hi-Lo, Open Face and more; bots with 13 personalities fill seats
-- **Tournaments**: Sit & Go, Spin & Gold and multi-table (up to 200 players)
+- **Tables**: Hold'em, PLO / PLO5 / PLO6, PLO Hi-Lo, Open Face and more; when a table is opened, the admin chooses whether bots fill empty seats
+- **Tournaments**: Sit & Go, Spin & Gold and multi-table (up to 200 players); when a tournament is created, the admin chooses whether bots fill empty seats at the start
 - **Admin** (PIN): players and chips, tables, rake, jackpot ladder, tournaments, emergency tools, reset club
 
 ## Run it locally

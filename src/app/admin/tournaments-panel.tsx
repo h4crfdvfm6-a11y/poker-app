@@ -27,6 +27,7 @@ type Tournament = {
   bounty_pct?: number;
   /** repeating Sit & Go: starts when full, then a new one opens */
   repeats?: boolean;
+  bots_enabled?: boolean;
   results?: Array<{ member_id: string; display_name: string; finish_place: number; prize: string }>;
 };
 
@@ -114,6 +115,7 @@ export function TournamentsPanel() {
     payouts: "",
     bounty: false,
     repeats: false,
+    botsEnabled: false,
   });
 
   const load = useCallback(async () => {
@@ -150,6 +152,7 @@ export function TournamentsPanel() {
         payouts: form.kind === "spin" ? null : form.payouts,
         bountyPct: form.kind !== "spin" && form.bounty ? 50 : 0,
         repeats: form.repeats,
+        botsEnabled: form.botsEnabled,
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -158,7 +161,7 @@ export function TournamentsPanel() {
       setError(json.error || "Could not create the tournament");
       return;
     }
-    setForm((s) => ({ ...s, title: "" }));
+    setForm((s) => ({ ...s, title: "", botsEnabled: false }));
     await load();
   }
 
@@ -215,8 +218,12 @@ export function TournamentsPanel() {
         </div>
         <p className="text-xs text-[var(--muted)]">
           {form.kind === "spin"
-            ? "3 players, fast blinds. Starts by itself when the 3rd player registers; the prize is the buy-in × a random multiplier."
-            : `Up to 9 players play one table; more players play on several tables of ${seatCap} that are balanced and broken as players bust, down to the final table. You press Start when players have registered (at least 2).`}
+            ? form.botsEnabled
+              ? "3 players, fast blinds. Starts by itself when the 3rd player registers. You can also press Start earlier, and bots fill the empty seats. The prize is the buy-in × a random multiplier."
+              : "3 players, fast blinds. Starts by itself when the 3rd player registers; the prize is the buy-in × a random multiplier."
+            : form.botsEnabled
+              ? `Up to 9 players play one table; more players play on several tables of ${seatCap} that are balanced and broken as players bust, down to the final table. With bots on, you can press Start once at least 1 player has registered.`
+              : `Up to 9 players play one table; more players play on several tables of ${seatCap} that are balanced and broken as players bust, down to the final table. You press Start when players have registered (at least 2).`}
         </p>
         {field("title", "Name (optional)", "text")}
         <div>
@@ -248,9 +255,21 @@ export function TournamentsPanel() {
             onChange={(e) => setForm((s) => ({ ...s, repeats: e.target.checked }))}
           />
           <span>
-            <b>Repeat</b> (one table, players only — no bots): it starts by itself as soon as every seat is
+            <b>Repeat</b> (one table): it starts by itself as soon as every seat is
             taken, and a new one just the same opens straight away for the next players. To stop it, cancel
             the one that is waiting for players.
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={form.botsEnabled}
+            onChange={(e) => setForm((s) => ({ ...s, botsEnabled: e.target.checked }))}
+          />
+          <span>
+            <b>Add bots</b> — when it starts, empty seats are filled with bots up to the player limit.
+            Bots do not pay a buy-in, and a prize a bot wins goes back to the club bot fund.
           </span>
         </label>
         {form.kind !== "spin" ? (
@@ -315,7 +334,8 @@ export function TournamentsPanel() {
                 <p className="text-sm text-[var(--muted)]">
                   {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"}
                   {Number(t.bounty_pct ?? 0) > 0 ? " · Bounty Hunters" : ""}
-                  {t.repeats ? " · Repeats" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
+                  {t.repeats ? " · Repeats" : ""}
+                  {t.bots_enabled ? " · Bots" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
                 </p>
                 {!spin ? (
                   <p className="text-sm text-[var(--muted)]">
@@ -344,13 +364,17 @@ export function TournamentsPanel() {
                   {t.spin_multiplier ? ` · ×${t.spin_multiplier}` : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {t.status === "scheduled" && !spin ? (
+                  {t.status === "scheduled" && (!spin || t.bots_enabled) ? (
                     <button
                       className="btn btn-gold !py-2 !text-sm"
-                      disabled={busy || entries < 2}
+                      disabled={busy || entries < (t.bots_enabled ? 1 : 2)}
                       onClick={() => void act(t, "start")}
                     >
-                      {entries < 2 ? "Start (needs 2 players)" : "Start now"}
+                      {entries < (t.bots_enabled ? 1 : 2)
+                        ? t.bots_enabled
+                          ? "Start (needs 1 player)"
+                          : "Start (needs 2 players)"
+                        : "Start now"}
                     </button>
                   ) : null}
                   {t.status === "scheduled" ? (
