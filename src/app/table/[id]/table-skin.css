@@ -1041,3 +1041,34 @@ button.cs-empty-seat:not(:disabled) {
   place-items: center;
   align-content: start;
 }
+
+
+/* Championship artwork. Opt in only on the final-table room. */
+.cs-room.is-championship {
+  background: #030b19 url("/banners/championship-portrait.webp") center / cover no-repeat;
+}
+.cs-room.is-championship .cs-table::before,
+.cs-room.is-championship .cs-table::after {
+  content: none;
+}
+.cs-room.is-championship::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 63%;
+  width: min(44vw, 24dvh);
+  aspect-ratio: 1983 / 793;
+  transform: translate(-50%, -50%);
+  background: url("/banners/logo-gap65.png") center / contain no-repeat;
+}
+@media (orientation: landscape) {
+  .cs-room.is-championship {
+    background-image: url("/banners/championship-landscape.webp");
+    background-size: 100% 100%;
+  }
+  .cs-room.is-championship::before {
+    top: 64%;
+    width: min(21vw, 34dvh);
+  }
+}
