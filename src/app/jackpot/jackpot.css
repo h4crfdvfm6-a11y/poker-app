@@ -1,0 +1,77 @@
+/* Bad Beat Jackpot page: navy club page, plain font, gold accents. */
+.jp-off {
+  margin: 0;
+  color: var(--hub-red);
+}
+.jp-pots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.jp-pot {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.8rem;
+  text-align: center;
+  font-size: 0.8rem;
+}
+.jp-pot > b {
+  font-size: 1.35rem;
+}
+.jp-rules h3,
+.jp-hits h3 {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.95rem;
+  color: var(--hub-gold);
+}
+.jp-rules ul {
+  list-style: disc;
+  margin: 0 0 0.6rem;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.jp-split {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--hub-muted);
+}
+.jp-split span {
+  display: grid;
+  padding: 0.5rem 0.2rem;
+  border-radius: 0.6rem;
+  background: var(--hub-card2);
+}
+.jp-split b {
+  font-size: 1.1rem;
+  color: var(--hub-gold);
+}
+.jp-small {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+}
+.jp-hits {
+  display: grid;
+  gap: 0.45rem;
+}
+.jp-hit {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.7rem 0.8rem;
+  font-size: 0.85rem;
+}
+.jp-hit p {
+  margin: 0;
+}
+.jp-hit-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.jp-hit-top b {
+  font-size: 1.1rem;
+}
