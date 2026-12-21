@@ -553,7 +553,7 @@ export default function LobbyPage() {
           <div className="ch-pop-bg" role="dialog" aria-modal="true" aria-label="Jackpot won">
             <div className="ch-pop ch-pop-hit">
               <span className="ch-hit-rain" aria-hidden="true">
-                {"💰🪙💰🪙💰"}
+                {"💰 💰 💰"}
               </span>
               <b>BAD BEAT JACKPOT HIT!</b>
               <strong className="ch-hit-amount">{gbp(hitShown.pool)}</strong>

@@ -7,7 +7,8 @@ const COINS = Array.from({ length: 18 }, (_, i) => ({
   left: (i * 37) % 100,
   delay: (i % 6) * 0.22,
   dur: 1.8 + ((i * 7) % 5) * 0.2,
-  icon: i % 3 === 0 ? "💰" : "🪙",
+  // gold coins are drawn in CSS: the 🪙 emoji is missing on some phones
+  bag: i % 3 === 0,
 }));
 
 /**
@@ -32,7 +33,7 @@ export function JackpotBurst() {
           aria-hidden="true"
           style={{ left: `${c.left}%`, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }}
         >
-          {c.icon}
+          {c.bag ? "💰" : <i className="jb-disc" />}
         </span>
       ))}
     </div>

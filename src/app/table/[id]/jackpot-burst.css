@@ -58,3 +58,13 @@
     opacity: 0;
   }
 }
+.jb-disc {
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b0 0 18%, #ffd34d 35%, #c8901a 75%, #8a5a08 100%);
+  box-shadow:
+    0 0 0 2px #b07a12 inset,
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
