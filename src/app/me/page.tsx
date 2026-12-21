@@ -17,6 +17,11 @@ type Stats = {
   games: Array<{ gameType: string; hands: number; net: number }>;
 };
 
+type Rates = {
+  cash: { hands: number; bbPer100: number | null };
+  tournaments: { finished: number; itm: number | null; roi: number | null };
+};
+
 const PERIODS = [
   { days: 7, label: "7 days" },
   { days: 30, label: "30 days" },
@@ -30,15 +35,19 @@ const tone = (n: number) => (n > 0 ? "hub-pos" : n < 0 ? "hub-neg" : "");
 export default function MyDataPage() {
   const [days, setDays] = useState<number>(7);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [rates, setRates] = useState<Rates | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
 
   useEffect(() => {
     let live = true;
     setStats(null);
+    setRates(null);
     void fetch(`/api/me/stats?days=${days}`, { cache: "no-store" }).then(async (res) => {
       if (!live) return;
       if (res.status === 401) return setNeedLogin(true);
-      setStats(((await res.json()) as { stats: Stats }).stats);
+      const body = (await res.json()) as { stats: Stats; rates: Rates };
+      setStats(body.stats);
+      setRates(body.rates);
     });
     return () => {
       live = false;
@@ -100,6 +109,29 @@ export default function MyDataPage() {
                 <div className="hub-card">
                   <span className="hub-muted">Per 100 hands</span>
                   <b className={tone(stats.net)}>{stats.hands ? signed(Math.round((stats.net / stats.hands) * 10000) / 100) : gbp(0)}</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">BB/100</span>
+                  <b className={tone(rates?.cash.bbPer100 ?? 0)}>
+                    {rates?.cash.bbPer100 == null ? "—" : `${rates.cash.bbPer100 > 0 ? "+" : ""}${rates.cash.bbPer100}`}
+                  </b>
+                </div>
+              </section>
+
+              <section className="md-grid">
+                <div className="hub-card">
+                  <span className="hub-muted">Tournaments</span>
+                  <b>{rates ? rates.tournaments.finished.toLocaleString("en-GB") : "—"}</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">Tournament ITM</span>
+                  <b>{rates?.tournaments.itm == null ? "—" : `${rates.tournaments.itm}%`}</b>
+                </div>
+                <div className="hub-card">
+                  <span className="hub-muted">Tournament ROI</span>
+                  <b className={tone(rates?.tournaments.roi ?? 0)}>
+                    {rates?.tournaments.roi == null ? "—" : `${rates.tournaments.roi > 0 ? "+" : ""}${rates.tournaments.roi}%`}
+                  </b>
                 </div>
               </section>
 
