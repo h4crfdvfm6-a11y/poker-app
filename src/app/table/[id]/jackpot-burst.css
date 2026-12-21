@@ -1,0 +1,60 @@
+/* Bad Beat Jackpot hit: short gold-coin rain over the table, never takes taps */
+.jb-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+  animation: jb-fade 4.5s ease-in forwards;
+}
+.jb-banner {
+  position: absolute;
+  top: calc(3.6rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.45rem 1rem;
+  border: 1px solid #ffd34d;
+  border-radius: 999px;
+  background: rgba(8, 20, 58, 0.88);
+  color: #ffd34d;
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: 0 0 18px rgba(255, 211, 77, 0.55);
+  animation: jb-pulse 0.8s ease-in-out infinite alternate;
+}
+.jb-coin {
+  position: absolute;
+  top: -2rem;
+  font-size: 1.4rem;
+  opacity: 0.85;
+  animation-name: jb-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: 2;
+}
+@keyframes jb-fall {
+  from {
+    transform: translateY(0) rotate(0deg);
+  }
+  to {
+    transform: translateY(110vh) rotate(320deg);
+  }
+}
+@keyframes jb-pulse {
+  from {
+    box-shadow: 0 0 10px rgba(255, 211, 77, 0.35);
+  }
+  to {
+    box-shadow: 0 0 24px rgba(255, 211, 77, 0.8);
+  }
+}
+@keyframes jb-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

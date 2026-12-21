@@ -30,6 +30,7 @@ import {
 } from "./table-layout";
 import { gbp, plainChips } from "@/lib/money";
 
+import { JackpotBurst } from "./jackpot-burst";
 import { TableMenu } from "./table-menu";
 import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView } from "./table-parts";
 
@@ -1504,6 +1505,9 @@ export default function TablePage() {
           )}
         </div>
       )}
+
+      {/* Bad Beat Jackpot hit at this table: short coin rain (never takes taps) */}
+      {hand?.result?.bbjpHit ? <JackpotBurst key={`bbjp-${hand.handNo}`} /> : null}
 
       {/* ---------- menu sheet ---------- */}
       {menuOpen ? (
