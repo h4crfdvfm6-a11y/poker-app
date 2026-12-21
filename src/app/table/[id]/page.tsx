@@ -1506,8 +1506,8 @@ export default function TablePage() {
         </div>
       )}
 
-      {/* Bad Beat Jackpot hit at this table: short coin rain (never takes taps) */}
-      {hand?.result?.bbjpHit ? <JackpotBurst key={`bbjp-${hand.handNo}`} /> : null}
+      {/* Bad Beat Jackpot hit at this table: small gold card under the top bar (never takes taps) */}
+      {hand?.result?.bbjpHit ? <JackpotBurst key={`bbjp-${hand.handNo}`} hit={hand.result.bbjpHit} /> : null}
 
       {/* ---------- menu sheet ---------- */}
       {menuOpen ? (
