@@ -54,5 +54,10 @@ export default function Podium({ awards }: { awards: Award[] }) {
       {awards.map((a, i) => <option key={a.id} value={i}>{["", "1st", "2nd", "3rd"][a.place]} · {a.title} · {a.date}</option>)}
     </select>
     <Poster key={award.id} award={award} />
+    <details style={{ maxWidth: 430, margin: "14px auto", fontSize: 14, color: "#c5d5eb" }}>
+      <summary>About these results</summary>
+      <p>Play time includes breaks. All prizes are virtual club chips. Best Hand is your strongest winning showdown hand. Bad Beat is your strongest losing showdown with trips or better. Last Hand shows your final recorded cards. Only saved highlights appear.</p>
+      <p>Your poster includes your display name and any cards shown above. Review it before sharing.</p>
+    </details>
   </>;
 }

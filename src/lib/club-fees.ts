@@ -1,3 +1,4 @@
+import { saveHighlights } from "./tournament-highlights";
 import { sql } from "./db";
 import type { EngineState } from "./poker/engine";
 import { creditFee } from "./counter";
@@ -63,7 +64,11 @@ export async function recordHandFees(tableId: string, clubId: string, state: Eng
        returning id`,
       [clubId, tableId, state.handNo, pot, rake, jackpot],
     );
-    if (!row) return;
+    if (!row) {
+      // Tournament hands have no cash fee record. Only retain the player's own highlights.
+      await saveHighlights(tableId, state);
+      return;
+    }
     await recordHand(row.id, tableId, state);
     // the fee (rake, not the jackpot part) goes into the club's Counter balance
     await creditFee(clubId, rake);
