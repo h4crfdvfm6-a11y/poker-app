@@ -91,6 +91,6 @@ void test("PLO Bounty Hunters tournament pays every bounty and the prize pool", 
   assert.equal(Math.round(prizes * 100) / 100, 450, "prizes add up to the prize pool");
   assert.ok(rows.every((r) => Number(r.bounty) === 0), "no bounty left on anyone");
   const won = rows.reduce((a, r) => a + Number(r.bounties_won), 0);
-  // 9 × 50 = 450 in bounties, all paid (a cent can be lost when a bounty is split)
-  assert.ok(Math.abs(won - 450) <= 0.1, `bounties paid ${won}`);
+  // 9 × 50 = 450 in bounties, all paid, including remainder pennies from a split
+  assert.equal(Math.round(won * 100) / 100, 450, `bounties paid ${won}`);
 });
