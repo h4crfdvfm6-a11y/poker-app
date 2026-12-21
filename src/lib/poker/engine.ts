@@ -122,11 +122,16 @@ function pushLog(state: EngineState, msg: string) {
   state.log = [...state.log.slice(-40), msg];
 }
 
+/** Money is pounds and pence: keep every stack and bet on whole pennies. */
+function cents(n: number) {
+  return Math.round(n * 100) / 100;
+}
+
 function takeFromStack(seat: EngineSeat, amount: number): number {
-  const pay = Math.min(seat.stack, amount);
-  seat.stack -= pay;
-  seat.bet += pay;
-  seat.contributed += pay;
+  const pay = cents(Math.min(seat.stack, amount));
+  seat.stack = cents(seat.stack - pay);
+  seat.bet = cents(seat.bet + pay);
+  seat.contributed = cents(seat.contributed + pay);
   if (seat.stack <= 0) {
     seat.stack = 0;
     seat.allIn = true;
@@ -147,8 +152,18 @@ function buildPots(state: EngineState): SidePot[] {
       .filter((s) => s.contributed >= level && !s.folded)
       .map((s) => s.seat);
     const contributors = state.seats.filter((s) => s.contributed >= level);
-    const amount = (level - prev) * contributors.length;
+    const amount = cents((level - prev) * contributors.length);
     if (amount > 0 && eligible.length) pots.push({ amount, eligible });
+    else if (amount > 0) {
+      // Everyone who put in this much has folded: the chips stay with the pot
+      // below instead of disappearing (or go to whoever is still in).
+      const last = pots[pots.length - 1];
+      if (last) last.amount = cents(last.amount + amount);
+      else {
+        const left = contenders(state).map((s) => s.seat);
+        if (left.length) pots.push({ amount, eligible: left });
+      }
+    }
     prev = level;
   }
   if (!pots.length) {
@@ -173,6 +188,22 @@ function totalPot(state: EngineState) {
 export function publicPot(state: EngineState) {
   const streetBets = state.seats.reduce((a, s) => a + s.bet, 0);
   return state.pots.reduce((a, p) => a + p.amount, 0) + streetBets;
+}
+
+/**
+ * The part of the biggest bet that nobody matched goes straight back to its owner
+ * before the pot is paid: it was never called, so it isn't won and isn't raked.
+ */
+function returnUncalled(state: EngineState) {
+  const sorted = [...state.seats].sort((a, b) => b.contributed - a.contributed);
+  const top = sorted[0];
+  if (!top) return;
+  const extra = cents(top.contributed - (sorted[1]?.contributed ?? 0));
+  if (extra <= 0) return;
+  top.contributed = cents(top.contributed - extra);
+  top.bet = Math.max(0, cents(top.bet - extra));
+  top.stack = cents(top.stack + extra);
+  pushLog(state, `Uncalled ${extra} returned to ${top.name}`);
 }
 
 function collectBets(state: EngineState) {
@@ -254,7 +285,8 @@ function advanceStreet(state: EngineState) {
     return;
   }
   state.minRaise = state.bb;
-  if (!actorsLeft.length) {
+  // Nobody left to bet against (everyone else is all-in): deal the rest out.
+  if (actorsLeft.length <= 1) {
     runOutBoardToShowdown(state);
     return;
   }
@@ -271,10 +303,11 @@ function finishUncontested(state: EngineState) {
     state.toAct = null;
     return;
   }
+  returnUncalled(state);
   collectBets(state);
-  const pot = state.pots.reduce((a, p) => a + p.amount, 0);
+  const pot = cents(state.pots.reduce((a, p) => a + p.amount, 0));
   const { net, rake, bbjpFee } = takeFees(state, pot);
-  winner.stack += net;
+  winner.stack = cents(winner.stack + net);
   state.result = {
     winners: [{ seat: winner.seat, amount: net }],
     rake,
@@ -313,8 +346,8 @@ function takeFees(state: EngineState, pot: number) {
       state.bbjpEnabled && totalPot(state) >= state.bb * 10
         ? Math.floor(totalRake * (share / 100) * 100) / 100
         : 0;
-    remaining -= totalRake;
-    return { net: Math.max(0, remaining), rake: totalRake - bbjpFee, bbjpFee };
+    remaining = cents(remaining - totalRake);
+    return { net: Math.max(0, remaining), rake: cents(totalRake - bbjpFee), bbjpFee };
   }
   // older hands: fixed ½ big blind from pots of 10 big blinds or more
   let bbjpFee = 0;
@@ -341,8 +374,8 @@ function payWinners(
   potWinners.forEach((w, i) => {
     const amount =
       i === potWinners.length - 1 ? Math.round((net - paid) * 100) / 100 : share;
-    paid += amount;
-    w.seat.stack += amount;
+    paid = cents(paid + amount);
+    w.seat.stack = cents(w.seat.stack + amount);
     winnersOut.push({
       seat: w.seat.seat,
       amount,
@@ -352,6 +385,7 @@ function payWinners(
 }
 
 function showdown(state: EngineState) {
+  returnUncalled(state);
   collectBets(state);
   state.street = "showdown";
   state.toAct = null;
@@ -395,7 +429,7 @@ function showdown(state: EngineState) {
         : [];
       if (lowWinners.length) {
         const half = Math.floor((net / 2) * 100) / 100;
-        const highHalf = net - half;
+        const highHalf = cents(net - half);
         payWinners(
           highWinners.map((w) => ({
             seat: w.seat,
@@ -779,22 +813,23 @@ export function applyAction(
   } else if (type === "bet" || type === "raise") {
     if (type === "bet" && state.currentBet > 0) throw new Error("Use raise");
     if (type === "raise" && state.currentBet <= 0) throw new Error("Use bet");
-    const target = amount;
-    const need = target - seat.bet;
-    if (need <= 0 || need > seat.stack) throw new Error("Bad bet size");
+    const target = cents(amount);
+    let need = cents(target - seat.bet);
+    if (need <= 0 || need > seat.stack + 0.001) throw new Error("Bad bet size");
+    need = Math.min(need, seat.stack);
     if (isPotLimit(state.gameType)) {
       const maxTo = potLimitMaxTo(state, seatNo);
       if (target > maxTo + 1e-9 && need < seat.stack) {
         throw new Error(`Pot-limit max ${maxTo}`);
       }
     }
-    const raiseBy = target - state.currentBet;
-    if (state.currentBet > 0 && raiseBy < state.minRaise && need < seat.stack) {
+    const raiseBy = cents(target - state.currentBet);
+    if (state.currentBet > 0 && raiseBy < state.minRaise - 0.001 && need < seat.stack) {
       throw new Error(`Min raise ${state.minRaise}`);
     }
     takeFromStack(seat, need);
     if (target > state.currentBet) {
-      state.minRaise = Math.max(state.minRaise, target - state.currentBet);
+      state.minRaise = Math.max(state.minRaise, cents(target - state.currentBet));
       state.currentBet = target;
       state.lastAggressor = seatNo;
       reopened = true;
@@ -803,7 +838,7 @@ export function applyAction(
   } else if (type === "allin") {
     takeFromStack(seat, seat.stack);
     if (seat.bet > state.currentBet) {
-      state.minRaise = Math.max(state.minRaise, seat.bet - state.currentBet);
+      state.minRaise = Math.max(state.minRaise, cents(seat.bet - state.currentBet));
       state.currentBet = seat.bet;
       state.lastAggressor = seatNo;
       reopened = true;
