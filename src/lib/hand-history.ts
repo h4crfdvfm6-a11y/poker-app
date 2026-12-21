@@ -2,6 +2,7 @@ import { sql } from "./db";
 import { serializeCards, type EngineState } from "./poker/engine";
 import { sortHoleIds } from "./poker/hand-order";
 import type { HistoryEvent, HistoryKind, StartStack } from "./poker/engine";
+import { summarizePreflop, type PreflopSummary } from "./poker/hand-stats";
 
 /**
  * Hand history (ClubGG style). Every finished cash hand that is kept in
@@ -372,4 +373,28 @@ export async function myStats(memberId: string, days: number): Promise<MyStats> 
     biggestLoss: Math.min(0, cents(Number(t?.worst ?? 0))),
     games: games.map((g) => ({ gameType: g.game_type, hands: Number(g.hands), net: cents(Number(g.net)) })),
   };
+}
+
+/** Cap how many saved histories one request loads (newest first). */
+const PREFLOP_HAND_LIMIT = 5000;
+
+/**
+ * VPIP, PFR, 3-bet and 4-bet from stored structured history.
+ * Incomplete records and hands from before structured history are skipped.
+ * Only rates and counts leave this function — player ids stay on the server.
+ */
+export async function myPreflopRates(memberId: string, days: number): Promise<PreflopSummary> {
+  const since = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
+  const rows = await sql<{ history_json: string | null }>(
+    `select r.history_json
+     from member_fees m
+     join hand_records r on r.hand_fee_id = m.hand_fee_id
+     where m.member_id = $1
+       and ($2::timestamptz is null or m.created_at >= $2::timestamptz)
+     order by m.hand_fee_id desc
+     limit $3`,
+    [memberId, since, PREFLOP_HAND_LIMIT],
+  );
+  const hands = rows.map((row) => parseHistoryForStats(row.history_json));
+  return summarizePreflop(hands, memberId);
 }
