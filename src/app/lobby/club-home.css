@@ -410,6 +410,65 @@
 a.ch-bb {
   display: block;
 }
+
+/* the board swaps Hold'em <-> Omaha: both boards stacked, the shown one fades in */
+.ch-bb-swap {
+  position: relative;
+  width: 80%;
+  margin-left: auto;
+  margin-right: auto;
+  aspect-ratio: 944 / 272;
+  touch-action: pan-y;
+}
+.ch-bb-swap .ch-bb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.ch-bb-swap .ch-bb.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ch-bb-tag {
+  position: absolute;
+  top: 6%;
+  left: 2.5%;
+  z-index: 1;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 0.35rem;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+.ch-bb-tag.nlh {
+  background: #1fb36e;
+}
+.ch-bb-tag.plo {
+  background: #2f66e0;
+}
+.ch-bb-dots {
+  display: flex;
+  gap: 0.45rem;
+}
+.ch-bb-dots button {
+  width: 0.55rem;
+  height: 0.55rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #4a5a86;
+}
+.ch-bb-dots button.on {
+  background: var(--hub-gold);
+}
 .ch-bb-under {
   display: flex;
   justify-content: space-between;
