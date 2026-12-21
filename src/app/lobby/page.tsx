@@ -135,6 +135,16 @@ export default function LobbyPage() {
   const jackpot = useCountUp(Number(data?.bbjp.balance ?? 0));
   const omahaJackpot = useCountUp(Number(data?.bbjp.omaha_balance ?? 0));
 
+  // the jackpot board swaps Hold'em ↔ Omaha every 5 s (a swipe or a dot resets the timer)
+  const [bbSlide, setBbSlide] = useState(0);
+  const touchX = useRef<number | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") setBbSlide((v) => 1 - v);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [bbSlide]);
+
   // a jackpot was won in the last 2 days: every player sees it once (remembered on this phone)
   const lastHit = data?.bbjp.last_hit ?? null;
   const [hitShown, setHitShown] = useState<typeof lastHit>(null);
@@ -358,39 +368,74 @@ export default function LobbyPage() {
         </section>
         ) : null}
 
-        {/* Bad Beat Jackpot: the owner's wooden board video, amount + losing hand on its lower half.
-            Tap it for the rules and the last winners. */}
-        <Link href="/jackpot" className="ch-bb" aria-label="Bad Beat Jackpot: rules and winners">
-          <video
-            src="/banners/Shark_Club_Sea_Jackpot_Gold_Rain.mp4"
-            autoPlay
-            muted
-            loop
-            playsInline
-            aria-label="Bad Beat Jackpot"
-          />
-          <div
-            className="absolute flex items-end justify-between gap-2"
-            style={{ position: "absolute", left: "5%", right: "5%", top: "42%", bottom: "12%" }}
-          >
-            <Gold3d text={gbp(jackpot)} />
-            <div className="text-right">
-              <div
-                style={{
-                  color: "#e4cf9e",
-                  fontFamily: "Georgia, 'Times New Roman', serif",
-                  fontWeight: 700,
-                  fontSize: 8,
-                  lineHeight: 1.2,
-                  letterSpacing: "0.04em",
-                  textShadow: "0 1px 2px rgba(0,0,0,0.8)",
-                }}
+        {/* Bad Beat Jackpot (owner 2026-12-21): one board that swaps between the Hold'em
+            jackpot (deep sea blue + gold) and the Omaha jackpot (amber + gold) every 5 s.
+            Swipe or tap the dots to switch; tap the board for the rules and winners. */}
+        <div
+          className="ch-bb-swap"
+          onTouchStart={(e) => {
+            touchX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const x0 = touchX.current;
+            touchX.current = null;
+            const x1 = e.changedTouches[0]?.clientX;
+            if (x0 != null && x1 != null && Math.abs(x1 - x0) > 40) setBbSlide((v) => 1 - v);
+          }}
+        >
+          {[0, 1].map((i) => {
+            const omaha = i === 1;
+            const on = bbSlide === i;
+            return (
+              <Link
+                key={i}
+                href="/jackpot"
+                className={`ch-bb${on ? " on" : ""}`}
+                aria-hidden={!on}
+                tabIndex={on ? 0 : -1}
+                aria-label={omaha ? "Omaha Bad Beat Jackpot: rules and winners" : "Hold'em Bad Beat Jackpot: rules and winners"}
               >
-                {data.bbjp.enabled ? "LOSING HAND" : "BBJP"}
-              </div>
-              <Gold3d text={data.bbjp.enabled ? data.bbjp.minimum_hand || data.bbjp.trigger_hand : "OFF"} />
-            </div>
-          </div>
+                <video
+                  src={omaha ? "/banners/Shark_Club_Sea_Jackpot_Amber_Gold.mp4" : "/banners/Shark_Club_Sea_Jackpot_Gold_Rain.mp4"}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                />
+                <span className={`ch-bb-tag ${omaha ? "plo" : "nlh"}`}>{omaha ? "PLO" : "NLH"}</span>
+                <div
+                  className="absolute flex items-end justify-between gap-2"
+                  style={{ position: "absolute", left: "5%", right: "5%", top: "42%", bottom: "12%" }}
+                >
+                  <Gold3d text={gbp(omaha ? omahaJackpot : jackpot)} />
+                  <div className="text-right">
+                    <div
+                      style={{
+                        color: "#e4cf9e",
+                        fontFamily: "Georgia, 'Times New Roman', serif",
+                        fontWeight: 700,
+                        fontSize: 8,
+                        lineHeight: 1.2,
+                        letterSpacing: "0.04em",
+                        textShadow: "0 1px 2px rgba(0,0,0,0.8)",
+                      }}
+                    >
+                      {data.bbjp.enabled ? "LOSING HAND" : "BBJP"}
+                    </div>
+                    <Gold3d
+                      text={
+                        !data.bbjp.enabled
+                          ? "OFF"
+                          : omaha
+                            ? "QUADS"
+                            : data.bbjp.minimum_hand || data.bbjp.trigger_hand
+                      }
+                    />
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
           <style>{`
             .g3d {
               position: relative;
@@ -420,12 +465,19 @@ export default function LobbyPage() {
               -webkit-text-stroke: 0.6px rgba(70, 50, 22, 0.9);
             }
           `}</style>
-        </Link>
+        </div>
         <div className="ch-bb-under">
-          {/* the separate Omaha jackpot (Four of a Kind or better) */}
-          <Link href="/jackpot" className="ch-omaha">
-            Omaha <b>{gbp(omahaJackpot)}</b> · Quads
-          </Link>
+          <div className="ch-bb-dots">
+            {[0, 1].map((i) => (
+              <button
+                key={i}
+                type="button"
+                className={bbSlide === i ? "on" : ""}
+                aria-label={i ? "Show the Omaha jackpot" : "Show the Hold'em jackpot"}
+                onClick={() => setBbSlide(i)}
+              />
+            ))}
+          </div>
           <p className="hub-goldtxt" style={{ margin: 0, fontSize: 13, letterSpacing: "0.12em", fontWeight: 700 }}>
             FREE PLAY
           </p>
