@@ -16,6 +16,7 @@ import {
 } from "./club";
 import {
   applyAction,
+  stampHistory,
   nextButton,
   potLimitMaxTo,
   publicPot,
@@ -1059,6 +1060,7 @@ async function maybeRunBots(
       decision.type,
       decision.amount ?? 0,
     );
+    stampHistory(next, Date.now());
     const table = await getTable(tableId, true);
     const version = current.version + 1;
     const wrote = await writeRuntime(tableId, {
@@ -1221,6 +1223,7 @@ async function beginNextHand(tableId: string) {
     },
   );
   const state = straddles ? applyStraddles(dealt, straddles) : dealt;
+  stampHistory(state, Date.now()); // when the blinds were posted; the engine itself never reads the clock
 
   const phase =
     state.street === "waiting"
@@ -1602,6 +1605,7 @@ export async function playerAction(
   }
 
   let next = applyAction(runtime.state, seat.seat, type, amount);
+  stampHistory(next, Date.now());
   const table = await getTable(tableId, true);
   const wrote = await writeRuntime(tableId, {
     phase: next.street === "showdown" ? "showdown" : "hand",
