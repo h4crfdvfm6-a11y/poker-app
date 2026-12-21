@@ -370,6 +370,7 @@ export default function LobbyPage() {
 
         {/* Bad Beat Jackpot (owner 2026-12-21): one board that swaps between the Hold'em
             jackpot (deep sea blue + gold) and the Omaha jackpot (amber + gold) every 5 s.
+            The game name and LOSING HAND are baked into the videos so they match the board.
             Swipe or tap the dots to switch; tap the board for the rules and winners. */}
         <div
           className="ch-bb-swap"
@@ -396,32 +397,18 @@ export default function LobbyPage() {
                 aria-label={omaha ? "Omaha Bad Beat Jackpot: rules and winners" : "Hold'em Bad Beat Jackpot: rules and winners"}
               >
                 <video
-                  src={omaha ? "/banners/Shark_Club_Sea_Jackpot_Amber_Gold.mp4" : "/banners/Shark_Club_Sea_Jackpot_Gold_Rain.mp4"}
+                  src={omaha ? "/banners/Shark_Club_Jackpot_Omaha.mp4" : "/banners/Shark_Club_Jackpot_Holdem.mp4"}
                   autoPlay
                   muted
                   loop
                   playsInline
                 />
-                <span className={`ch-bb-tag ${omaha ? "plo" : "nlh"}`}>{omaha ? "PLO" : "NLH"}</span>
                 <div
                   className="absolute flex items-end justify-between gap-2"
                   style={{ position: "absolute", left: "5%", right: "5%", top: "42%", bottom: "12%" }}
                 >
                   <Gold3d text={gbp(omaha ? omahaJackpot : jackpot)} />
                   <div className="text-right">
-                    <div
-                      style={{
-                        color: "#e4cf9e",
-                        fontFamily: "Georgia, 'Times New Roman', serif",
-                        fontWeight: 700,
-                        fontSize: 8,
-                        lineHeight: 1.2,
-                        letterSpacing: "0.04em",
-                        textShadow: "0 1px 2px rgba(0,0,0,0.8)",
-                      }}
-                    >
-                      {data.bbjp.enabled ? "LOSING HAND" : "BBJP"}
-                    </div>
                     <Gold3d
                       text={
                         !data.bbjp.enabled
