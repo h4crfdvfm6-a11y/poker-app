@@ -1,0 +1,1175 @@
+{
+  "started": "2026-12-21T13:57:31.181Z",
+  "finished": "2026-12-21T13:59:33.518Z",
+  "commit": "74421130e37f0b571f2e7738ba8d328fc43d9e64",
+  "shuffle1m": {
+    "hands": 1000000,
+    "bad": 0,
+    "worstChi": 78.14784800000001,
+    "worstPos": 35,
+    "worstP": 0.00861048870615357,
+    "medianChi": 48.566087999999986,
+    "elapsedMs": 5737,
+    "positionsOver001": 0
+  },
+  "nlh": {
+    "hands": 1000000,
+    "duplicates": 0,
+    "incomplete": 0,
+    "seatCardChi": [
+      73.72791199999999,
+      58.80365199999999,
+      53.454983999999996,
+      40.87088,
+      51.467128,
+      42.470348,
+      51.405559999999994,
+      40.25904800000001,
+      65.80077199999998
+    ],
+    "seatCardP": [
+      0.020364578992874468,
+      0.2111840084704621,
+      0.3800725420414406,
+      0.8441792587943712,
+      0.4553631955019255,
+      0.796890889219655,
+      0.45776707451380927,
+      0.8604521310297492,
+      0.07942639636141231
+    ],
+    "seatRankChi": [
+      13.659930000000001,
+      11.327938000000001,
+      14.983928000000004,
+      12.124227000000001,
+      8.350678,
+      17.848634,
+      7.93291,
+      5.0440499999999995,
+      8.654449
+    ],
+    "seatAceRate": [
+      0.0771595,
+      0.0766285,
+      0.076935,
+      0.0771115,
+      0.0768655,
+      0.0767525,
+      0.0770425,
+      0.0767375,
+      0.076549
+    ],
+    "humanAce": 769103,
+    "botAce": 614460,
+    "humanCards": 10000000,
+    "botCards": 8000000,
+    "boardChi": 0,
+    "boardP": 1,
+    "maxSeatDevPct": 0.016315999999999987,
+    "elapsedMs": 9511
+  },
+  "variants": {
+    "PLO": {
+      "hands": 200000,
+      "duplicates": 0,
+      "incomplete": 0,
+      "seatCardP": [
+        0.44709123873918044,
+        0.4269002177773651,
+        0.20174090389569374,
+        0.8061225953278088,
+        0.4137896314023616,
+        0.8977377337878532
+      ],
+      "seatAceRate": [
+        0.07738875,
+        0.0772575,
+        0.07717125,
+        0.07695875,
+        0.07718625,
+        0.07673875
+      ],
+      "humanAceRate": 0.07724875,
+      "botAceRate": 0.076985,
+      "maxSeatDevPct": 0.022855000000000007,
+      "elapsedMs": 1794
+    },
+    "PLO5": {
+      "hands": 200000,
+      "duplicates": 0,
+      "incomplete": 0,
+      "seatCardP": [
+        0.1666518960573122,
+        0.29191012558244916,
+        0.7870835215858841,
+        0.2545044555548818,
+        0.2547124910866666,
+        0.9547922112157213,
+        0.9649348843566815
+      ],
+      "seatAceRate": [
+        0.076928,
+        0.076944,
+        0.077142,
+        0.076984,
+        0.077004,
+        0.076842,
+        0.077199
+      ],
+      "humanAceRate": 0.07692333333333333,
+      "botAceRate": 0.07706825,
+      "maxSeatDevPct": 0.021800000000000014,
+      "elapsedMs": 1857
+    },
+    "PLO6": {
+      "hands": 200000,
+      "duplicates": 0,
+      "incomplete": 0,
+      "seatCardP": [
+        0.3920956876566209,
+        0.10906164860783103,
+        0.7987320599045855,
+        0.41333054309315415,
+        0.8026073528678677,
+        0.2637948352298533
+      ],
+      "seatAceRate": [
+        0.07731333333333333,
+        0.07615833333333333,
+        0.07715833333333333,
+        0.076745,
+        0.0765275,
+        0.0773775
+      ],
+      "humanAceRate": 0.0766663888888889,
+      "botAceRate": 0.07709361111111111,
+      "maxSeatDevPct": 0.021446666666666715,
+      "elapsedMs": 1780
+    },
+    "PLO_HILO": {
+      "hands": 100000,
+      "duplicates": 0,
+      "incomplete": 0,
+      "seatCardP": [
+        0.8724968230761974,
+        0.4239514828810916,
+        0.5497052749107195,
+        0.7288314333508601,
+        0.19140554656650233,
+        0.499620282131734
+      ],
+      "seatAceRate": [
+        0.0766625,
+        0.0769875,
+        0.07688,
+        0.0764325,
+        0.0770925,
+        0.0773975
+      ],
+      "humanAceRate": 0.07687833333333334,
+      "botAceRate": 0.07693916666666667,
+      "maxSeatDevPct": 0.03297999999999999,
+      "elapsedMs": 862
+    },
+    "SHORT_DECK": {
+      "hands": 200000,
+      "duplicates": 0,
+      "incomplete": 0,
+      "seatCardP": [
+        0.9759887222133156,
+        0.2888213513596956,
+        0.0896373203694248,
+        0.24855712303473676,
+        0.058868649794543176,
+        0.5178214573318518
+      ],
+      "seatAceRate": [
+        0.110855,
+        0.1107225,
+        0.11159,
+        0.11083,
+        0.1107925,
+        0.1125125
+      ],
+      "humanAceRate": 0.111355,
+      "botAceRate": 0.11107916666666667,
+      "maxSeatDevPct": 0.028789999999999982,
+      "elapsedMs": 1364
+    }
+  },
+  "nlhHumanAceRate": 0.0769103,
+  "nlhBotAceRate": 0.0768075,
+  "evaluation": {
+    "constructed": [
+      {
+        "name": "NLH royal beats wheel",
+        "ok": true,
+        "detail": "Straight Flush vs Straight"
+      },
+      {
+        "name": "NLH full house beats flush",
+        "ok": true,
+        "detail": "Full House vs Flush"
+      },
+      {
+        "name": "NLH straight beats trips",
+        "ok": true,
+        "detail": "Straight vs Three of a Kind"
+      },
+      {
+        "name": "Short deck flush beats full house",
+        "ok": true,
+        "detail": "Flush vs Full House"
+      },
+      {
+        "name": "Short deck engine ranks straight above trips",
+        "ok": true,
+        "detail": "engine Straight vs Three of a Kind; many 6+ rooms rank trips above a straight"
+      },
+      {
+        "name": "Short deck A-6-7-8-9 is a straight",
+        "ok": true,
+        "detail": "Straight"
+      },
+      {
+        "name": "PLO uses exactly two hole cards",
+        "ok": true,
+        "detail": "Three of a Kind"
+      },
+      {
+        "name": "PLO5 still uses exactly two hole cards",
+        "ok": true,
+        "detail": "Three of a Kind"
+      },
+      {
+        "name": "PLO6 still uses exactly two hole cards",
+        "ok": true,
+        "detail": "Three of a Kind"
+      },
+      {
+        "name": "Hi-Lo A2345 qualifies",
+        "ok": true,
+        "detail": "5,4,3,2,1"
+      },
+      {
+        "name": "Hi-Lo rejects a 9-high low",
+        "ok": true,
+        "detail": "none"
+      },
+      {
+        "name": "Hi-Lo paired cards do not qualify",
+        "ok": true,
+        "detail": "none"
+      }
+    ],
+    "nlhChecked": 40000,
+    "nlhBad": 0,
+    "omahaChecked": 120000,
+    "omahaBad": 0,
+    "lowChecked": 40000,
+    "lowBad": 0,
+    "sdChecked": 40000,
+    "sdBad": 0,
+    "mismatches": []
+  },
+  "chips": {
+    "played": 32000,
+    "failures": [],
+    "maxUncalled": 0,
+    "elapsedMs": 8884
+  },
+  "money": [
+    {
+      "name": "Uncalled raise returned",
+      "ok": true,
+      "detail": "chips 300, rake 0.25, winner stack 102.75"
+    },
+    {
+      "name": "Three-way all-in side pots",
+      "ok": true,
+      "detail": "0 violations in 400 hands"
+    },
+    {
+      "name": "Three-way split conserves odd pennies",
+      "ok": true,
+      "detail": "total 30.03, shares 10.01, 10.01, 10.01"
+    },
+    {
+      "name": "Rake cap is applied to the hand",
+      "ok": true,
+      "detail": "rake 6, bbjp 0, pot target about 80"
+    },
+    {
+      "name": "Jackpot share is taken from rake, not added on top",
+      "ok": true,
+      "detail": "rake 4.5, bbjpFee 1.5, sum 6"
+    }
+  ],
+  "bots": {
+    "compared": 5000,
+    "changedByHidden": 0,
+    "changedByOwn": 4290
+  },
+  "tourney": {
+    "autoSample": [
+      40,
+      25,
+      16,
+      11,
+      8
+    ],
+    "rows": [
+      {
+        "players": 2,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          10
+        ],
+        "ok": true
+      },
+      {
+        "players": 2,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          33.33
+        ],
+        "ok": true
+      },
+      {
+        "players": 2,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          100
+        ],
+        "ok": true
+      },
+      {
+        "players": 2,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          250.55
+        ],
+        "ok": true
+      },
+      {
+        "players": 2,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          1000.01
+        ],
+        "ok": true
+      },
+      {
+        "players": 4,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          10
+        ],
+        "ok": true
+      },
+      {
+        "players": 4,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          33.33
+        ],
+        "ok": true
+      },
+      {
+        "players": 4,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          100
+        ],
+        "ok": true
+      },
+      {
+        "players": 4,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          250.55
+        ],
+        "ok": true
+      },
+      {
+        "players": 4,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          1000.01
+        ],
+        "ok": true
+      },
+      {
+        "players": 7,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          6.5,
+          3.5
+        ],
+        "ok": true
+      },
+      {
+        "players": 7,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          21.67,
+          11.66
+        ],
+        "ok": true
+      },
+      {
+        "players": 7,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          65,
+          35
+        ],
+        "ok": true
+      },
+      {
+        "players": 7,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          162.86,
+          87.69
+        ],
+        "ok": true
+      },
+      {
+        "players": 7,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          650.01,
+          350
+        ],
+        "ok": true
+      },
+      {
+        "players": 9,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          5,
+          3,
+          2
+        ],
+        "ok": true
+      },
+      {
+        "players": 9,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          16.68,
+          9.99,
+          6.66
+        ],
+        "ok": true
+      },
+      {
+        "players": 9,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          50,
+          30,
+          20
+        ],
+        "ok": true
+      },
+      {
+        "players": 9,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          125.28,
+          75.16,
+          50.11
+        ],
+        "ok": true
+      },
+      {
+        "players": 9,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          500.01,
+          300,
+          200
+        ],
+        "ok": true
+      },
+      {
+        "players": 12,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          5,
+          3,
+          2
+        ],
+        "ok": true
+      },
+      {
+        "players": 12,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          16.68,
+          9.99,
+          6.66
+        ],
+        "ok": true
+      },
+      {
+        "players": 12,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          50,
+          30,
+          20
+        ],
+        "ok": true
+      },
+      {
+        "players": 12,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          125.28,
+          75.16,
+          50.11
+        ],
+        "ok": true
+      },
+      {
+        "players": 12,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          500.01,
+          300,
+          200
+        ],
+        "ok": true
+      },
+      {
+        "players": 18,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          4.5,
+          2.7,
+          1.7,
+          1.1
+        ],
+        "ok": true
+      },
+      {
+        "players": 18,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          15.02,
+          8.99,
+          5.66,
+          3.66
+        ],
+        "ok": true
+      },
+      {
+        "players": 18,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          45,
+          27,
+          17,
+          11
+        ],
+        "ok": true
+      },
+      {
+        "players": 18,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          112.76,
+          67.64,
+          42.59,
+          27.56
+        ],
+        "ok": true
+      },
+      {
+        "players": 18,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          450.01,
+          270,
+          170,
+          110
+        ],
+        "ok": true
+      },
+      {
+        "players": 20,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          4,
+          2.5,
+          1.6,
+          1.1,
+          0.8
+        ],
+        "ok": true
+      },
+      {
+        "players": 20,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          13.35,
+          8.33,
+          5.33,
+          3.66,
+          2.66
+        ],
+        "ok": true
+      },
+      {
+        "players": 20,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          40,
+          25,
+          16,
+          11,
+          8
+        ],
+        "ok": true
+      },
+      {
+        "players": 20,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          100.24,
+          62.63,
+          40.08,
+          27.56,
+          20.04
+        ],
+        "ok": true
+      },
+      {
+        "players": 20,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          400.01,
+          250,
+          160,
+          110,
+          80
+        ],
+        "ok": true
+      },
+      {
+        "players": 27,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          4,
+          2.5,
+          1.6,
+          1.1,
+          0.8
+        ],
+        "ok": true
+      },
+      {
+        "players": 27,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          13.35,
+          8.33,
+          5.33,
+          3.66,
+          2.66
+        ],
+        "ok": true
+      },
+      {
+        "players": 27,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          40,
+          25,
+          16,
+          11,
+          8
+        ],
+        "ok": true
+      },
+      {
+        "players": 27,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          100.24,
+          62.63,
+          40.08,
+          27.56,
+          20.04
+        ],
+        "ok": true
+      },
+      {
+        "players": 27,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          400.01,
+          250,
+          160,
+          110,
+          80
+        ],
+        "ok": true
+      },
+      {
+        "players": 36,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          3.7,
+          2.3,
+          1.5,
+          1.1,
+          0.8,
+          0.6
+        ],
+        "ok": true
+      },
+      {
+        "players": 36,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          12.37,
+          7.66,
+          4.99,
+          3.66,
+          2.66,
+          1.99
+        ],
+        "ok": true
+      },
+      {
+        "players": 36,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          37,
+          23,
+          15,
+          11,
+          8,
+          6
+        ],
+        "ok": true
+      },
+      {
+        "players": 36,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          92.72,
+          57.62,
+          37.58,
+          27.56,
+          20.04,
+          15.03
+        ],
+        "ok": true
+      },
+      {
+        "players": 36,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          370.01,
+          230,
+          150,
+          110,
+          80,
+          60
+        ],
+        "ok": true
+      },
+      {
+        "players": 54,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          3,
+          2,
+          1.4,
+          1,
+          0.8,
+          0.6,
+          0.5,
+          0.4,
+          0.3
+        ],
+        "ok": true
+      },
+      {
+        "players": 54,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          10.05,
+          6.66,
+          4.66,
+          3.33,
+          2.66,
+          1.99,
+          1.66,
+          1.33,
+          0.99
+        ],
+        "ok": true
+      },
+      {
+        "players": 54,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          30,
+          20,
+          14,
+          10,
+          8,
+          6,
+          5,
+          4,
+          3
+        ],
+        "ok": true
+      },
+      {
+        "players": 54,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          75.2,
+          50.11,
+          35.07,
+          25.05,
+          20.04,
+          15.03,
+          12.52,
+          10.02,
+          7.51
+        ],
+        "ok": true
+      },
+      {
+        "players": 54,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          300.01,
+          200,
+          140,
+          100,
+          80,
+          60,
+          50,
+          40,
+          30
+        ],
+        "ok": true
+      },
+      {
+        "players": 80,
+        "pool": 10,
+        "paid": 10,
+        "places": [
+          2.8,
+          1.8,
+          1.2,
+          0.9,
+          0.7,
+          0.6,
+          0.5,
+          0.4,
+          0.35,
+          0.3,
+          0.25,
+          0.2
+        ],
+        "ok": true
+      },
+      {
+        "players": 80,
+        "pool": 33.33,
+        "paid": 33.33,
+        "places": [
+          9.41,
+          5.99,
+          3.99,
+          2.99,
+          2.33,
+          1.99,
+          1.66,
+          1.33,
+          1.16,
+          0.99,
+          0.83,
+          0.66
+        ],
+        "ok": true
+      },
+      {
+        "players": 80,
+        "pool": 100,
+        "paid": 100,
+        "places": [
+          28,
+          18,
+          12,
+          9,
+          7,
+          6,
+          5,
+          4,
+          3.5,
+          3,
+          2.5,
+          2
+        ],
+        "ok": true
+      },
+      {
+        "players": 80,
+        "pool": 250.55,
+        "paid": 250.55,
+        "places": [
+          70.22,
+          45.09,
+          30.06,
+          22.54,
+          17.53,
+          15.03,
+          12.52,
+          10.02,
+          8.76,
+          7.51,
+          6.26,
+          5.01
+        ],
+        "ok": true
+      },
+      {
+        "players": 80,
+        "pool": 1000.01,
+        "paid": 1000.01,
+        "places": [
+          280.01,
+          180,
+          120,
+          90,
+          70,
+          60,
+          50,
+          40,
+          35,
+          30,
+          25,
+          20
+        ],
+        "ok": true
+      }
+    ],
+    "allPoolsBalance": true,
+    "bountyCases": [
+      {
+        "bounty": 1,
+        "knockers": 1,
+        "distributed": 1,
+        "lost": 0
+      },
+      {
+        "bounty": 1,
+        "knockers": 2,
+        "distributed": 1,
+        "lost": 0
+      },
+      {
+        "bounty": 1,
+        "knockers": 3,
+        "distributed": 0.99,
+        "lost": 0.01
+      },
+      {
+        "bounty": 1.01,
+        "knockers": 1,
+        "distributed": 1.01,
+        "lost": 0
+      },
+      {
+        "bounty": 1.01,
+        "knockers": 2,
+        "distributed": 1,
+        "lost": 0.01
+      },
+      {
+        "bounty": 1.01,
+        "knockers": 3,
+        "distributed": 0.99,
+        "lost": 0.02
+      },
+      {
+        "bounty": 2.5,
+        "knockers": 1,
+        "distributed": 2.5,
+        "lost": 0
+      },
+      {
+        "bounty": 2.5,
+        "knockers": 2,
+        "distributed": 2.5,
+        "lost": 0
+      },
+      {
+        "bounty": 2.5,
+        "knockers": 3,
+        "distributed": 2.49,
+        "lost": 0.01
+      },
+      {
+        "bounty": 10.33,
+        "knockers": 1,
+        "distributed": 10.33,
+        "lost": 0
+      },
+      {
+        "bounty": 10.33,
+        "knockers": 2,
+        "distributed": 10.32,
+        "lost": 0.01
+      },
+      {
+        "bounty": 10.33,
+        "knockers": 3,
+        "distributed": 10.32,
+        "lost": 0.01
+      }
+    ],
+    "bountyLeaks": [
+      {
+        "bounty": 1,
+        "knockers": 3,
+        "distributed": 0.99,
+        "lost": 0.01
+      },
+      {
+        "bounty": 1.01,
+        "knockers": 2,
+        "distributed": 1,
+        "lost": 0.01
+      },
+      {
+        "bounty": 1.01,
+        "knockers": 3,
+        "distributed": 0.99,
+        "lost": 0.02
+      },
+      {
+        "bounty": 2.5,
+        "knockers": 3,
+        "distributed": 2.49,
+        "lost": 0.01
+      },
+      {
+        "bounty": 10.33,
+        "knockers": 2,
+        "distributed": 10.32,
+        "lost": 0.01
+      },
+      {
+        "bounty": 10.33,
+        "knockers": 3,
+        "distributed": 10.32,
+        "lost": 0.01
+      }
+    ]
+  },
+  "board": {
+    "hands": 250000,
+    "duplicates": 0,
+    "streetChi": [
+      40.893440000000005,
+      32.860896000000004,
+      59.45577599999999,
+      41.297791999999994,
+      43.147328
+    ],
+    "streetP": [
+      0.8435594668648896,
+      0.9771757861685711,
+      0.19466671268289903,
+      0.8322160635136051,
+      0.7749464456193628
+    ],
+    "elapsedMs": 39943
+  },
+  "independence": {
+    "handsEach": 150000,
+    "lowStackSeatAce": 0.07658333333333334,
+    "highStackSeatAce": 0.07704666666666667,
+    "lowDuplicates": 0,
+    "highDuplicates": 0,
+    "lowSeatP": [
+      0.4700367299818122,
+      0.7271509249455351,
+      0.34384116573826706,
+      0.3287678520340033,
+      0.519964683478478,
+      0.2136971373016792
+    ],
+    "highSeatP": [
+      0.2827875427145935,
+      0.8955884767152775,
+      0.7837031529456338,
+      0.7716067828108522,
+      0.6909083588108301,
+      0.9860358030329666
+    ]
+  }
+}
