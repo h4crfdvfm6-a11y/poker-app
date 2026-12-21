@@ -16,6 +16,7 @@ function ev(seat: number, kind: HistoryKind, street: HistoryEvent["street"] = "p
     allIn: false,
     contributed: 0,
     pot: 0,
+    squidPot: 0,
   };
 }
 
