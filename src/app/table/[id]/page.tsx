@@ -347,7 +347,7 @@ export default function TablePage() {
     !view?.hand ||
     view.hand.street === "waiting" ||
     view.hand.street === "showdown";
-  const canLeave = seated && betweenHands;
+  const canLeave = seated;
   const canSit = !seated && (betweenHands || Boolean(view?.botFill));
 
   async function sit(seat: number) {
@@ -385,12 +385,17 @@ export default function TablePage() {
       setError(json.error || "Could not leave");
       return;
     }
-    setView(json);
+    router.push("/lobby");
   }
 
   async function goToLobby() {
     if (!isDemo && seated) {
-      await fetch(`/api/table/${tableId}/leave`, { method: "POST" }).catch(() => undefined);
+      const res = await netFetch(`/api/table/${tableId}/leave`, { method: "POST" }).catch(() => null);
+      if (res && !res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || "Could not leave");
+        return;
+      }
     }
     router.push("/lobby");
   }
@@ -1139,7 +1144,7 @@ export default function TablePage() {
               >
                 {clockFor(seat.seat).badge}
                 <div className="n">{seat.name}</div>
-                {seat.sittingOut && !live?.hole?.length ? (
+                {seat.sittingOut ? (
                   // sitting out: same size box, the words replace the chip count
                   <div className="st out">Sitting out</div>
                 ) : (
@@ -1234,7 +1239,7 @@ export default function TablePage() {
                 <div className="cs-bounty hero">{gbp(bountyFor(view.meMemberId)!)}</div>
               ) : null}
               <div className="n">{meSeatInfo?.name || "You"}</div>
-              {meSittingOut && !me?.hole?.length ? (
+              {meSittingOut ? (
                 <div className="st out">Sitting out</div>
               ) : (
                 <div className="st">

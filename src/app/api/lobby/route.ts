@@ -6,6 +6,8 @@ import {
   listPublicTables,
   listTournaments,
 } from "@/lib/club";
+import { after } from "next/server";
+import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { sql } from "@/lib/db";
 import { loginNameFor } from "@/lib/accounts";
@@ -15,6 +17,13 @@ import { clubLevel, clubNotice, clubPlayerCount, clubPopup, seatedByTable } from
 
 export async function GET() {
   const playerId = await getPlayerId();
+  // Coming back to the lobby finishes a leave that started during a hand.
+  let leaving = 0;
+  if (playerId) {
+    leaving = await leaveAllTablesQuick(playerId, (task) => after(() => task().catch(() => undefined))).catch(
+      () => 0,
+    );
+  }
   // the lobby shows the player's own club (Shark Club for visitors)
   const [mine] = playerId
     ? await sql<{ club_id: string }>("select club_id from members where id = $1 and status <> 'removed'", [playerId])
@@ -30,7 +39,6 @@ export async function GET() {
   const bbjp = await getBbjp(clubId);
   let me = null;
   let myTournamentIds: string[] = [];
-  const leaving = 0;
   if (playerId) {
     const rows = await sql(
       "select id, display_name, chip_balance, role, status from members where id = $1",

@@ -750,6 +750,33 @@ export function potLimitMaxTo(state: EngineState, seatNo: number): number {
 
 export type ActionType = "fold" | "check" | "call" | "bet" | "raise" | "allin";
 
+/**
+ * Fold a seat even when it is not that seat's turn. Used when a player leaves
+ * during a hand: their chips already in the pot stay there, and the hand ends
+ * if only one player is left.
+ */
+export function foldSeatNow(state: EngineState, seatNo: number): EngineState {
+  if (state.street === "waiting" || state.street === "showdown") return state;
+  const seat = state.seats.find((s) => s.seat === seatNo);
+  // An all-in player has no decision left, so leaving does not fold their hand.
+  if (!seat || seat.folded || seat.allIn || seat.sittingOut || !seat.hole.length) return state;
+  const wasTurn = state.toAct === seatNo;
+  seat.folded = true;
+  pushLog(state, `${seat.name} folds`);
+  if (!state.acted.includes(seatNo)) state.acted.push(seatNo);
+
+  if (onlyOneContender(state)) {
+    finishUncontested(state);
+    return state;
+  }
+  if (everyoneMatched(state) || !state.seats.some(canAct)) {
+    advanceStreet(state);
+    return state;
+  }
+  if (wasTurn) state.toAct = nextSeat(state, seatNo, canAct);
+  return state;
+}
+
 export function applyAction(
   state: EngineState,
   seatNo: number,
