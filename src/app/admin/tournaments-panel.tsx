@@ -334,8 +334,7 @@ export function TournamentsPanel() {
                 <p className="text-sm text-[var(--muted)]">
                   {spin ? "Spin & Gold" : t.max_players > 9 ? "Multi-table" : "Sit & Go"}
                   {Number(t.bounty_pct ?? 0) > 0 ? " · Bounty Hunters" : ""}
-                  {t.repeats ? " · Repeats" : ""}
-                  {t.bots_enabled ? " · Bots" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
+                  {t.repeats ? " · Repeats" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
                 </p>
                 {!spin ? (
                   <p className="text-sm text-[var(--muted)]">
