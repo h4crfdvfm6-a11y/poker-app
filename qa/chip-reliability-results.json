@@ -1,0 +1,194 @@
+{
+  "finished": "2026-12-21T15:21:38.706Z",
+  "commit": "7442113",
+  "passed": 28,
+  "failed": 3,
+  "findings": [
+    {
+      "name": "uncalled raise refund",
+      "ok": true,
+      "detail": "total 300, rake 0.25",
+      "executed": true
+    },
+    {
+      "name": "side pots and multiple all-ins",
+      "ok": true,
+      "detail": "0 violations in 200 hands",
+      "executed": true
+    },
+    {
+      "name": "rake and jackpot fee conservation",
+      "ok": true,
+      "detail": "0 breaks in 80 hands, fees collected 480",
+      "executed": true
+    },
+    {
+      "name": "jackpot backup split",
+      "ok": true,
+      "detail": "0.01->0.01+0; 0.03->0.02+0.01; 0.07->0.06+0.01; 1->0.8+0.2; 1.01->0.81+0.2; 6->4.8+1.2",
+      "executed": true
+    },
+    {
+      "name": "split pot odd chip",
+      "ok": true,
+      "detail": "shares 0.52/0.53, rake 0.05, total 1.1",
+      "executed": true
+    },
+    {
+      "name": "bounty split rounding",
+      "ok": false,
+      "detail": "1.01/2 lost 0.01; 1.01/3 lost 0.02; 10.33/3 lost 0.01; 50/1 lost 0; 50/2 lost 0",
+      "executed": true
+    },
+    {
+      "name": "jackpot payout shares",
+      "ok": true,
+      "detail": "pool 100.01 -> loser 50, winner 25, others 12.5+12.51",
+      "executed": true
+    },
+    {
+      "name": "registration and scheduled cancel refunds",
+      "ok": true,
+      "detail": "after register 1780, double \"Already registered\", unregister 1000, cancel refunded 2, balances 2000, rake delta 0",
+      "executed": true
+    },
+    {
+      "name": "running tournament cancel",
+      "ok": true,
+      "detail": "status running, cancel said \"Only a tournament that hasn't started can be cancelled\", balances 1900",
+      "executed": true
+    },
+    {
+      "name": "sit and go chip conservation",
+      "ok": true,
+      "detail": "rounds 2, status finished, prizes 400, player chips 4000 -> 3960, rake +40, places 1,2,3,4",
+      "executed": true
+    },
+    {
+      "name": "bounty tournament conservation",
+      "ok": true,
+      "detail": "rounds 3, prizes 200, bounties won 200, balances 4000 -> 4000, places 1,2,3,4",
+      "executed": true
+    },
+    {
+      "name": "multi-table tournament conservation",
+      "ok": true,
+      "detail": "tables 2, rounds 3, prizes 800, chips 10000 -> 9950",
+      "executed": true
+    },
+    {
+      "name": "spin and gold accounting",
+      "ok": true,
+      "detail": "status finished, multiplier 3, prize paid 300, player delta 0, bot float delta 0, rake delta 0, rounds 2",
+      "executed": true
+    },
+    {
+      "name": "rebuy charges once",
+      "ok": true,
+      "detail": "charged 110 then balance 1780, stack 200.00, prize pool 300.00",
+      "executed": true
+    },
+    {
+      "name": "repeated action submission",
+      "ok": true,
+      "detail": "first true, second \"Not your turn\"",
+      "executed": true
+    },
+    {
+      "name": "duplicate settlement prevention",
+      "ok": true,
+      "detail": "rake 126 then 126, jackpot 0 then 0",
+      "executed": true
+    },
+    {
+      "name": "server state survives a fresh read",
+      "ok": true,
+      "detail": "stored hand 1, view hand 1",
+      "executed": true
+    },
+    {
+      "name": "leave during a hand",
+      "ok": true,
+      "detail": "street preflop, leaveTable \"Wait for the hand to finish\", requestLeave after-hand, still seated 1",
+      "executed": true
+    },
+    {
+      "name": "action timeout after disconnect",
+      "ok": true,
+      "detail": "actor folded true, street showdown",
+      "executed": true
+    },
+    {
+      "name": "simultaneous identical actions",
+      "ok": true,
+      "detail": "fulfilled 1, version 2, contributed 4",
+      "executed": true
+    },
+    {
+      "name": "close table during a hand",
+      "ok": true,
+      "detail": "street preflop, balances 6000 -> 6000",
+      "executed": true
+    },
+    {
+      "name": "void hand returns chips in the pot",
+      "ok": true,
+      "detail": "stacks 585 -> 600, refunds 5+10",
+      "executed": true
+    },
+    {
+      "name": "tournament add-on is refused",
+      "ok": true,
+      "detail": "tournament table add-on said \"No adding chips in tournaments\"",
+      "executed": true
+    },
+    {
+      "name": "large cash-table simulation",
+      "ok": true,
+      "detail": "80 advances, 0 conservation breaks",
+      "executed": true
+    },
+    {
+      "name": "simultaneous elimination order",
+      "ok": true,
+      "detail": "contributed 80 finished 3, contributed 25 finished 4",
+      "executed": true
+    },
+    {
+      "name": "three-way bounty split settlement",
+      "ok": false,
+      "detail": "starting bounty 16.66, cash paid 8.31, heads now 58.32, accounted 16.65, buy-ins still held 8000 -> wallets 7874.99",
+      "executed": true
+    },
+    {
+      "name": "tournament prize distribution",
+      "ok": true,
+      "detail": "pool 60.06, paid 60.06, prizes 1:30.04 2:18.01 3:12.01 4:0.00 5:0.00 6:0.00, rounds 3, chips 6000 -> 6000",
+      "executed": true
+    },
+    {
+      "name": "interrupted tournament recovery",
+      "ok": true,
+      "detail": "mid status running, table chips 1080, finish finished, prizes 360, chips 6000 -> 6000, replay 6000, rounds 2",
+      "executed": true
+    },
+    {
+      "name": "jackpot contributions",
+      "ok": true,
+      "detail": "24 hands, jackpot fees 1.5, jackpot 106.01 -> 107.51, hits 0, rake +4.5",
+      "executed": true
+    },
+    {
+      "name": "unsettled showdown recovered by poll",
+      "ok": false,
+      "detail": "poll stacks 2740 -> 2740, phase showdown, hand 50, settled 0, expected jackpot 112.01 if the poll settled the hand",
+      "executed": true
+    },
+    {
+      "name": "jackpot payout and duplicate prevention",
+      "ok": true,
+      "detail": "pool 112.01 paid as 56+28+28.01, hit rows paid 113.21, chips 2740 -> 2853.21, cashout 28.3, hits 1 then 1, jackpot after 3.3",
+      "executed": true
+    }
+  ]
+}
