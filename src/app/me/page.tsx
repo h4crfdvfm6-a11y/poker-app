@@ -17,6 +17,17 @@ type Stats = {
   games: Array<{ gameType: string; hands: number; net: number }>;
 };
 
+type Preflop = {
+  hands: number;
+  skipped: number;
+  vpip: number | null;
+  pfr: number | null;
+  threeBet: number | null;
+  threeBetOpportunities: number;
+  fourBet: number | null;
+  fourBetOpportunities: number;
+};
+
 const PERIODS = [
   { days: 7, label: "7 days" },
   { days: 30, label: "30 days" },
@@ -25,20 +36,25 @@ const PERIODS = [
 
 const signed = (n: number) => (n > 0 ? `+${gbp(n)}` : gbp(n));
 const tone = (n: number) => (n > 0 ? "hub-pos" : n < 0 ? "hub-neg" : "");
+const rate = (n: number | null) => (n == null ? "—" : `${n}%`);
 
 /** My Data (ClubGG style): your cash-game numbers and a way into your hand history. */
 export default function MyDataPage() {
   const [days, setDays] = useState<number>(7);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [preflop, setPreflop] = useState<Preflop | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
 
   useEffect(() => {
     let live = true;
     setStats(null);
+    setPreflop(null);
     void fetch(`/api/me/stats?days=${days}`, { cache: "no-store" }).then(async (res) => {
       if (!live) return;
       if (res.status === 401) return setNeedLogin(true);
-      setStats(((await res.json()) as { stats: Stats }).stats);
+      const body = (await res.json()) as { stats: Stats; preflop: Preflop };
+      setStats(body.stats);
+      setPreflop(body.preflop);
     });
     return () => {
       live = false;
@@ -100,6 +116,37 @@ export default function MyDataPage() {
                 <div className="hub-card">
                   <span className="hub-muted">Per 100 hands</span>
                   <b className={tone(stats.net)}>{stats.hands ? signed(Math.round((stats.net / stats.hands) * 10000) / 100) : gbp(0)}</b>
+                </div>
+              </section>
+
+              <section className="md-games">
+                <h3>Preflop</h3>
+                <p className="hub-muted md-note">
+                  {preflop
+                    ? `${preflop.hands.toLocaleString("en-GB")} hands with full history${
+                        preflop.skipped
+                          ? ` · ${preflop.skipped.toLocaleString("en-GB")} left out`
+                          : ""
+                      }`
+                    : "Loading…"}
+                </p>
+                <div className="md-grid">
+                  <div className="hub-card">
+                    <span className="hub-muted">VPIP</span>
+                    <b>{rate(preflop?.vpip ?? null)}</b>
+                  </div>
+                  <div className="hub-card">
+                    <span className="hub-muted">PFR</span>
+                    <b>{rate(preflop?.pfr ?? null)}</b>
+                  </div>
+                  <div className="hub-card">
+                    <span className="hub-muted">3-Bet</span>
+                    <b>{rate(preflop?.threeBet ?? null)}</b>
+                  </div>
+                  <div className="hub-card">
+                    <span className="hub-muted">4-Bet</span>
+                    <b>{rate(preflop?.fourBet ?? null)}</b>
+                  </div>
                 </div>
               </section>
 
