@@ -143,6 +143,15 @@ export default function AdminPage() {
           share: String(b.rake_share_pct ?? 25),
         },
     );
+    setTableForm((form) =>
+      form.rakePercent === "5" && form.rakeCapBb === "3"
+        ? {
+            ...form,
+            rakePercent: String(b.club_rake_percent ?? 5),
+            rakeCapBb: String(b.club_rake_cap_bb ?? 3),
+          }
+        : form,
+    );
     if (!sendMemberId && m.members?.[0]) setSendMemberId(m.members[0].id);
   }, [sendMemberId]);
 

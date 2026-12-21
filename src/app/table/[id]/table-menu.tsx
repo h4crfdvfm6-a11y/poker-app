@@ -38,6 +38,7 @@ export type TableMenuProps = {
   setAddAmt: Dispatch<SetStateAction<string>>;
   addChips: () => unknown;
   leave: () => unknown;
+  toLobby: () => unknown;
   react: (emoji: string) => unknown;
   rebuy: (decline?: boolean) => unknown;
   pickAvatar: (id: string) => unknown;
@@ -76,6 +77,7 @@ export function TableMenu(props: TableMenuProps) {
     setAddAmt,
     addChips,
     leave,
+    toLobby,
     react,
     rebuy,
     pickAvatar,
@@ -285,12 +287,16 @@ export function TableMenu(props: TableMenuProps) {
               </div>
             ) : null}
             <div className="cs-sheet-row">
-              <Link
-                href="/lobby"
+              <button
+                type="button"
                 className="cs-sheet-btn grid place-items-center"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void toLobby();
+                }}
               >
                 ← Back to lobby
-              </Link>
+              </button>
               {seated && (!isTournament || !tournamentDone) ? (
                 <button
                   type="button"

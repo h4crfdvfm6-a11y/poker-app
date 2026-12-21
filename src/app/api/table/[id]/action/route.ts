@@ -41,8 +41,12 @@ export async function POST(
     if (!body.type) {
       return Response.json({ error: "Action type required" }, { status: 400 });
     }
+    const amount = Number(body.amount ?? 0);
+    if (!Number.isFinite(amount)) {
+      return Response.json({ error: "Bad bet size" }, { status: 400 });
+    }
     return Response.json(
-      orderHands(await playerAction(id, playerId, body.type, Number(body.amount ?? 0))),
+      orderHands(await playerAction(id, playerId, body.type, amount)),
     );
   } catch (error) {
     return Response.json(

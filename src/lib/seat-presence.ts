@@ -102,7 +102,7 @@ async function playOutHand(tableId: string, maxMs = 10_000) {
     if (await isBetweenHands(tableId)) return true;
     await enforceActionTimeout(tableId).catch(() => undefined);
     if (await isBetweenHands(tableId)) return true;
-    await getTableView(tableId, null, { advance: true }).catch(() => undefined);
+    await getTableView(tableId, null, { advance: true, trusted: true }).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 150));
   }
   return isBetweenHands(tableId);

@@ -2,7 +2,8 @@ import { sql } from "./db";
 import { tourneyOf } from "./mtt";
 import type { EngineState } from "./poker/engine";
 import { wantsToLeave } from "./seat-presence";
-import { legalActions, playerAction } from "./table-play";
+import { decideOfcBot, type OfcState } from "./poker/ofc";
+import { legalActions, playerAction, playerOfcSet } from "./table-play";
 import { TIME_BANK_CARD_MS, useTimeBankCard } from "./time-bank";
 
 /**
@@ -47,7 +48,6 @@ async function readClock(tableId: string): Promise<Clock | null> {
   );
   if (!row || !row.state_json || row.state_json === "{}") return null;
   const state = JSON.parse(row.state_json) as EngineState & { dealRound?: unknown };
-  if ("dealRound" in state) return null; // OFC tables have their own flow
   if (state.toAct == null || state.street === "showdown" || state.street === "waiting") return null;
   const key = `${state.handNo}:${state.toAct}:${row.since}`;
   return {
@@ -84,6 +84,16 @@ export async function enforceActionTimeout(tableId: string) {
       );
       return;
     }
+  }
+
+  if ("dealRound" in state) {
+    const move = decideOfcBot(state as unknown as OfcState, actor.seat);
+    try {
+      await playerOfcSet(tableId, actor.memberId, move.placements, move.discardIndex);
+    } catch {
+      // someone else set first
+    }
+    return;
   }
 
   const legal = legalActions(state, actor.seat);

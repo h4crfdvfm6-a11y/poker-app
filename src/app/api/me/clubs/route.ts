@@ -9,6 +9,12 @@ import {
   requestToJoin,
 } from "@/lib/club-network";
 import { assertSameOrigin } from "@/lib/csrf";
+import { withThrottleCookie } from "@/lib/client-key";
+import {
+  clearInviteGuessFailures,
+  inviteGateState,
+  recordInviteGuessFailure,
+} from "@/lib/invite-limit";
 import { sql } from "@/lib/db";
 import { REPORT_REASONS, makeReport } from "@/lib/safety";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
@@ -65,9 +71,38 @@ export async function POST(request: Request) {
       return Response.json({ ok: true });
     }
     if (body.action === "join") {
-      const out = await requestToJoin(me.accountId, String(body.code ?? ""), String(body.displayName ?? ""));
-      if (out.joined) await setPlayerSession(out.memberId);
-      return Response.json(out);
+      const gate = await inviteGateState(request);
+      if (gate.blocked) {
+        return Response.json(
+          { error: "Too many failed invite attempts — try again later" },
+          {
+            status: 429,
+            headers: withThrottleCookie(
+              { "Retry-After": String(gate.blocked.retryAfterSec) },
+              gate.setCookie,
+            ),
+          },
+        );
+      }
+      try {
+        const out = await requestToJoin(me.accountId, String(body.code ?? ""), String(body.displayName ?? ""));
+        await clearInviteGuessFailures(request, gate.identity);
+        if (out.joined) await setPlayerSession(out.memberId);
+        return Response.json(out, { headers: withThrottleCookie(undefined, gate.setCookie) });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Failed";
+        if (message === "No club has that club ID") {
+          const result = await recordInviteGuessFailure(request, gate.identity);
+          return Response.json(
+            { error: result.locked ? "Too many failed invite attempts — try again later" : message },
+            {
+              status: result.locked ? 429 : 400,
+              headers: withThrottleCookie(undefined, result.setCookie ?? gate.setCookie),
+            },
+          );
+        }
+        throw error;
+      }
     }
     if (body.action === "apply") {
       const [m] = await sql<{ display_name: string }>("select display_name from members where id = $1", [

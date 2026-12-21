@@ -165,7 +165,10 @@ async function ensureShopSchema() {
         `select count(*) as n from shop_catalog where id = any($1::text[])`,
         [DEFAULTS.map((d) => d.id)],
       );
-      if (Number(row?.n ?? 0) >= DEFAULTS.length) return;
+      if (Number(row?.n ?? 0) >= DEFAULTS.length) {
+        await sql(`update shop_catalog set active = false where kind = 'chip_pack'`);
+        return;
+      }
     }
     await sql(
       `alter table members add column if not exists gem_balance integer not null default 0`,
@@ -228,6 +231,7 @@ async function ensureShopSchema() {
         ],
       );
     }
+    await sql(`update shop_catalog set active = false where kind = 'chip_pack'`);
   });
 }
 
@@ -279,11 +283,6 @@ export async function grantGems(memberId: string, amount: number, reason = "admi
     [Math.trunc(amount), memberId],
   );
   if (!updated.length) throw new Error("Player not found or insufficient gems");
-  await sql(
-    `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
-     values ($1,$2,$3,$4,$5,'admin')`,
-    [id("led"), DEFAULT_CLUB_ID, memberId, amount, reason],
-  );
   return updated[0];
 }
 
@@ -295,6 +294,7 @@ export async function purchaseShopItem(memberId: string, itemId: string) {
     [itemId],
   );
   if (!item) throw new Error("Item not found");
+  if (item.kind === "chip_pack") throw new Error("Chip packs are closed");
 
   const chips = num(item.chip_amount);
 

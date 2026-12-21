@@ -121,7 +121,11 @@ export async function resetClubForTest(keepName: string) {
         [t.id],
       );
     }
-    await q("delete from table_addons");
+    await q(
+      `delete from table_addons
+       where table_id in (select id from cash_tables where club_id = $1)`,
+      [DEFAULT_CLUB_ID],
+    );
 
     // 5. club totals: rake 0, jackpot 0 (ladder back to the top), bot fund to its start
     await q("update club_rake set total_rake = 0, updated_at = now() where club_id = $1", [DEFAULT_CLUB_ID]);

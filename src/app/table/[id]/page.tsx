@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   type CSSProperties,
   useCallback,
@@ -37,6 +37,7 @@ import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SU
 export default function TablePage() {
   const params = useParams<{ id: string }>();
   const tableId = params.id;
+  const router = useRouter();
   const isDemo = tableId === "demo";
   const [view, setView] = useState<TableView | null>(null);
   const [error, setError] = useState("");
@@ -352,6 +353,13 @@ export default function TablePage() {
       return;
     }
     setView(json);
+  }
+
+  async function goToLobby() {
+    if (!isDemo && seated) {
+      await fetch(`/api/table/${tableId}/leave`, { method: "POST" }).catch(() => undefined);
+    }
+    router.push("/lobby");
   }
 
   async function act(type: string, amount?: number) {
@@ -784,9 +792,9 @@ export default function TablePage() {
           ) : null}
         </div>
         <div className="cs-hud-group">
-          <Link href="/lobby" className="cs-hud-btn" aria-label="Lobby">
+          <button type="button" className="cs-hud-btn" aria-label="Lobby" onClick={() => void goToLobby()}>
             ⌂ Lobby
-          </Link>
+          </button>
           <button
             type="button"
             className="cs-hud-btn"
@@ -1539,6 +1547,7 @@ export default function TablePage() {
           setAddAmt={setAddAmt}
           addChips={addChips}
           leave={leave}
+          toLobby={goToLobby}
           react={react}
           rebuy={rebuy}
           pickAvatar={pickAvatar}

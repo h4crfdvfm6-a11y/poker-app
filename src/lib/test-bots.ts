@@ -135,7 +135,7 @@ export async function waitForBetweenHands(tableId: string, maxMs = 45_000) {
       [tableId],
     );
     if (await betweenHands(tableId)) return;
-    await getTableView(tableId, null, { advance: true }).catch(() => undefined);
+    await getTableView(tableId, null, { advance: true, trusted: true }).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 400));
   }
 }

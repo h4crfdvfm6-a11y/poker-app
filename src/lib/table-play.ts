@@ -11,7 +11,6 @@ import {
   ensureClubSeeded,
   getBbjp,
   num,
-  resetBbjpCollectionsCycle,
   sendChips,
   tableClubId,
 } from "./club";
@@ -44,7 +43,6 @@ import {
   type GameType,
 } from "./poker/variants";
 import { OMAHA_BBJP_TRIGGER } from "./poker/eval";
-import { recordBbjpHit } from "./bbjp-hits";
 import { getMemberCosmetics } from "./shop";
 import { countHandPlayed } from "./time-bank";
 import { applyPendingAddOns, pendingAddOn } from "./table-addon";
@@ -464,132 +462,200 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
   const bbjpFee = state.result.bbjpFee || 0;
   const clubId = await tableClubId(tableId);
   await recordHandFees(tableId, clubId, state);
-  if (rake > 0) {
+  try {
+    await settleHandMoney(tableId, state, clubId, rake, bbjpFee);
+  } catch (error) {
+    // Let the next poll settle this hand instead of leaving the table stuck.
     await sql(
-      `update club_rake set total_rake = total_rake + $1, updated_at = now() where club_id = $2`,
-      [rake, clubId],
-    );
+      `update table_runtime set economy_hand_no = 0
+       where table_id = $1 and hand_no = $2 and economy_hand_no = $2`,
+      [tableId, state.handNo],
+    ).catch(() => undefined);
+    throw error;
   }
-  // Omaha games have their own jackpot (see migration 038)
-  const omaha = isOmaha(state.gameType);
-  if (bbjpFee > 0) {
-    // part of every fee goes to the backup pot: the next jackpot starts from it
-    const [cfg] = await sql<{ backup_pct: string | null }>(
-      `select backup_pct from bbjp_settings where club_id = $1`,
-      [clubId],
+}
+
+async function settleHandMoney(
+  tableId: string,
+  state: EngineState,
+  clubId: string,
+  rake: number,
+  bbjpFee: number,
+) {
+  await sql(
+    `create table if not exists hand_economy (
+       table_id text not null,
+       hand_no int not null,
+       primary key (table_id, hand_no)
+     )`,
+  );
+  await sql(
+    `create unique index if not exists bbjp_hits_table_hand_uidx on bbjp_hits (table_id, hand_no)`,
+  ).catch(() => undefined);
+
+  const settled = structuredClone(state);
+  let ladderFee = 0;
+  await withTransaction(async (q) => {
+    const claimed = await q<{ table_id: string }>(
+      `insert into hand_economy (table_id, hand_no) values ($1, $2)
+       on conflict do nothing returning table_id`,
+      [tableId, state.handNo],
     );
-    const pct = Math.max(0, Math.min(50, num(cfg?.backup_pct ?? 20)));
-    const toBackup = Math.round(bbjpFee * pct) / 100;
-    const toPot = Math.round((bbjpFee - toBackup) * 100) / 100;
-    if (omaha) {
-      await sql(
-        `update bbjp_settings
-         set omaha_balance = omaha_balance + $1, omaha_backup = omaha_backup + $2, updated_at = now()
-         where club_id = $3`,
-        [toPot, toBackup, clubId],
+    if (!claimed.length) {
+      const [saved] = await q<{ state_json: string }>(
+        "select state_json from table_runtime where table_id = $1",
+        [tableId],
       );
-    } else {
-      const hand = await bumpBbjpCollections(toPot, clubId);
-      await sql(
-        `update bbjp_settings
-         set balance = balance + $1, backup = backup + $2, trigger_hand = $3, updated_at = now()
-         where club_id = $4`,
-        [toPot, toBackup, hand, clubId],
+      if (saved?.state_json) {
+        const parsed = JSON.parse(saved.state_json) as EngineState;
+        settled.seats = parsed.seats;
+        settled.result = parsed.result;
+        settled.log = parsed.log;
+      }
+      return;
+    }
+    if (rake > 0) {
+      await q(
+        `update club_rake set total_rake = total_rake + $1, updated_at = now() where club_id = $2`,
+        [rake, clubId],
       );
     }
-  }
-  if (state.result.bbjpHit) {
-    const col = omaha ? "omaha_balance" : "balance";
-    const claimed = await sql<{ pool: string }>(
-      `with old as (
-         select club_id, ${col} as pool
-         from bbjp_settings
-         where club_id = $1 and enabled = true and ${col} > 0
-       )
-       update bbjp_settings b
-       set ${col} = 0, updated_at = now()
-       from old
-       where b.club_id = old.club_id and b.${col} = old.pool
-       returning old.pool`,
-      [clubId],
-    );
-    const pool = num(claimed[0]?.pool ?? 0);
-    if (pool > 0) {
-      const hit = state.result.bbjpHit;
-      const loserPay = Math.floor(pool * hit.loserShare * 100) / 100;
-      const winnerPay = Math.floor(pool * hit.winnerShare * 100) / 100;
-      const othersPool = Math.max(0, pool - loserPay - winnerPay);
-      const loser = state.seats.find((s) => s.seat === hit.loserSeat)!;
-      const winner = state.seats.find((s) => s.seat === hit.winnerSeat)!;
-      loser.stack += loserPay;
-      winner.stack += winnerPay;
-      const others = hit.others
-        .map((seat) => state.seats.find((s) => s.seat === seat))
-        .filter(Boolean);
-      if (others.length) {
-        const each = Math.floor((othersPool / others.length) * 100) / 100;
-        let paid = 0;
-        others.forEach((o, i) => {
-          const amt =
-            i === others.length - 1
-              ? Math.round((othersPool - paid) * 100) / 100
-              : each;
-          paid += amt;
-          o!.stack += amt;
-        });
-      }
-      // Award starts a new jackpot collections cycle (ladder → AAAKK).
-      if (!omaha) await resetBbjpCollectionsCycle(clubId);
-      // the next jackpot starts from the backup pot, not from zero
-      const [restart] = await sql<{ start: string }>(
-        omaha
-          ? `update bbjp_settings
-             set omaha_balance = omaha_balance + omaha_backup, omaha_backup = 0, updated_at = now()
-             where club_id = $1 returning omaha_balance as start`
-          : `update bbjp_settings
-             set balance = balance + backup, ladder_base_balance = balance + backup, backup = 0,
-                 updated_at = now()
-             where club_id = $1 returning balance as start`,
+    // Omaha games have their own jackpot (see migration 038)
+    const omaha = isOmaha(settled.gameType);
+    if (bbjpFee > 0) {
+      const [cfg] = await q<{ backup_pct: string | null }>(
+        `select backup_pct from bbjp_settings where club_id = $1 for update`,
         [clubId],
       );
-      // for the small "jackpot hit" card on the table
-      hit.pool = pool;
-      hit.loserName = loser.name;
-      hit.winnerName = winner.name;
-      await recordBbjpHit({
-        clubId,
-        tableId,
-        gameType: state.gameType,
-        handNo: state.handNo,
-        potKind: omaha ? "omaha" : "holdem",
-        pool,
-        loserName: loser.name,
-        loserHand: hit.loserHand ?? "",
-        loserPay,
-        winnerName: winner.name,
-        winnerHand: hit.winnerHand ?? "",
-        winnerPay,
-        othersPay: othersPool,
-        othersCount: others.length,
-        nextStart: num(restart?.start ?? 0),
-      });
-      state.log.push(
-        `BBJP paid ${loserPay} to ${loser.name}, ${winnerPay} to ${winner.name} · ladder reset`,
-      );
+      const pct = Math.max(0, Math.min(50, num(cfg?.backup_pct ?? 20)));
+      const toBackup = Math.round(bbjpFee * pct) / 100;
+      const toPot = Math.round((bbjpFee - toBackup) * 100) / 100;
+      ladderFee = omaha ? 0 : bbjpFee;
+      if (omaha) {
+        await q(
+          `update bbjp_settings
+           set omaha_balance = omaha_balance + $1, omaha_backup = omaha_backup + $2, updated_at = now()
+           where club_id = $3`,
+          [toPot, toBackup, clubId],
+        );
+      } else {
+        await q(
+          `update bbjp_settings
+           set balance = balance + $1, backup = backup + $2, updated_at = now()
+           where club_id = $3`,
+          [toPot, toBackup, clubId],
+        );
+      }
     }
-  }
-  // Persist BBJP awards for this hand only — never clobber a newer deal.
-  await sql(
-    `update table_runtime r
-     set state_json = $2, updated_at = now()
-     from cash_tables t
-     where r.table_id = $1
-       and t.id = r.table_id
-       and t.status = 'open'
-       and r.hand_no = $3
-       and r.phase = 'showdown'`,
-    [tableId, JSON.stringify(state), state.handNo],
-  );
+    if (settled.result?.bbjpHit) {
+      const col = omaha ? "omaha_balance" : "balance";
+      const [locked] = await q<{ pool: string }>(
+        `select ${col} as pool from bbjp_settings
+         where club_id = $1 and enabled = true for update`,
+        [clubId],
+      );
+      const pool = num(locked?.pool ?? 0);
+      const [already] = await q<{ id: string }>(
+        "select id::text as id from bbjp_hits where table_id = $1 and hand_no = $2",
+        [tableId, settled.handNo],
+      );
+      if (pool > 0 && !already) {
+        await q(
+          `update bbjp_settings set ${col} = 0, updated_at = now() where club_id = $1`,
+          [clubId],
+        );
+        const hit = settled.result.bbjpHit;
+        const loserPay = Math.floor(pool * hit.loserShare * 100) / 100;
+        const winnerPay = Math.floor(pool * hit.winnerShare * 100) / 100;
+        const othersPool = Math.max(0, pool - loserPay - winnerPay);
+        const loser = settled.seats.find((s) => s.seat === hit.loserSeat)!;
+        const winner = settled.seats.find((s) => s.seat === hit.winnerSeat)!;
+        loser.stack += loserPay;
+        winner.stack += winnerPay;
+        const others = hit.others
+          .map((seat) => settled.seats.find((s) => s.seat === seat))
+          .filter(Boolean);
+        if (others.length) {
+          const each = Math.floor((othersPool / others.length) * 100) / 100;
+          let paid = 0;
+          others.forEach((o, i) => {
+            const amt =
+              i === others.length - 1
+                ? Math.round((othersPool - paid) * 100) / 100
+                : each;
+            paid += amt;
+            o!.stack += amt;
+          });
+        }
+        if (!omaha) {
+          await q(
+            `update bbjp_settings
+             set cycle_collections = 0, ladder_base_idx = 0, ladder_base_balance = 0,
+                 trigger_hand = case when frozen and frozen_hand is not null then frozen_hand else 'AAAKK' end,
+                 updated_at = now()
+             where club_id = $1`,
+            [clubId],
+          );
+        }
+        const [restart] = await q<{ start: string }>(
+          omaha
+            ? `update bbjp_settings
+               set omaha_balance = omaha_balance + omaha_backup, omaha_backup = 0, updated_at = now()
+               where club_id = $1 returning omaha_balance as start`
+            : `update bbjp_settings
+               set balance = balance + backup, ladder_base_balance = balance + backup, backup = 0,
+                   updated_at = now()
+               where club_id = $1 returning balance as start`,
+          [clubId],
+        );
+        hit.pool = pool;
+        hit.loserName = loser.name;
+        hit.winnerName = winner.name;
+        await q(
+          `insert into bbjp_hits (club_id, table_id, table_title, game_type, hand_no, pot_kind, pool,
+             loser_name, loser_hand, loser_pay, winner_name, winner_hand, winner_pay,
+             others_pay, others_count, next_start)
+           values ($1, $2, coalesce((select title from cash_tables where id = $2), ''), $3, $4, $5, $6,
+             $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+          [
+            clubId,
+            tableId,
+            settled.gameType,
+            settled.handNo,
+            omaha ? "omaha" : "holdem",
+            pool,
+            loser.name,
+            hit.loserHand ?? "",
+            loserPay,
+            winner.name,
+            hit.winnerHand ?? "",
+            winnerPay,
+            othersPool,
+            others.length,
+            num(restart?.start ?? 0),
+          ],
+        );
+        settled.log.push(
+          `BBJP paid ${loserPay} to ${loser.name}, ${winnerPay} to ${winner.name} · ladder reset`,
+        );
+      }
+    }
+    await q(
+      `update table_runtime r
+       set state_json = $2, updated_at = now()
+       from cash_tables t
+       where r.table_id = $1
+         and t.id = r.table_id
+         and t.status = 'open'
+         and r.hand_no = $3
+         and r.phase = 'showdown'`,
+      [tableId, JSON.stringify(settled), settled.handNo],
+    );
+  });
+  if (ladderFee > 0) await bumpBbjpCollections(0, clubId).catch(() => undefined);
+  state.seats = settled.seats;
+  state.result = settled.result;
+  state.log = settled.log;
   await syncStacksFromState(tableId, state);
 }
 
@@ -720,7 +786,7 @@ function maskState(state: RuntimeState | null, viewerMemberId: string | null) {
 export async function getTableView(
   tableId: string,
   viewerMemberId: string | null,
-  opts: { advance?: boolean } = {},
+  opts: { advance?: boolean; admin?: boolean; trusted?: boolean } = {},
 ) {
   await ensureClubSeeded();
   let tournament = await getTournamentByTable(tableId);
@@ -731,13 +797,20 @@ export async function getTableView(
   const viewerSeatedEarly = Boolean(
     viewerMemberId && seats.some((s) => s.member_id === viewerMemberId),
   );
-  if (
-    table.is_private &&
-    !opts.advance &&
-    !viewerSeatedEarly &&
-    !viewerMemberId
-  ) {
-    throw new Error("Private table — join the club first");
+  if (!opts.admin && !opts.trusted && !viewerSeatedEarly) {
+    if (!viewerMemberId) {
+      if (table.is_private || table.club_id !== DEFAULT_CLUB_ID) {
+        throw new Error("Private table — join the club first");
+      }
+    } else {
+      const [viewer] = await sql<{ club_id: string }>(
+        "select club_id from members where id = $1 and status <> 'removed'",
+        [viewerMemberId],
+      );
+      if (!viewer || viewer.club_id !== table.club_id) {
+        throw new Error("This table belongs to another club");
+      }
+    }
   }
   if (seats.length !== table.seats) {
     for (let i = 0; i < table.seats; i++) {
@@ -1141,6 +1214,7 @@ async function beginNextHand(tableId: string) {
       bbjpEnabled: !isTournament && Boolean(table.bbjp_enabled) && bbjp.enabled,
       // Omaha has its own jackpot: the loser needs Four of a Kind or better
       bbjpTrigger: isOmaha(gameType) ? OMAHA_BBJP_TRIGGER : bbjp.trigger_hand,
+      bbjpRakeShare: bbjp.rake_share_pct,
       gameType,
       squidAnte,
       cucuruchoAnte,
@@ -1352,7 +1426,7 @@ export async function leaveTable(tableId: string, memberId: string) {
     if (!cleared.length) throw new Error("Not seated");
     const seatRow = cleared[0]!;
     const stateSeat = live?.seats.find((s) => s.memberId === memberId);
-    const stack = Math.max(num(seatRow.stack), Number(stateSeat?.stack ?? 0));
+    const stack = num(seatRow.stack);
     const bot = seatRow.is_bot;
     // Tournament chips are not club chips — leaving forfeits the stack.
     if (!isTournament && !bot && stack > 0) {
@@ -1399,7 +1473,7 @@ export async function leaveTable(tableId: string, memberId: string) {
   if (isTournament) {
     await maybeFinishTournament(tableId);
   }
-  return getTableView(tableId, wasBot ? null : memberId, { advance: true });
+  return getTableView(tableId, wasBot ? null : memberId, { advance: true, trusted: true });
 }
 
 export async function addBot(tableId: string, seatNo?: number) {
@@ -1468,7 +1542,7 @@ export async function addBot(tableId: string, seatNo?: number) {
     await creditBotFloat(buyIn, `bot_buyin_refund:${tableId}`, table.club_id);
     throw error;
   }
-  return getTableView(tableId, null, { advance: true });
+  return getTableView(tableId, null, { advance: true, trusted: true });
 }
 
 export async function playerOfcSet(
@@ -1629,7 +1703,8 @@ export function legalActions(
   const maxTo = isPotLimit(state.gameType)
     ? Math.min(stackMax, potLimitMaxTo(state, seatNo))
     : stackMax;
-  if (seat.stack > toCall) {
+  const raiseClosed = state.bettingOpen === false && state.acted.includes(seatNo);
+  if (seat.stack > toCall && !raiseClosed) {
     if (state.currentBet === 0) {
       const min = Math.min(maxTo, seat.bet + state.bb);
       if (min <= maxTo) {

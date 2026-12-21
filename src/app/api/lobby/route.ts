@@ -8,8 +8,6 @@ import {
 } from "@/lib/club";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { sql } from "@/lib/db";
-import { after } from "next/server";
-import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
 import { latestBbjpHit } from "@/lib/bbjp-hits";
@@ -32,7 +30,7 @@ export async function GET() {
   const bbjp = await getBbjp(clubId);
   let me = null;
   let myTournamentIds: string[] = [];
-  let leaving = 0;
+  const leaving = 0;
   if (playerId) {
     const rows = await sql(
       "select id, display_name, chip_balance, role, status from members where id = $1",
@@ -40,11 +38,6 @@ export async function GET() {
     );
     // a player the admin removed is treated as not in the club
     me = rows[0] && rows[0].status !== "removed" ? rows[0] : null;
-    // back in the lobby = off any cash table; chips go back to the balance.
-    // A hand still running is finished in the background, so the lobby opens at once.
-    leaving = await leaveAllTablesQuick(playerId, (task) =>
-      after(() => task().catch(() => undefined)),
-    ).catch(() => 0);
     const fresh = await sql("select chip_balance from members where id = $1", [playerId]);
     if (me && fresh[0]) me = { ...me, chip_balance: fresh[0].chip_balance };
     if (me) me = { ...me, username: await loginNameFor(playerId) };

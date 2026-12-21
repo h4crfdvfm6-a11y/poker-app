@@ -38,6 +38,8 @@ export async function POST(request: Request) {
     mississippiEnabled?: boolean;
   };
   try {
+    const { getBbjp } = await import("@/lib/club");
+    const clubRake = await getBbjp(ctx.clubId);
     const table = await createTable({
       title: body.title || "",
       gameType: body.gameType || "NLH",
@@ -46,8 +48,8 @@ export async function POST(request: Request) {
       seats: Number(body.seats ?? 6),
       buyinMin: Number(body.buyinMin ?? 2000),
       buyinMax: Number(body.buyinMax ?? 10000),
-      rakePercent: Number(body.rakePercent ?? 5),
-      rakeCapBb: Number(body.rakeCapBb ?? 3),
+      rakePercent: Number(body.rakePercent ?? clubRake.club_rake_percent ?? 5),
+      rakeCapBb: Number(body.rakeCapBb ?? clubRake.club_rake_cap_bb ?? 3),
       bbjpEnabled: Boolean(body.bbjpEnabled),
       isPrivate: Boolean(body.isPrivate),
       squidEnabled: Boolean(body.squidEnabled),
