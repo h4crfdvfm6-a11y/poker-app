@@ -31,6 +31,7 @@ import {
 import { gbp, plainChips } from "@/lib/money";
 
 import { JackpotBurst } from "./jackpot-burst";
+import { ConnectionNotice, netFetch } from "./connection";
 import { TableMenu } from "./table-menu";
 import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView } from "./table-parts";
 
@@ -100,6 +101,10 @@ export default function TablePage() {
   const decisionKey = useRef("");
   // the "you were taken off the table" message is shown once
   const leftShown = useRef("");
+  // connection: one table request at a time; "Reconnecting…" after 3 s without an answer
+  const loading = useRef(false);
+  const lastOk = useRef(Date.now());
+  const [connLost, setConnLost] = useState(false);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -109,8 +114,27 @@ export default function TablePage() {
       setRaiseTo((prev) => prev || "100");
       return;
     }
-    const res = await fetch(`/api/table/${tableId}`, { cache: "no-store" });
-    const json = await res.json();
+    if (loading.current) return;
+    loading.current = true;
+    let res: Response;
+    let json;
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        res = await fetch(`/api/table/${tableId}`, { cache: "no-store", signal: ctrl.signal });
+        json = await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch {
+      if (Date.now() - lastOk.current > 3000) setConnLost(true);
+      return;
+    } finally {
+      loading.current = false;
+    }
+    lastOk.current = Date.now();
+    setConnLost(false);
     if (!res.ok) {
       setError(json.error || "Failed to load table");
       return;
@@ -159,9 +183,18 @@ export default function TablePage() {
         })
         .catch(() => undefined);
     }, 900);
+    // back online or back in the app: refresh at once instead of waiting for the next tick
+    const now = () => void load();
+    const onShow = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    window.addEventListener("online", now);
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       clearInterval(t);
       clearInterval(r);
+      window.removeEventListener("online", now);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [load, tableId, isDemo]);
 
@@ -324,7 +357,7 @@ export default function TablePage() {
     }
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/table/${tableId}/sit`, {
+    const res = await netFetch(`/api/table/${tableId}/sit`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ seat, buyIn: Number(buyIn) }),
@@ -345,7 +378,7 @@ export default function TablePage() {
     }
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/table/${tableId}/leave`, { method: "POST" });
+    const res = await netFetch(`/api/table/${tableId}/leave`, { method: "POST" });
     const json = await res.json();
     setBusy(false);
     if (!res.ok) {
@@ -370,7 +403,7 @@ export default function TablePage() {
     setBusy(true);
     setError("");
     playSound(soundForAction(type));
-    const res = await fetch(`/api/table/${tableId}/action`, {
+    const res = await netFetch(`/api/table/${tableId}/action`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ type, amount }),
@@ -389,7 +422,7 @@ export default function TablePage() {
     if (isDemo) return;
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/table/${tableId}/show`, {
+    const res = await netFetch(`/api/table/${tableId}/show`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       // the hand you're looking at, so a late tap can't land on the next hand
@@ -412,7 +445,7 @@ export default function TablePage() {
     if (isDemo) return;
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/table/${tableId}/straddle`, {
+    const res = await netFetch(`/api/table/${tableId}/straddle`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(flags),
@@ -434,7 +467,7 @@ export default function TablePage() {
     }
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/table/${tableId}/sitout`, {
+    const res = await netFetch(`/api/table/${tableId}/sitout`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ out }),
@@ -464,7 +497,7 @@ export default function TablePage() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(`/api/table/${tableId}/rebuy`, {
+      const res = await netFetch(`/api/table/${tableId}/rebuy`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ handNo: view.hand.handNo, decline }),
@@ -492,7 +525,7 @@ export default function TablePage() {
     }
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/table/${tableId}/addon`, {
+    const res = await netFetch(`/api/table/${tableId}/addon`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ amount: Number(addAmt) }),
@@ -518,7 +551,7 @@ export default function TablePage() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(`/api/table/${tableId}/action`, {
+      const res = await netFetch(`/api/table/${tableId}/action`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -1515,6 +1548,7 @@ export default function TablePage() {
       )}
 
       {/* Bad Beat Jackpot hit at this table: small gold card under the top bar (never takes taps) */}
+      <ConnectionNotice lost={connLost} />
       {hand?.result?.bbjpHit ? <JackpotBurst key={`bbjp-${hand.handNo}`} hit={hand.result.bbjpHit} /> : null}
 
       {/* ---------- menu sheet ---------- */}
