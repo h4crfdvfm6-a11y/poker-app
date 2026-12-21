@@ -80,6 +80,11 @@ export type HistoryEvent = {
   /** Squid chips collected this hand. Kept apart from the main pot. */
   squidPot: number;
   /**
+   * Whether betting is still open after this action. False after a short all-in that
+   * did not reopen. Absent on older saved hands (treated as open).
+   */
+  bettingOpen?: boolean;
+  /**
    * When the action happened (ms). Set by the table code after each action, never by the
    * engine, so engine results stay the same for the same cards and actions.
    */
@@ -733,9 +738,9 @@ export function startHand(
   const sbPlayer = state.seats.find((s) => s.seat === sbSeat)!;
   const bbPlayer = state.seats.find((s) => s.seat === bbSeat)!;
   takeFromStack(sbPlayer, opts.sb);
-  recordEvent(state, sbPlayer, "blind", sbPlayer.bet);
+  recordEvent(state, sbPlayer, "blind", sbPlayer.bet, state.street, { bettingOpen: true });
   takeFromStack(bbPlayer, opts.bb);
-  recordEvent(state, bbPlayer, "blind", bbPlayer.bet);
+  recordEvent(state, bbPlayer, "blind", bbPlayer.bet, state.street, { bettingOpen: true });
   state.currentBet = Math.max(sbPlayer.bet, bbPlayer.bet);
   state.minRaise = opts.bb;
 
@@ -805,6 +810,8 @@ export function applyAction(
   const foldedBefore = before?.folded ?? false;
   const streetBefore = state.street;
   const currentBefore = state.currentBet;
+  const potBefore = cents(state.seats.reduce((a, s) => a + s.contributed, 0));
+  const openBefore = state.bettingOpen;
   const historyBefore = state.history?.length ?? 0;
   const result = applyActionCore(state, seatNo, type, amount);
   const seat = result.seats.find((s) => s.seat === seatNo);
@@ -818,11 +825,23 @@ export function applyAction(
   else kind = "call";
   // Refunds are written while the action settles the hand, so pull them out, record the
   // action first, then add the refunds. The log then reads: fold, then the chips returned.
+  // The fold keeps the pot as it was before the refund.
   const all = result.history ?? [];
   const added = all.slice(historyBefore);
   const refunds = added.filter((e) => e.kind === "refund");
   if (refunds.length) result.history = [...all.slice(0, historyBefore), ...added.filter((e) => e.kind !== "refund")];
-  recordEvent(result, seat, kind, delta, streetBefore);
+  // collectBets resets bettingOpen to true when the hand ends; keep the street's value.
+  const openAfter =
+    kind === "bet" || kind === "raise"
+      ? result.street === streetBefore
+        ? result.bettingOpen
+        : openBefore
+      : openBefore;
+  const potAfterAction = refunds.length ? cents(potBefore + Math.max(0, delta)) : undefined;
+  recordEvent(result, seat, kind, delta, streetBefore, {
+    pot: potAfterAction,
+    bettingOpen: openAfter,
+  });
   if (refunds.length) {
     for (const r of refunds) result.history!.push(r);
     result.history!.forEach((e, i) => {
@@ -834,7 +853,7 @@ export function applyAction(
 
 /** Records a blind or straddle that was posted outside startHand (see straddle.ts). */
 export function recordPost(state: EngineState, seat: EngineSeat, kind: "blind" | "ante") {
-  recordEvent(state, seat, kind, seat.bet);
+  recordEvent(state, seat, kind, seat.bet, state.street, { bettingOpen: state.bettingOpen });
 }
 
 function recordEvent(
@@ -843,6 +862,7 @@ function recordEvent(
   kind: HistoryKind,
   amount: number,
   street: Street = state.street,
+  extra: { pot?: number; bettingOpen?: boolean } = {},
 ) {
   if (!state.history) state.history = [];
   state.history.push({
@@ -854,8 +874,9 @@ function recordEvent(
     amount: cents(amount),
     allIn: seat.allIn,
     contributed: seat.contributed,
-    pot: cents(state.seats.reduce((a, s) => a + s.contributed, 0)),
+    pot: extra.pot ?? cents(state.seats.reduce((a, s) => a + s.contributed, 0)),
     squidPot: cents(state.squidCollected || 0),
+    ...(extra.bettingOpen != null ? { bettingOpen: extra.bettingOpen } : {}),
   });
 }
 

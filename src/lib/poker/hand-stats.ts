@@ -43,9 +43,6 @@ export function isCompleteHand(hand: HandRecord): boolean {
 /** Flags for one player in one hand, from that hand's events (in order). Null if they were not in it. */
 export function handFlags(events: HistoryEvent[], memberId: string): HandFlags | null {
   if (!events.some((e) => e.memberId === memberId)) return null;
-  const preflop = events.filter(
-    (e) => e.street === "preflop" && e.kind !== "blind" && e.kind !== "ante" && e.kind !== "refund",
-  );
   const flags: HandFlags = {
     vpip: false,
     pfr: false,
@@ -56,14 +53,27 @@ export function handFlags(events: HistoryEvent[], memberId: string): HandFlags |
   };
   let raises = 0; // raises made preflop so far, by anyone
   let raisesAtLastAction = 0; // raises in front of this player when they last acted (0 before their first)
-  for (const e of preflop) {
+  let hasActed = false;
+  // After a short all-in, players who already acted may only call or fold.
+  let bettingOpen = true;
+  for (const e of events) {
+    if (e.street !== "preflop" || e.kind === "ante" || e.kind === "refund") {
+      if (e.bettingOpen != null) bettingOpen = e.bettingOpen;
+      continue;
+    }
+    if (e.kind === "blind") {
+      if (e.bettingOpen != null) bettingOpen = e.bettingOpen;
+      continue;
+    }
     const isRaise = e.kind === "bet" || e.kind === "raise"; // a short all-in that raises counts too
     if (e.memberId === memberId) {
+      const canRaise = bettingOpen || !hasActed;
       // exactly one raise came in since this player last acted: they faced an open
-      if (raisesAtLastAction === 0 && raises === 1) flags.threeBetOpportunity = true;
+      if (canRaise && raisesAtLastAction === 0 && raises === 1) flags.threeBetOpportunity = true;
       // exactly two raises came in since they last acted: they faced a 3-bet
-      if (raisesAtLastAction < 2 && raises === 2) flags.fourBetOpportunity = true;
+      if (canRaise && raisesAtLastAction < 2 && raises === 2) flags.fourBetOpportunity = true;
       raisesAtLastAction = raises;
+      hasActed = true;
       if (e.kind === "call" || isRaise) flags.vpip = true;
       if (isRaise) {
         flags.pfr = true;
@@ -72,6 +82,7 @@ export function handFlags(events: HistoryEvent[], memberId: string): HandFlags |
       }
     }
     if (isRaise) raises += 1;
+    if (e.bettingOpen != null) bettingOpen = e.bettingOpen;
   }
   return flags;
 }

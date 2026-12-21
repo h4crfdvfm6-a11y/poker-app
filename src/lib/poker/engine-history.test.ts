@@ -133,6 +133,9 @@ test("uncalled chips handed back are recorded as a refund, with the amount", () 
   assert.equal(refunds[0]!.seat, 0);
   assert.equal(refunds[0]!.amount, 180); // p0 put in 200, the BB matched only 20
   assert.equal(refunds[0]!.memberId, "p0");
+  // the fold keeps the pot from before the refund; the refund then shows the matched pot
+  assert.equal(log[log.length - 2]!.pot, 220);
+  assert.equal(log[log.length - 1]!.pot, 40);
 });
 
 test("stamps are applied only when the table code asks, and only once per event", () => {

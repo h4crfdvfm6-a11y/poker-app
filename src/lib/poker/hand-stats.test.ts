@@ -146,11 +146,87 @@ test("facing an existing 3-bet is a 4-bet opportunity, not a 3-bet opportunity",
   assert.equal(f0.fourBet, false);
 });
 
-test("a short all-in raise counts as a raise for the opportunity and for the 3-bet", () => {
-  // p0 limps, p1 raises all-in for less than a full raise, p0 gets to 3-bet it
-  const h = hand(ev(1, "blind"), ev(2, "blind"), ev(0, "call"), ev(1, "raise"), ev(0, "raise"));
-  const f0 = handFlags(h, "p0")!;
-  assert.equal(f0.threeBetOpportunity, true);
-  assert.equal(f0.threeBet, true);
+test("a short all-in that does not reopen betting is not a 3-bet chance for a player who already acted", () => {
+  // p0 limps, p1 shoves short, p0 can only call or fold — no 3-bet chance
+  const state = startHand(
+    [
+      { seat: 0, memberId: "p0", name: "P0", stack: 500, isBot: false, sittingOut: false },
+      { seat: 1, memberId: "p1", name: "P1", stack: 35, isBot: false, sittingOut: false },
+      { seat: 2, memberId: "p2", name: "P2", stack: 500, isBot: false, sittingOut: false },
+    ],
+    { handNo: 3, button: 0, sb: 10, bb: 20, rakePercent: 0, rakeCapBb: 0, bbjpEnabled: false, bbjpTrigger: "AAAKK", gameType: "NLH" },
+  );
+  applyAction(state, 0, "call");
+  applyAction(state, 1, "allin");
+  applyAction(state, 2, "fold");
+  applyAction(state, 0, "call");
+  const f0 = handFlags(state.history!, "p0")!;
+  assert.equal(f0.threeBetOpportunity, false);
+  assert.equal(f0.threeBet, false);
   assert.equal(f0.vpip, true);
+  // the big blind had not acted yet, so they still get a 3-bet chance against the short shove
+  const f2 = handFlags(state.history!, "p2")!;
+  assert.equal(f2.threeBetOpportunity, true);
+});
+
+test("a short raise that does not reopen betting gives no 4-bet chance to a player who already acted", () => {
+  // p0 opens, p1 3-bets all-in short of a full raise, p0 can only call or fold
+  const state = startHand(
+    [
+      { seat: 0, memberId: "p0", name: "P0", stack: 500, isBot: false, sittingOut: false },
+      { seat: 1, memberId: "p1", name: "P1", stack: 70, isBot: false, sittingOut: false },
+      { seat: 2, memberId: "p2", name: "P2", stack: 500, isBot: false, sittingOut: false },
+    ],
+    { handNo: 4, button: 0, sb: 10, bb: 20, rakePercent: 0, rakeCapBb: 0, bbjpEnabled: false, bbjpTrigger: "AAAKK", gameType: "NLH" },
+  );
+  applyAction(state, 0, "raise", 60);
+  applyAction(state, 1, "allin"); // to 70: raise by 10, less than minRaise 40
+  applyAction(state, 2, "fold");
+  applyAction(state, 0, "call");
+  const f0 = handFlags(state.history!, "p0")!;
+  assert.equal(f0.fourBetOpportunity, false);
+  assert.equal(f0.fourBet, false);
+});
+
+test("a fold that returns uncalled chips keeps the pot from before the refund", () => {
+  const state = startHand(
+    [
+      { seat: 0, memberId: "p0", name: "P0", stack: 500, isBot: false, sittingOut: false },
+      { seat: 1, memberId: "p1", name: "P1", stack: 500, isBot: false, sittingOut: false },
+    ],
+    { handNo: 5, button: 0, sb: 10, bb: 20, rakePercent: 0, rakeCapBb: 0, bbjpEnabled: false, bbjpTrigger: "AAAKK", gameType: "NLH" },
+  );
+  applyAction(state, 0, "raise", 100);
+  applyAction(state, 1, "fold");
+  const fold = state.history!.find((e) => e.kind === "fold")!;
+  const refund = state.history!.find((e) => e.kind === "refund")!;
+  assert.equal(fold.pot, 120); // SB raised to 100, BB 20 still in, before the refund
+  assert.equal(refund.amount, 80);
+  assert.equal(refund.pot, 40);
+});
+
+test("a straddle alone is not VPIP or PFR; a later call still counts", () => {
+  const state = startHand(
+    [0, 1, 2, 3].map((seat) => ({
+      seat,
+      memberId: `p${seat}`,
+      name: `P${seat}`,
+      stack: 500,
+      isBot: false,
+      sittingOut: false,
+    })),
+    { handNo: 6, button: 0, sb: 10, bb: 20, rakePercent: 0, rakeCapBb: 0, bbjpEnabled: false, bbjpTrigger: "AAAKK", gameType: "NLH" },
+  );
+  applyStraddles(state, { straddle: true, straddleSeats: [3], mississippi: false, mississippiSeats: [] });
+  const onlyStraddle = handFlags(state.history!, "p3")!;
+  assert.equal(onlyStraddle.vpip, false);
+  assert.equal(onlyStraddle.pfr, false);
+  // action starts left of the straddler (seat 0); seat 0 opens, straddler calls
+  applyAction(state, 0, "raise", 80);
+  applyAction(state, 1, "fold");
+  applyAction(state, 2, "fold");
+  applyAction(state, 3, "call");
+  const afterCall = handFlags(state.history!, "p3")!;
+  assert.equal(afterCall.vpip, true);
+  assert.equal(afterCall.pfr, false);
 });
