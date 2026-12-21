@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LobbyTournaments, type LobbyTournament } from "./lobby-tournaments";
 import { AskChips } from "./ask-chips";
 import { LoginOrJoin, SetupLogin, logOut } from "./login-box";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { gameGroup, gameTag } from "@/lib/game-groups";
 import { gbp } from "@/lib/money";
 import "../admin/hub.css";
@@ -53,11 +53,44 @@ type LobbyData = {
     trigger_hand: string;
     cycle_collections?: number;
     minimum_hand?: string;
+    omaha_balance?: number;
+    last_hit?: {
+      id: string;
+      pool: number;
+      tableTitle: string;
+      potKind: "holdem" | "omaha";
+      loserName: string;
+      loserHand: string;
+      winnerName: string;
+    } | null;
   };
   me: { id: string; display_name: string; chip_balance: string | number; username?: string | null } | null;
 };
 
 const TABS = ["All", "NLH", "PLO", "AoF", "6+", "OFC", "SNG", "MTT"] as const;
+
+/** A number that counts up (or down) smoothly to its new value, so the jackpot looks alive. */
+function useCountUp(target: number, ms = 1200) {
+  const [shown, setShown] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const start = from.current;
+    if (start === target) return;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const v = Math.round((start + (target - start) * eased) * 100) / 100;
+      setShown(v);
+      from.current = v;
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return shown;
+}
 
 /** Big 3D gold text for the Bad Beat Jackpot board. */
 function Gold3d({ text }: { text: string }) {
@@ -97,6 +130,33 @@ export default function LobbyPage() {
     }, 10_000);
     return () => clearInterval(t);
   }, [load]);
+
+  // the jackpot amount counts up smoothly when a pot adds to it
+  const jackpot = useCountUp(Number(data?.bbjp.balance ?? 0));
+  const omahaJackpot = useCountUp(Number(data?.bbjp.omaha_balance ?? 0));
+
+  // a jackpot was won in the last 2 days: every player sees it once (remembered on this phone)
+  const lastHit = data?.bbjp.last_hit ?? null;
+  const [hitShown, setHitShown] = useState<typeof lastHit>(null);
+  const hitKey = data?.club.id ? `sc_bbjp_hit_${data.club.id}` : null;
+  useEffect(() => {
+    if (!lastHit || !hitKey) return;
+    let seen: string | null = null;
+    try {
+      seen = window.localStorage.getItem(hitKey);
+    } catch {
+      /* storage unavailable: show it */
+    }
+    if (seen !== lastHit.id) setHitShown(lastHit);
+  }, [lastHit, hitKey]);
+  function closeHit() {
+    try {
+      if (hitKey && hitShown) window.localStorage.setItem(hitKey, hitShown.id);
+    } catch {
+      /* ignore */
+    }
+    setHitShown(null);
+  }
 
   // the club's pop-up notice: shown once per version (remembered on this phone)
   const [popup, setPopup] = useState<string | null>(null);
@@ -298,8 +358,9 @@ export default function LobbyPage() {
         </section>
         ) : null}
 
-        {/* Bad Beat Jackpot: the owner's wooden board video, amount + losing hand on its lower half */}
-        <div className="ch-bb">
+        {/* Bad Beat Jackpot: the owner's wooden board video, amount + losing hand on its lower half.
+            Tap it for the rules and the last winners. */}
+        <Link href="/jackpot" className="ch-bb" aria-label="Bad Beat Jackpot: rules and winners">
           <video
             src="/banners/Shark_Club_Sea_Jackpot_Gold_Rain.mp4"
             autoPlay
@@ -312,14 +373,14 @@ export default function LobbyPage() {
             className="absolute flex items-end justify-between gap-2"
             style={{ position: "absolute", left: "5%", right: "5%", top: "42%", bottom: "12%" }}
           >
-            <Gold3d text={gbp(data.bbjp.balance)} />
+            <Gold3d text={gbp(jackpot)} />
             <div className="text-right">
               <div
                 style={{
                   color: "#e4cf9e",
                   fontFamily: "Georgia, 'Times New Roman', serif",
                   fontWeight: 700,
-                  fontSize: 10,
+                  fontSize: 8,
                   lineHeight: 1.2,
                   letterSpacing: "0.04em",
                   textShadow: "0 1px 2px rgba(0,0,0,0.8)",
@@ -336,7 +397,7 @@ export default function LobbyPage() {
               display: inline-block;
               font-family: "Times New Roman", Georgia, serif;
               font-weight: 700;
-              font-size: clamp(24px, 8.4vw, 42px);
+              font-size: clamp(19px, 6.4vw, 32px);
               line-height: 1;
               letter-spacing: 0.03em;
               white-space: nowrap;
@@ -359,10 +420,16 @@ export default function LobbyPage() {
               -webkit-text-stroke: 0.6px rgba(70, 50, 22, 0.9);
             }
           `}</style>
+        </Link>
+        <div className="ch-bb-under">
+          {/* the separate Omaha jackpot (Four of a Kind or better) */}
+          <Link href="/jackpot" className="ch-omaha">
+            Omaha <b>{gbp(omahaJackpot)}</b> · Quads
+          </Link>
+          <p className="hub-goldtxt" style={{ margin: 0, fontSize: 13, letterSpacing: "0.12em", fontWeight: 700 }}>
+            FREE PLAY
+          </p>
         </div>
-        <p className="hub-goldtxt" style={{ margin: "-0.5rem 0 0", textAlign: "right", fontSize: 13, letterSpacing: "0.12em", fontWeight: 700 }}>
-          FREE PLAY
-        </p>
 
         {/* signed in: name + log out; not signed in: log in / new player */}
         {data.me ? (
@@ -481,6 +548,27 @@ export default function LobbyPage() {
         ) : null}
         {(tab === "SNG" || tab === "MTT") && tournaments.length === 0 ? (
           <p className="hub-empty">No {tab === "SNG" ? "Sit & Go" : "tournaments"} right now.</p>
+        ) : null}
+        {hitShown ? (
+          <div className="ch-pop-bg" role="dialog" aria-modal="true" aria-label="Jackpot won">
+            <div className="ch-pop ch-pop-hit">
+              <span className="ch-hit-rain" aria-hidden="true">
+                {"💰🪙💰🪙💰"}
+              </span>
+              <b>BAD BEAT JACKPOT HIT!</b>
+              <strong className="ch-hit-amount">{gbp(hitShown.pool)}</strong>
+              <p>
+                {hitShown.loserName} lost with {hitShown.loserHand || "a monster hand"} to {hitShown.winnerName}
+                {hitShown.tableTitle ? ` at ${hitShown.tableTitle}` : ""}. The whole table got paid.
+              </p>
+              <Link href="/jackpot" className="ch-hit-link" onClick={closeHit}>
+                See the winners
+              </Link>
+              <button className="ch-btn" onClick={closeHit}>
+                Great!
+              </button>
+            </div>
+          </div>
         ) : null}
         {popup ? (
           <div className="ch-pop-bg" role="dialog" aria-modal="true" aria-label="Club notice">

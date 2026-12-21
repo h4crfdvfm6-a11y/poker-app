@@ -68,7 +68,8 @@ export async function chipCheck(clubId = DEFAULT_CLUB_ID) {
           where t.club_id = $1 and t.format = 'ring' and s.member_id is not null and not s.is_bot) as player_stacks,
        (select sum(s.stack) from table_seats s join cash_tables t on t.id = s.table_id
           where t.club_id = $1 and t.format = 'ring' and s.member_id is not null and s.is_bot) as bot_stacks,
-       (select balance from bbjp_settings where club_id = $1) as bbjp,
+       (select balance + coalesce(backup, 0) + coalesce(omaha_balance, 0) + coalesce(omaha_backup, 0)
+          from bbjp_settings where club_id = $1) as bbjp,
        (select total_rake from club_rake where club_id = $1) as rake,
        (select bot_float from club_rake where club_id = $1) as bot_float`,
     [clubId],

@@ -325,6 +325,10 @@
 }
 .ch-bb {
   position: relative;
+  /* 80% wide (owner, 2026-12-21: the jackpot board was too big) */
+  width: 80%;
+  margin-left: auto;
+  margin-right: auto;
   aspect-ratio: 944 / 272;
   background: #10233a;
   border-radius: 0.7rem;
@@ -400,4 +404,52 @@
   margin: 0;
   white-space: pre-wrap;
   line-height: 1.45;
+}
+
+/* jackpot board is a link to /jackpot */
+a.ch-bb {
+  display: block;
+}
+.ch-bb-under {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 80%;
+  margin: -0.5rem auto 0;
+}
+.ch-omaha {
+  color: var(--hub-muted);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+.ch-omaha b {
+  color: var(--hub-gold);
+}
+
+/* "jackpot hit" announcement */
+.ch-pop-hit {
+  overflow: hidden;
+  position: relative;
+}
+.ch-hit-amount {
+  font-size: 2rem;
+  color: #ffd34d;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.ch-hit-link {
+  color: var(--hub-gold);
+  font-size: 0.85rem;
+}
+.ch-hit-rain {
+  font-size: 1.6rem;
+  letter-spacing: 0.3rem;
+  animation: ch-hit-bounce 0.9s ease-in-out infinite alternate;
+}
+@keyframes ch-hit-bounce {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(4px);
+  }
 }

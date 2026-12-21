@@ -49,7 +49,7 @@ void test("load test: 200+ bots at once", { skip: !RUN, timeout: 40 * 60_000 }, 
       `select (select sum(stack) from table_seats where member_id is not null) as stacks,
               (select bot_float from club_rake where club_id = $1) as float,
               (select total_rake from club_rake where club_id = $1) as rake,
-              (select balance from bbjp_settings where club_id = $1) as bbjp`,
+              (select balance + coalesce(backup, 0) + coalesce(omaha_balance, 0) + coalesce(omaha_backup, 0) from bbjp_settings where club_id = $1) as bbjp`,
       [DEFAULT_CLUB_ID],
     );
     return num(r!.stacks ?? 0) + num(r!.float) + num(r!.rake) + num(r!.bbjp ?? 0);
