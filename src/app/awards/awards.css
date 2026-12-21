@@ -1,0 +1,7 @@
+.sc-awards{min-height:100dvh;background:radial-gradient(ellipse at top,#102e51,#030a18 78%);color:#f3f7ff;text-align:center;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));}
+.sc-awards nav,.sc-awards select{width:min(100%,430px);margin:0 auto 14px}
+.sc-awards nav{display:flex;align-items:center;justify-content:space-between;color:#ffe096;font-size:15px}
+.sc-awards h1{font:600 22px Georgia,serif;color:white}
+.sc-awards select{display:block;border:1px solid #47607f;color:white;background:#071a32;border-radius:12px;font-size:16px;padding:10px}
+.sc-awards img{display:block;width:min(100%,max(225px,calc((100dvh - 208px)*.5625)),520px);height:auto;margin:0 auto 12px;border-radius:10px}
+.sc-awards .sc-download,.sc-awards button{display:inline-block;border-radius:12px;background:#ffdc8d;color:#041327;padding:12px 32px;font-weight:700}

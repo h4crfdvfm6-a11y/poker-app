@@ -118,6 +118,9 @@ export default function MyDataPage() {
             </>
           )}
 
+          <Link prefetch={false} href="/awards" className="md-link">
+            My podium <span>›</span>
+          </Link>
           <Link href="/hands" className="md-link">
             Hand History <span>›</span>
           </Link>

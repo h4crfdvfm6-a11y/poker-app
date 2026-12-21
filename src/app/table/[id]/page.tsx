@@ -39,6 +39,7 @@ export default function TablePage() {
   const params = useParams<{ id: string }>();
   const tableId = params.id;
   const router = useRouter();
+  const podiumOpened = useRef("");
   const isDemo = tableId === "demo";
   const [view, setView] = useState<TableView | null>(null);
   const [error, setError] = useState("");
@@ -140,6 +141,12 @@ export default function TablePage() {
       return;
     }
     setView(json);
+    const result = json.tournament;
+    if (result?.status === "finished" && result.id && json.meMemberId &&
+        result.winnerMemberId === json.meMemberId && podiumOpened.current !== result.id) {
+      podiumOpened.current = result.id;
+      router.replace("/awards?event=" + encodeURIComponent(result.id));
+    }
     if (!buyInFilled.current && json.table) {
       buyInFilled.current = true;
       setBuyIn(String(json.table.buyinMin));
@@ -167,7 +174,7 @@ export default function TablePage() {
             : "You left this table (you went to the lobby or another table). Your chips are back in your club balance.",
       );
     }
-  }, [tableId, isDemo]);
+  }, [tableId, isDemo, router]);
 
   useEffect(() => {
     setMuted(soundsMuted());
@@ -900,6 +907,7 @@ export default function TablePage() {
         </button>
       ) : tournamentDone ? (
         <div className="cs-toast">
+          {!isDemo && view.tournament && <Link prefetch={false} href={"/awards?event=" + encodeURIComponent(view.tournament.id)}>My podium · </Link>}
           {iWon ? "🏆 You won the tournament!" : "Tournament finished"} · Prize{" "}
           {gbp(view.tournament?.prizePool ?? 0)}
         </div>
