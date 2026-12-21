@@ -14,6 +14,7 @@ import {
 import { ensureRebuySchema, offerTournamentRebuys } from "./tournament-rebuy";
 import { balanceTables, finishTournament, settleBusts, tablesOf, tourneyOf } from "./mtt";
 import { maxSeatsFor, isGameType, type GameType } from "./poker/variants";
+import { pickBotPersona } from "./poker/bots";
 
 const BLIND_LEVELS: Array<[number, number]> = [
   [10, 20],
@@ -69,6 +70,7 @@ export async function getTournamentByTable(
 
 export async function startTournament(tournamentId: string) {
   await ensureClubSeeded();
+  await sql(`alter table tournaments add column if not exists bots_enabled boolean not null default false`);
   const tournament = await getTournament(tournamentId);
   if (tournament.status !== "scheduled") {
     throw new Error("Tournament already started or finished");
@@ -125,6 +127,12 @@ export async function startTournament(tournamentId: string) {
       );
     }
     spinFloatDelta = 0;
+    await sql(
+      `delete from tournament_entries
+       where tournament_id = $1
+         and member_id in (select id from members where role = 'bot')`,
+      [tournamentId],
+    );
     for (const tableId of tableIds) {
       await sql(
         `delete from table_runtime
@@ -145,14 +153,21 @@ export async function startTournament(tournamentId: string) {
         [tableId],
       );
     }
+    await sql(
+      `delete from members
+       where role = 'bot'
+         and id not in (select member_id from table_seats where member_id is not null)
+         and id not in (select member_id from tournament_entries)`,
+    );
   };
 
   try {
     const entries = await sql<{
       member_id: string;
       display_name: string;
+      is_bot: boolean;
     }>(
-      `select te.member_id, m.display_name
+      `select te.member_id, m.display_name, (m.role = 'bot') as is_bot
        from tournament_entries te
        join members m on m.id = te.member_id
        where te.tournament_id = $1
@@ -160,6 +175,37 @@ export async function startTournament(tournamentId: string) {
       [tournamentId],
     );
 
+    const humanCount = entries.filter((entry) => !entry.is_bot).length;
+    const botsWanted = Boolean((tournament as { bots_enabled?: boolean }).bots_enabled);
+    if (!botsWanted && humanCount < 2) {
+      throw new Error("Need at least 2 registered players to start");
+    }
+    if (botsWanted && humanCount < 1) {
+      throw new Error("Need at least 1 registered player to start");
+    }
+    if (botsWanted && humanCount < tournament.max_players) {
+      await sql(`alter table tournaments add column if not exists bots_enabled boolean not null default false`);
+      const taken = await sql<{ display_name: string }>(
+        `select display_name from table_seats where member_id is not null`,
+      );
+      const names = taken.map((row) => row.display_name);
+      const fill = tournament.max_players - humanCount;
+      for (let i = 0; i < fill; i++) {
+        const persona = pickBotPersona(names);
+        names.push(persona.name);
+        const botId = id("bot");
+        await sql(
+          `insert into members (id, club_id, display_name, role, chip_balance)
+           values ($1, $2, $3, 'bot', 0)`,
+          [botId, tournament.club_id, persona.name],
+        );
+        await sql(
+          `insert into tournament_entries (tournament_id, member_id) values ($1, $2)`,
+          [tournamentId, botId],
+        );
+        entries.push({ member_id: botId, display_name: persona.name, is_bot: true });
+      }
+    }
     if (entries.length < 2) {
       throw new Error("Need at least 2 registered players to start");
     }
@@ -176,12 +222,12 @@ export async function startTournament(tournamentId: string) {
     const groups: Array<typeof entries> = Array.from({ length: tableCount }, () => []);
     order.forEach((e, i) => groups[i % tableCount]!.push(e));
     const kind = (tournament as { kind?: string }).kind || "mtt";
-    const collected = num(tournament.buy_in) * entries.length;
+    const collected = num(tournament.buy_in) * humanCount;
     // Bounty Hunters: part of every buy-in is a bounty on that player, the rest is the prize pool
     const bountyPct =
       kind === "spin" ? 0 : Math.max(0, Math.min(90, num((tournament as { bounty_pct?: number }).bounty_pct ?? 0)));
     const startBounty = Math.floor(num(tournament.buy_in) * bountyPct) / 100;
-    let prizePool = collected - startBounty * entries.length;
+    let prizePool = collected - startBounty * humanCount;
     let spinMult: number | null = null;
     if (kind === "spin") {
       spinMult = rollSpinMultiplier();
@@ -240,8 +286,8 @@ export async function startTournament(tournamentId: string) {
         const entry = group[i];
         await sql(
           `insert into table_seats (table_id, seat_no, member_id, display_name, stack, is_bot, sitting_out)
-           values ($1,$2,$3,$4,$5,false,false)`,
-          [tableId, i, entry?.member_id ?? null, entry?.display_name ?? "", entry ? stack : 0],
+           values ($1,$2,$3,$4,$5,$6,false)`,
+          [tableId, i, entry?.member_id ?? null, entry?.display_name ?? "", entry ? stack : 0, Boolean(entry?.is_bot)],
         );
       }
       await sql(
@@ -265,7 +311,9 @@ export async function startTournament(tournamentId: string) {
     spinFloatDelta = 0;
     if (startBounty > 0) {
       await sql(
-        "update tournament_entries set bounty = $2, bounties_won = 0 where tournament_id = $1",
+        `update tournament_entries set bounty = $2, bounties_won = 0
+         where tournament_id = $1
+           and member_id in (select id from members where role <> 'bot')`,
         [tournamentId, startBounty],
       );
     }

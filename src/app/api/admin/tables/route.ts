@@ -36,8 +36,11 @@ export async function POST(request: Request) {
     cucuruchoEveryHands?: number;
     straddleEnabled?: boolean;
     mississippiEnabled?: boolean;
+    botsEnabled?: boolean;
   };
   try {
+    const { getBbjp } = await import("@/lib/club");
+    const clubRake = await getBbjp(ctx.clubId);
     const table = await createTable({
       title: body.title || "",
       gameType: body.gameType || "NLH",
@@ -46,8 +49,8 @@ export async function POST(request: Request) {
       seats: Number(body.seats ?? 6),
       buyinMin: Number(body.buyinMin ?? 2000),
       buyinMax: Number(body.buyinMax ?? 10000),
-      rakePercent: Number(body.rakePercent ?? 5),
-      rakeCapBb: Number(body.rakeCapBb ?? 3),
+      rakePercent: Number(body.rakePercent ?? clubRake.club_rake_percent ?? 5),
+      rakeCapBb: Number(body.rakeCapBb ?? clubRake.club_rake_cap_bb ?? 3),
       bbjpEnabled: Boolean(body.bbjpEnabled),
       isPrivate: Boolean(body.isPrivate),
       squidEnabled: Boolean(body.squidEnabled),
@@ -55,6 +58,7 @@ export async function POST(request: Request) {
       cucuruchoEnabled: Boolean(body.cucuruchoEnabled),
       cucuruchoAnteBb: Number(body.cucuruchoAnteBb ?? 5),
       cucuruchoEveryHands: Number(body.cucuruchoEveryHands ?? 1),
+      botsEnabled: body.botsEnabled !== false,
       clubId: ctx.clubId,
     });
     const straddle = await setTableStraddle(table.id, {
@@ -85,6 +89,7 @@ export async function PATCH(request: Request) {
     id?: string;
     straddleEnabled?: unknown;
     mississippiEnabled?: unknown;
+    botsEnabled?: unknown;
   };
   if (!body.id) return Response.json({ error: "id required" }, { status: 400 });
   const other = await notMine(ctx, "table", body.id);
@@ -94,8 +99,13 @@ export async function PATCH(request: Request) {
     mississippi:
       typeof body.mississippiEnabled === "boolean" ? body.mississippiEnabled : undefined,
   });
-  await logAdmin("Straddle settings", `${body.id} · straddle ${flags.straddle ? "on" : "off"} · Mississippi ${flags.mississippi ? "on" : "off"}`, ctx.clubId);
-  return Response.json(flags);
+  if (typeof body.botsEnabled === "boolean") {
+    const { sql } = await import("@/lib/db");
+    await sql(`alter table cash_tables add column if not exists bots_enabled boolean not null default true`);
+    await sql("update cash_tables set bots_enabled = $2 where id = $1", [body.id, body.botsEnabled]);
+  }
+  await logAdmin("Table settings", `${body.id} · straddle ${flags.straddle ? "on" : "off"} · Mississippi ${flags.mississippi ? "on" : "off"}${typeof body.botsEnabled === "boolean" ? ` · bots ${body.botsEnabled ? "on" : "off"}` : ""}`, ctx.clubId);
+  return Response.json({ ...flags, botsEnabled: body.botsEnabled });
 }
 
 export async function DELETE(request: Request) {

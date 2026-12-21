@@ -59,6 +59,7 @@ export type CashTable = {
   cucurucho_enabled?: boolean;
   cucurucho_ante_bb?: string | number;
   cucurucho_every_hands?: number;
+  bots_enabled?: boolean;
 };
 
 export type Tournament = {
@@ -314,27 +315,29 @@ export async function sendChips(
     throw new Error("Amount must be a non-zero number");
   }
   await ensureClubSeeded();
-  const updated = await sql<Member>(
-    `update members
-     set chip_balance = chip_balance + $1
-     where id = $2
-       and chip_balance + $1 >= 0
-     returning *`,
-    [amount, memberId],
-  );
-  if (!updated.length) {
-    const [member] = await sql<Member>("select * from members where id = $1", [
-      memberId,
-    ]);
-    if (!member) throw new Error("Player not found");
-    throw new Error("Insufficient chips");
-  }
-  await sql(
-    `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
-     values ($1, $2, $3, $4, $5, 'admin')`,
-    [id("led"), updated[0]!.club_id || DEFAULT_CLUB_ID, memberId, amount, reason],
-  );
-  return updated[0]!;
+  return withTransaction(async (q) => {
+    const updated = await q<Member>(
+      `update members
+       set chip_balance = chip_balance + $1
+       where id = $2
+         and chip_balance + $1 >= 0
+       returning *`,
+      [amount, memberId],
+    );
+    if (!updated.length) {
+      const [member] = await q<Member>("select * from members where id = $1", [
+        memberId,
+      ]);
+      if (!member) throw new Error("Player not found");
+      throw new Error("Insufficient chips");
+    }
+    await q(
+      `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+       values ($1, $2, $3, $4, $5, 'admin')`,
+      [id("led"), updated[0]!.club_id || DEFAULT_CLUB_ID, memberId, amount, reason],
+    );
+    return updated[0]!;
+  });
 }
 
 export async function listTables(clubId = DEFAULT_CLUB_ID) {
@@ -374,6 +377,8 @@ export async function createTable(input: {
   cucuruchoEnabled?: boolean;
   cucuruchoAnteBb?: number;
   cucuruchoEveryHands?: number;
+  /** When false, this cash table is never filled with bots. Default true. */
+  botsEnabled?: boolean;
   clubId?: string;
 }) {
   await ensureClubSeeded();
@@ -381,6 +386,7 @@ export async function createTable(input: {
     throw new Error("Rake percent must be between 0 and 20");
   }
   await ensureTablePlaySchema();
+  await sql(`alter table cash_tables add column if not exists bots_enabled boolean not null default true`);
   const requested = input.gameType ?? "NLH";
   if (!isGameType(requested)) throw new Error("Unknown game");
   const gameType = requested as GameType;
@@ -404,8 +410,8 @@ export async function createTable(input: {
       id, club_id, title, game_type, format, sb, bb, seats,
       buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private,
       squid_enabled, squid_target,
-      cucurucho_enabled, cucurucho_ante_bb, cucurucho_every_hands, status
-    ) values ($1,$2,$3,$4,'ring',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'open')`,
+      cucurucho_enabled, cucurucho_ante_bb, cucurucho_every_hands, bots_enabled, status
+    ) values ($1,$2,$3,$4,'ring',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'open')`,
     [
       tableId,
       input.clubId ?? DEFAULT_CLUB_ID,
@@ -425,6 +431,7 @@ export async function createTable(input: {
       false, // club v1: no Cucurucho
       cucuruchoAnteBb,
       cucuruchoEveryHands,
+      input.botsEnabled !== false,
     ],
   );
   const [table] = await sql<CashTable>("select * from cash_tables where id = $1", [
@@ -711,11 +718,17 @@ export async function createTournament(input: {
   gameType?: string;
   rebuyUntilLevel?: number;
   clubId?: string;
+  botsEnabled?: boolean;
 }) {
   await ensureClubSeeded();
   await ensureRebuySchema();
+  await sql(`alter table tournaments add column if not exists bots_enabled boolean not null default false`);
   const clubId = input.clubId ?? DEFAULT_CLUB_ID;
   if (!Number.isInteger(input.rebuyUntilLevel ?? 0) || (input.rebuyUntilLevel ?? 0) < 0 || (input.rebuyUntilLevel ?? 0) > 17) throw new Error("Last rebuy level must be 0–17");
+  if (!Number.isFinite(input.buyIn) || input.buyIn < 0) throw new Error("Buy-in must be zero or more");
+  if (!Number.isFinite(input.fee) || input.fee < 0) throw new Error("Fee must be zero or more");
+  if (!Number.isFinite(input.startingStack) || input.startingStack <= 0) throw new Error("Starting stack must be positive");
+  if (!Number.isInteger(input.maxPlayers) || input.maxPlayers < 2) throw new Error("Need at least 2 seats");
   await sql(
     `alter table tournaments add column if not exists kind text not null default 'mtt'`,
   );
@@ -753,6 +766,9 @@ export async function createTournament(input: {
       kind === "spin" ? 0 : input.rebuyUntilLevel ?? 0,
     ],
   );
+  if (input.botsEnabled) {
+    await sql("update tournaments set bots_enabled = true where id = $1", [tournamentId]);
+  }
   const rows = await listTournaments(clubId);
   return rows.find((t) => t.id === tournamentId)!;
 }
@@ -1097,7 +1113,7 @@ export async function joinByInvite(inviteCode: string, displayName: string) {
     );
     const inserted = await q<Member>(
       `insert into members (id, club_id, display_name, role, chip_balance, gem_balance)
-       values ($1, $2, $3, 'player', $4, 100)
+       values ($1, $2, $3, 'player', $4, 0)
        returning *`,
       [memberId, club.id, displayName.trim(), WELCOME_CHIPS],
     );
@@ -1139,42 +1155,49 @@ export async function registerForTournament(tournamentId: string, memberId: stri
   if (!player || player.club_id !== tournament.club_id) {
     throw new Error("This tournament belongs to another club");
   }
-  const entries = Number(tournament.entries ?? 0);
-  if (entries >= tournament.max_players) throw new Error("Tournament is full");
-
-  const existing = await sql(
-    `select 1 from tournament_entries where tournament_id = $1 and member_id = $2`,
-    [tournamentId, memberId],
-  );
-  if (existing.length) throw new Error("Already registered");
-
   const total = num(tournament.buy_in) + num(tournament.fee);
-  await sendChips(memberId, -total, `mtt_register:${tournamentId}`);
-
-  // Only keep the entry if the event is still scheduled (blocks start race).
-  const inserted = await sql(
-    `insert into tournament_entries (tournament_id, member_id)
-     select $1, $2
-     where exists (
-       select 1 from tournaments where id = $1 and status = 'scheduled'
-     )
-     and not exists (
-       select 1 from tournament_entries where tournament_id = $1 and member_id = $2
-     )
-     returning tournament_id`,
-    [tournamentId, memberId],
-  );
-  if (!inserted.length) {
-    await sendChips(memberId, total, `mtt_register_refund:${tournamentId}`);
-    throw new Error("Tournament is not open for registration");
-  }
-
-  if (num(tournament.fee) > 0) {
-    await sql(
-      `update club_rake set total_rake = total_rake + $1, updated_at = now() where club_id = $2`,
-      [num(tournament.fee), tournament.club_id || DEFAULT_CLUB_ID],
+  await withTransaction(async (q) => {
+    const [locked] = await q<{ status: string; max_players: number; fee: string; club_id: string }>(
+      "select status, max_players, fee, club_id from tournaments where id = $1 for update",
+      [tournamentId],
     );
-  }
+    if (!locked || locked.status !== "scheduled") {
+      throw new Error("Tournament is not open for registration");
+    }
+    const [count] = await q<{ n: number }>(
+      "select count(*)::int as n from tournament_entries where tournament_id = $1",
+      [tournamentId],
+    );
+    if (Number(count?.n ?? 0) >= locked.max_players) throw new Error("Tournament is full");
+    const existing = await q(
+      `select 1 from tournament_entries where tournament_id = $1 and member_id = $2`,
+      [tournamentId, memberId],
+    );
+    if (existing.length) throw new Error("Already registered");
+    if (total > 0) {
+      const paid = await q(
+        `update members set chip_balance = chip_balance - $1
+         where id = $2 and chip_balance >= $1 returning id`,
+        [total, memberId],
+      );
+      if (!paid.length) throw new Error("Insufficient chips");
+      await q(
+        `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+         values ($1, $2, $3, $4, $5, 'player')`,
+        [id("led"), locked.club_id || DEFAULT_CLUB_ID, memberId, -total, `mtt_register:${tournamentId}`],
+      );
+    }
+    await q(
+      `insert into tournament_entries (tournament_id, member_id) values ($1, $2)`,
+      [tournamentId, memberId],
+    );
+    if (num(locked.fee) > 0) {
+      await q(
+        `update club_rake set total_rake = total_rake + $1, updated_at = now() where club_id = $2`,
+        [num(locked.fee), locked.club_id || DEFAULT_CLUB_ID],
+      );
+    }
+  });
 
   const updated = await getTournament(tournamentId);
   if (
@@ -1197,32 +1220,45 @@ export async function unregisterFromTournament(
     throw new Error("Can only unregister before the tournament starts");
   }
 
-  // Delete only while still scheduled so a concurrent start claim wins cleanly.
-  const deleted = await sql(
-    `delete from tournament_entries te
-     using tournaments t
-     where te.tournament_id = $1
-       and te.member_id = $2
-       and t.id = te.tournament_id
-       and t.status = 'scheduled'
-     returning te.member_id`,
-    [tournamentId, memberId],
-  );
-  if (!deleted.length) {
-    const still = await getTournament(tournamentId);
-    if (still.status !== "scheduled") {
-      throw new Error("Can only unregister before the tournament starts");
-    }
-    throw new Error("Not registered");
-  }
-
   const refund = num(tournament.buy_in) + num(tournament.fee);
-  await sendChips(memberId, refund, `mtt_unregister:${tournamentId}`);
-  if (num(tournament.fee) > 0) {
-    await sql(
-      `update club_rake set total_rake = greatest(total_rake - $1, 0), updated_at = now() where club_id = $2`,
-      [num(tournament.fee), tournament.club_id || DEFAULT_CLUB_ID],
+  await withTransaction(async (q) => {
+    const deleted = await q(
+      `delete from tournament_entries te
+       using tournaments t
+       where te.tournament_id = $1
+         and te.member_id = $2
+         and t.id = te.tournament_id
+         and t.status = 'scheduled'
+       returning te.member_id`,
+      [tournamentId, memberId],
     );
-  }
+    if (!deleted.length) {
+      const [still] = await q<{ status: string }>(
+        "select status from tournaments where id = $1",
+        [tournamentId],
+      );
+      if (!still || still.status !== "scheduled") {
+        throw new Error("Can only unregister before the tournament starts");
+      }
+      throw new Error("Not registered");
+    }
+    if (refund > 0) {
+      await q(
+        "update members set chip_balance = chip_balance + $2 where id = $1",
+        [memberId, refund],
+      );
+      await q(
+        `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
+         values ($1, $2, $3, $4, $5, 'player')`,
+        [id("led"), tournament.club_id || DEFAULT_CLUB_ID, memberId, refund, `mtt_unregister:${tournamentId}`],
+      );
+    }
+    if (num(tournament.fee) > 0) {
+      await q(
+        `update club_rake set total_rake = greatest(total_rake - $1, 0), updated_at = now() where club_id = $2`,
+        [num(tournament.fee), tournament.club_id || DEFAULT_CLUB_ID],
+      );
+    }
+  });
   return getTournament(tournamentId);
 }

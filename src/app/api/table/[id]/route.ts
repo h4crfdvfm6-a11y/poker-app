@@ -28,7 +28,8 @@ export async function GET(
     // Omaha hands are shown sorted high to low, for everyone
     const view = orderHands(
       await getTableView(id, playerId, {
-        advance: admin || (TEST_BOTS && Boolean(playerId)),
+        advance: true,
+        admin,
       }),
     );
     // cards players chose to show after the hand

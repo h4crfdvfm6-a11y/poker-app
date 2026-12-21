@@ -26,6 +26,8 @@ export type LobbyTournament = {
   bounty_pct?: number;
   /** repeating Sit & Go: starts when full, then a new one opens */
   repeats?: boolean;
+  /** empty seats are filled with bots when the tournament starts */
+  bots_enabled?: boolean;
 };
 
 function money(v: string | number) {
@@ -103,7 +105,11 @@ export function LobbyTournaments({
               {isMine && !playing ? (
                 <p className="mt-1 text-sm text-[var(--gold)]">
                   You&apos;re registered.{" "}
-                  {spin ? "It starts when 3 players are in." : "It starts when the club starts it."}
+                  {spin
+                    ? t.bots_enabled
+                      ? "It starts when 3 players are in, or earlier if the club starts it and bots fill the empty seats."
+                      : "It starts when 3 players are in."
+                    : "It starts when the club starts it."}
                 </p>
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2">

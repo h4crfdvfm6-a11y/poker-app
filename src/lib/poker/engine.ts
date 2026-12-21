@@ -75,6 +75,8 @@ export type EngineState = {
   streetCommitted: number;
   acted: number[];
   lastAggressor: number | null;
+  /** False after a short all-in: players who already acted may call or fold, not re-raise. */
+  bettingOpen: boolean;
   result: HandResult | null;
   log: string[];
   rakePercent: number;
@@ -122,16 +124,38 @@ function pushLog(state: EngineState, msg: string) {
   state.log = [...state.log.slice(-40), msg];
 }
 
+/** Money is pounds and pence: keep stacks and bets on whole pennies (no 1.0000000000000002). */
+function cents(n: number) {
+  return Math.round(n * 100) / 100;
+}
+
 function takeFromStack(seat: EngineSeat, amount: number): number {
-  const pay = Math.min(seat.stack, amount);
-  seat.stack -= pay;
-  seat.bet += pay;
-  seat.contributed += pay;
+  if (!Number.isFinite(amount) || amount < 0) throw new Error("Bad bet size");
+  const pay = cents(Math.min(seat.stack, amount));
+  seat.stack = cents(seat.stack - pay);
+  seat.bet = cents(seat.bet + pay);
+  seat.contributed = cents(seat.contributed + pay);
   if (seat.stack <= 0) {
     seat.stack = 0;
     seat.allIn = true;
   }
   return pay;
+}
+
+/** Return chips nobody else could call, so a later fold cannot delete them. */
+function returnUncalled(state: EngineState) {
+  const amounts = state.seats.map((s) => s.contributed).filter((n) => n > 0);
+  if (!amounts.length) return;
+  const sorted = [...amounts].sort((a, b) => b - a);
+  const matched = sorted.length >= 2 ? sorted[1]! : 0;
+  for (const seat of state.seats) {
+    if (seat.contributed <= matched) continue;
+    const back = Math.round((seat.contributed - matched) * 100) / 100;
+    seat.contributed = matched;
+    seat.stack = Math.round((seat.stack + back) * 100) / 100;
+    if (seat.bet > matched) seat.bet = matched;
+    if (seat.stack > 0) seat.allIn = false;
+  }
 }
 
 function buildPots(state: EngineState): SidePot[] {
@@ -149,6 +173,11 @@ function buildPots(state: EngineState): SidePot[] {
     const contributors = state.seats.filter((s) => s.contributed >= level);
     const amount = (level - prev) * contributors.length;
     if (amount > 0 && eligible.length) pots.push({ amount, eligible });
+    else if (amount > 0) {
+      // Dead chips from players who folded still belong to whoever is left in the hand.
+      const live = contenders(state).map((s) => s.seat);
+      pots.push({ amount, eligible: live.length ? live : contributors.map((s) => s.seat) });
+    }
     prev = level;
   }
   if (!pots.length) {
@@ -176,6 +205,7 @@ export function publicPot(state: EngineState) {
 }
 
 function collectBets(state: EngineState) {
+  returnUncalled(state);
   // bets already in contributed; clear street bets into pots snapshot
   state.pots = buildPots(state);
   for (const s of state.seats) s.bet = 0;
@@ -183,6 +213,7 @@ function collectBets(state: EngineState) {
   state.streetCommitted = 0;
   state.acted = [];
   state.lastAggressor = null;
+  state.bettingOpen = true;
 }
 
 function dealBoard(state: EngineState, n: number) {
@@ -254,13 +285,15 @@ function advanceStreet(state: EngineState) {
     return;
   }
   state.minRaise = state.bb;
-  if (!actorsLeft.length) {
+  // One player still able to bet cannot bet against an all-in opponent.
+  if (actorsLeft.length < 2) {
     runOutBoardToShowdown(state);
     return;
   }
   const first = nextSeat(state, state.button, canAct);
   state.toAct = first;
   state.acted = [];
+  state.bettingOpen = true;
   pushLog(state, `${state.street.toUpperCase()} ${state.board.map(cardId).join(" ")}`);
 }
 
@@ -368,7 +401,16 @@ function showdown(state: EngineState) {
   let totalRake = 0;
   let totalBbjpFee = 0;
 
-  for (const pot of state.pots) {
+  // One rake and one cap for the whole hand, then split across side pots.
+  const potTotal = state.pots.reduce((sum, pot) => sum + pot.amount, 0);
+  const handFees = takeFees(state, potTotal);
+  totalRake = handFees.rake;
+  totalBbjpFee = handFees.bbjpFee;
+  const feeTotal = handFees.rake + handFees.bbjpFee;
+  let feeLeft = feeTotal;
+
+  for (let potIndex = 0; potIndex < state.pots.length; potIndex++) {
+    const pot = state.pots[potIndex]!;
     const eligible = evaluated.filter((e) => pot.eligible.includes(e.seat.seat));
     if (!eligible.length) continue;
     let best: HandScore | null = null;
@@ -378,9 +420,12 @@ function showdown(state: EngineState) {
     const highWinners = eligible.filter(
       (e) => cmpHands(e.score, best!, state.gameType) === 0,
     );
-    const { net, rake, bbjpFee } = takeFees(state, pot.amount);
-    totalRake += rake;
-    totalBbjpFee += bbjpFee;
+    const feeShare =
+      potIndex === state.pots.length - 1 || potTotal <= 0
+        ? feeLeft
+        : Math.min(feeLeft, Math.round(((feeTotal * pot.amount) / potTotal) * 100) / 100);
+    feeLeft = Math.round((feeLeft - feeShare) * 100) / 100;
+    const net = Math.max(0, Math.round((pot.amount - feeShare) * 100) / 100);
 
     if (isHiLo(state.gameType)) {
       const lowEligible = eligible.filter((e) => e.lowScore);
@@ -463,6 +508,7 @@ function showdown(state: EngineState) {
     const winner = evaluated[0]!;
     const loser = evaluated[1]!;
     if (
+      cmpHands(winner.score, loser.score, state.gameType) > 0 &&
       meetsBbjpTrigger(loser.score, state.bbjpTrigger) &&
       qualifiesBbjpHoleUse(loser.seat.hole, loser.cards, state.gameType) &&
       qualifiesBbjpHoleUse(winner.seat.hole, winner.cards, state.gameType)
@@ -554,6 +600,7 @@ export function startHand(
     streetCommitted: 0,
     acted: [],
     lastAggressor: null,
+    bettingOpen: true,
     result: null,
     log: [],
     rakePercent: opts.rakePercent,
@@ -720,6 +767,14 @@ export function applyAction(
   }
 
   const toCall = Math.max(0, state.currentBet - seat.bet);
+  // A player who already acted may only call or fold after a short all-in.
+  if (
+    state.bettingOpen === false &&
+    state.acted.includes(seatNo) &&
+    (type === "bet" || type === "raise" || (type === "allin" && seat.bet + seat.stack > state.currentBet))
+  ) {
+    type = toCall > 0 ? "call" : "check";
+  }
 
   let reopened = false;
 
@@ -779,34 +834,50 @@ export function applyAction(
   } else if (type === "bet" || type === "raise") {
     if (type === "bet" && state.currentBet > 0) throw new Error("Use raise");
     if (type === "raise" && state.currentBet <= 0) throw new Error("Use bet");
-    const target = amount;
-    const need = target - seat.bet;
-    if (need <= 0 || need > seat.stack) throw new Error("Bad bet size");
+    if (!Number.isFinite(amount)) throw new Error("Bad bet size");
+    const target = cents(amount);
+    let need = cents(target - seat.bet);
+    if (need <= 0 || need > seat.stack + 0.001) throw new Error("Bad bet size");
+    need = Math.min(need, seat.stack);
     if (isPotLimit(state.gameType)) {
       const maxTo = potLimitMaxTo(state, seatNo);
       if (target > maxTo + 1e-9 && need < seat.stack) {
         throw new Error(`Pot-limit max ${maxTo}`);
       }
     }
-    const raiseBy = target - state.currentBet;
-    if (state.currentBet > 0 && raiseBy < state.minRaise && need < seat.stack) {
+    const raiseBy = cents(target - state.currentBet);
+    if (state.currentBet > 0 && raiseBy < state.minRaise - 0.001 && need < seat.stack) {
       throw new Error(`Min raise ${state.minRaise}`);
     }
     takeFromStack(seat, need);
     if (target > state.currentBet) {
-      state.minRaise = Math.max(state.minRaise, target - state.currentBet);
+      const raiseBy = cents(target - state.currentBet);
+      const fullRaise = state.currentBet <= 0 ? target >= state.bb - 0.001 : raiseBy >= state.minRaise - 0.001;
+      if (fullRaise) {
+        state.minRaise = Math.max(state.minRaise, raiseBy);
+        state.lastAggressor = seatNo;
+        state.bettingOpen = true;
+        reopened = true;
+      } else {
+        state.bettingOpen = false;
+      }
       state.currentBet = target;
-      state.lastAggressor = seatNo;
-      reopened = true;
     }
     pushLog(state, `${seat.name} ${type}s to ${target}`);
   } else if (type === "allin") {
     takeFromStack(seat, seat.stack);
     if (seat.bet > state.currentBet) {
-      state.minRaise = Math.max(state.minRaise, seat.bet - state.currentBet);
+      const raiseBy = cents(seat.bet - state.currentBet);
+      // A short all-in raises the price to call, but does not reopen betting.
+      if (raiseBy >= state.minRaise - 0.001) {
+        state.minRaise = raiseBy;
+        state.lastAggressor = seatNo;
+        state.bettingOpen = true;
+        reopened = true;
+      } else {
+        state.bettingOpen = false;
+      }
       state.currentBet = seat.bet;
-      state.lastAggressor = seatNo;
-      reopened = true;
     }
     pushLog(state, `${seat.name} all-in ${seat.bet}`);
   } else {

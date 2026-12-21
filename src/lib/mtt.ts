@@ -53,6 +53,12 @@ async function payPlace(
        values ($1,$2,$3,$4,$5,'system')`,
       [id("led"), t.club_id, memberId, amount, `mtt_prize:${t.id}:${place}`],
     );
+  } else if (amount > 0 && isBot) {
+    // A bot's prize stays in the club, in the bot fund.
+    await q(
+      `update club_rake set bot_float = bot_float + $1, updated_at = now() where club_id = $2`,
+      [amount, t.club_id],
+    );
   }
 }
 
@@ -232,7 +238,12 @@ async function payBounties(q: Q, t: TournamentRow, bustedIds: string[], stateJso
       t.id,
       h.member_id,
     ]);
-    if (!knockers.length) continue;
+    if (!knockers.length) {
+      // Nobody to award it to: keep the chips in the prize pool.
+      await q("update tournaments set prize_pool = prize_pool + $2 where id = $1", [t.id, bounty]);
+      t.prize_pool = num(t.prize_pool) + bounty;
+      continue;
+    }
     const share = Math.floor((bounty / knockers.length) * 100) / 100;
     for (const k of knockers) {
       const cash = Math.floor((share / 2) * 100) / 100;
@@ -316,7 +327,9 @@ export async function balanceTables(q: Q, t: TournamentRow, tableId: string): Pr
     for (const p of players) {
       others.sort((a, b) => a.n - b.n);
       const dest = others.find((x) => x.n < x.seats);
-      if (!dest || !(await seatAt(q, dest.id, p))) return false;
+      if (!dest || !(await seatAt(q, dest.id, p))) {
+        throw new Error("Could not move every player off this table");
+      }
       dest.n++;
       await q("update table_seats set member_id = null, display_name = '', stack = 0, is_bot = false where table_id = $1 and member_id = $2", [tableId, p.member_id]);
     }

@@ -1,0 +1,29 @@
+/* Reconnecting pill: same spot as the jackpot card, small, never takes taps. */
+.cs-conn {
+  position: fixed;
+  top: calc(3.3rem + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 61;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(10, 20, 48, 0.92);
+  border: 1px solid rgba(233, 185, 73, 0.6);
+  color: #f3dfa6;
+  font: 600 0.72rem/1.2 system-ui, -apple-system, sans-serif;
+  white-space: nowrap;
+}
+.cs-conn-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #e9b949;
+  animation: cs-conn-pulse 1s ease-in-out infinite;
+}
+@keyframes cs-conn-pulse {
+  50% { opacity: 0.25; }
+}
