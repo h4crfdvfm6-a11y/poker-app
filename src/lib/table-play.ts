@@ -17,6 +17,7 @@ import {
 import {
   applyAction,
   foldSeatNow,
+  stampHistory,
   nextButton,
   potLimitMaxTo,
   publicPot,
@@ -1060,6 +1061,7 @@ async function maybeRunBots(
       decision.type,
       decision.amount ?? 0,
     );
+    stampHistory(next, Date.now());
     const table = await getTable(tableId, true);
     const version = current.version + 1;
     const wrote = await writeRuntime(tableId, {
@@ -1222,6 +1224,7 @@ async function beginNextHand(tableId: string) {
     },
   );
   const state = straddles ? applyStraddles(dealt, straddles) : dealt;
+  stampHistory(state, Date.now()); // when the blinds were posted; the engine itself never reads the clock
 
   const phase =
     state.street === "waiting"
@@ -1609,6 +1612,7 @@ export async function playerAction(
   }
 
   let next = applyAction(runtime.state, seat.seat, type, amount);
+  stampHistory(next, Date.now());
   const table = await getTable(tableId, true);
   const wrote = await writeRuntime(tableId, {
     phase: next.street === "showdown" ? "showdown" : "hand",
@@ -1641,6 +1645,7 @@ export async function foldLeavingPlayer(tableId: string, memberId: string) {
     const seat = runtime.state.seats.find((s) => s.memberId === memberId);
     if (!seat || seat.folded || seat.allIn || !seat.hole.length) return;
     const next = foldSeatNow(runtime.state, seat.seat);
+    stampHistory(next, Date.now());
     const table = await getTable(tableId, true);
     const wrote = await writeRuntime(tableId, {
       phase: next.street === "showdown" ? "showdown" : "hand",
