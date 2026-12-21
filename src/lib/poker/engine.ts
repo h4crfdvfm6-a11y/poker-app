@@ -124,12 +124,17 @@ function pushLog(state: EngineState, msg: string) {
   state.log = [...state.log.slice(-40), msg];
 }
 
+/** Money is pounds and pence: keep stacks and bets on whole pennies (no 1.0000000000000002). */
+function cents(n: number) {
+  return Math.round(n * 100) / 100;
+}
+
 function takeFromStack(seat: EngineSeat, amount: number): number {
   if (!Number.isFinite(amount) || amount < 0) throw new Error("Bad bet size");
-  const pay = Math.min(seat.stack, amount);
-  seat.stack -= pay;
-  seat.bet += pay;
-  seat.contributed += pay;
+  const pay = cents(Math.min(seat.stack, amount));
+  seat.stack = cents(seat.stack - pay);
+  seat.bet = cents(seat.bet + pay);
+  seat.contributed = cents(seat.contributed + pay);
   if (seat.stack <= 0) {
     seat.stack = 0;
     seat.allIn = true;
@@ -829,24 +834,25 @@ export function applyAction(
   } else if (type === "bet" || type === "raise") {
     if (type === "bet" && state.currentBet > 0) throw new Error("Use raise");
     if (type === "raise" && state.currentBet <= 0) throw new Error("Use bet");
-    const target = amount;
-    if (!Number.isFinite(target)) throw new Error("Bad bet size");
-    const need = target - seat.bet;
-    if (need <= 0 || need > seat.stack) throw new Error("Bad bet size");
+    if (!Number.isFinite(amount)) throw new Error("Bad bet size");
+    const target = cents(amount);
+    let need = cents(target - seat.bet);
+    if (need <= 0 || need > seat.stack + 0.001) throw new Error("Bad bet size");
+    need = Math.min(need, seat.stack);
     if (isPotLimit(state.gameType)) {
       const maxTo = potLimitMaxTo(state, seatNo);
       if (target > maxTo + 1e-9 && need < seat.stack) {
         throw new Error(`Pot-limit max ${maxTo}`);
       }
     }
-    const raiseBy = target - state.currentBet;
-    if (state.currentBet > 0 && raiseBy < state.minRaise && need < seat.stack) {
+    const raiseBy = cents(target - state.currentBet);
+    if (state.currentBet > 0 && raiseBy < state.minRaise - 0.001 && need < seat.stack) {
       throw new Error(`Min raise ${state.minRaise}`);
     }
     takeFromStack(seat, need);
     if (target > state.currentBet) {
-      const raiseBy = target - state.currentBet;
-      const fullRaise = state.currentBet <= 0 ? target >= state.bb : raiseBy >= state.minRaise;
+      const raiseBy = cents(target - state.currentBet);
+      const fullRaise = state.currentBet <= 0 ? target >= state.bb - 0.001 : raiseBy >= state.minRaise - 0.001;
       if (fullRaise) {
         state.minRaise = Math.max(state.minRaise, raiseBy);
         state.lastAggressor = seatNo;
@@ -861,9 +867,9 @@ export function applyAction(
   } else if (type === "allin") {
     takeFromStack(seat, seat.stack);
     if (seat.bet > state.currentBet) {
-      const raiseBy = seat.bet - state.currentBet;
+      const raiseBy = cents(seat.bet - state.currentBet);
       // A short all-in raises the price to call, but does not reopen betting.
-      if (raiseBy >= state.minRaise) {
+      if (raiseBy >= state.minRaise - 0.001) {
         state.minRaise = raiseBy;
         state.lastAggressor = seatNo;
         state.bettingOpen = true;
