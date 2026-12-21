@@ -760,7 +760,6 @@ export function startHand(
 function takeSquidAnte(state: EngineState, ante: number) {
   if (ante <= 0) return;
   let collected = 0;
-  const paid: Array<{ seat: EngineSeat; pay: number }> = [];
   for (const s of state.seats) {
     if (!s.hole.length || s.sittingOut || s.folded) continue;
     if (s.stack <= 0) continue; // already all-in on blinds/bomb
@@ -772,13 +771,11 @@ function takeSquidAnte(state: EngineState, ante: number) {
       s.allIn = true;
     }
     collected += pay;
-    paid.push({ seat: s, pay });
+    // Squid chips sit outside the main pot. Each payment shows the running squid total.
+    state.squidCollected = collected;
+    recordEvent(state, s, "ante", pay);
   }
   state.squidCollected = collected;
-  for (const { seat, pay } of paid) {
-    // Squid chips sit outside the main pot: they go in squidPot, not pot.
-    recordEvent(state, seat, "ante", pay);
-  }
   if (collected > 0) {
     pushLog(state, `Squid ante ${ante} · pot +${collected}`);
   }
@@ -808,6 +805,7 @@ export function applyAction(
   const foldedBefore = before?.folded ?? false;
   const streetBefore = state.street;
   const currentBefore = state.currentBet;
+  const historyBefore = state.history?.length ?? 0;
   const result = applyActionCore(state, seatNo, type, amount);
   const seat = result.seats.find((s) => s.seat === seatNo);
   if (!seat) return result;
@@ -818,7 +816,19 @@ export function applyAction(
   else if (currentBefore <= 0) kind = "bet";
   else if (result.currentBet > currentBefore) kind = "raise";
   else kind = "call";
+  // Refunds are written while the action settles the hand, so pull them out, record the
+  // action first, then add the refunds. The log then reads: fold, then the chips returned.
+  const all = result.history ?? [];
+  const added = all.slice(historyBefore);
+  const refunds = added.filter((e) => e.kind === "refund");
+  if (refunds.length) result.history = [...all.slice(0, historyBefore), ...added.filter((e) => e.kind !== "refund")];
   recordEvent(result, seat, kind, delta, streetBefore);
+  if (refunds.length) {
+    for (const r of refunds) result.history!.push(r);
+    result.history!.forEach((e, i) => {
+      e.n = i;
+    });
+  }
   return result;
 }
 

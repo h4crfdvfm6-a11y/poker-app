@@ -19,8 +19,26 @@ export type HistoryStep = {
   amount: number;
   allIn: boolean;
   contributed: number;
+  /** main pot after this action */
   pot: number;
+  /** squid chips collected so far (kept out of pot) */
+  squidPot: number;
+  /** when the action happened (ms); absent on old records */
+  at?: number;
 };
+
+/** Version 3 adds the explicit `complete` flag. Version 2 rows have none, so they count as not complete. */
+export const HISTORY_VERSION = 3;
+
+/** The saved history JSON. `complete` is true only for a hand that has finished (state.result is set). */
+export function historyPayload(state: EngineState): string {
+  return JSON.stringify({
+    v: HISTORY_VERSION,
+    complete: Boolean(state.result),
+    startStacks: state.startStacks ?? [],
+    history: state.history ?? [],
+  });
+}
 
 export type RecordPlayer = {
   seat: number;
@@ -96,7 +114,7 @@ export async function recordHand(handFeeId: string, tableId: string, state: Engi
         state.button ?? 0,
         JSON.stringify(recordPlayers(tableId, state, chosen)),
         JSON.stringify((state.log || []).slice(-60)),
-        JSON.stringify({ v: 2, startStacks: state.startStacks ?? [], history: state.history ?? [] }),
+        historyPayload(state),
       ],
     );
   } catch (error) {
@@ -196,31 +214,66 @@ export type HandDetail = HandSummary & {
   startStacks: Array<{ seat: number; stack: number }>;
 };
 
-/** Reads history_json. Old rows and bad JSON give an empty history. Never includes player ids or cards. */
+type StoredHistory = {
+  v?: number;
+  complete?: boolean;
+  history?: HistoryEvent[];
+  startStacks?: StartStack[];
+};
+
+/** Reads the saved JSON. Unknown versions and bad JSON give nothing. */
+function readStored(raw: string | null | undefined): StoredHistory | null {
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw) as StoredHistory;
+    if (data.v !== 2 && data.v !== HISTORY_VERSION) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * For the history API. Keeps the timestamp and squid pot, and never includes player ids or cards.
+ * Old rows and bad JSON give an empty history.
+ */
 export function parseHistory(raw: string | null | undefined): {
   history: HistoryStep[];
   startStacks: Array<{ seat: number; stack: number }>;
 } {
-  if (!raw) return { history: [], startStacks: [] };
-  try {
-    const data = JSON.parse(raw) as { v?: number; history?: HistoryEvent[]; startStacks?: StartStack[] };
-    if (data.v !== 2) return { history: [], startStacks: [] };
-    return {
-      history: (data.history ?? []).map((e) => ({
-        n: e.n,
-        street: e.street,
-        seat: e.seat,
-        kind: e.kind,
-        amount: e.amount,
-        allIn: e.allIn,
-        contributed: e.contributed,
-        pot: e.pot,
-      })),
-      startStacks: (data.startStacks ?? []).map((x) => ({ seat: x.seat, stack: x.stack })),
-    };
-  } catch {
-    return { history: [], startStacks: [] };
-  }
+  const data = readStored(raw);
+  if (!data) return { history: [], startStacks: [] };
+  return {
+    history: (data.history ?? []).map((e) => ({
+      n: e.n,
+      street: e.street,
+      seat: e.seat,
+      kind: e.kind,
+      amount: e.amount,
+      allIn: e.allIn,
+      contributed: e.contributed,
+      pot: e.pot,
+      squidPot: e.squidPot ?? 0,
+      ...(e.at != null ? { at: e.at } : {}),
+    })),
+    startStacks: (data.startStacks ?? []).map((x) => ({ seat: x.seat, stack: x.stack })),
+  };
+}
+
+/**
+ * For the server-side stats only (never sent to a client): the full events, with player ids,
+ * and whether the saved record says the hand finished. Old versions count as not complete.
+ */
+export function parseHistoryForStats(raw: string | null | undefined): {
+  complete: boolean;
+  events: HistoryEvent[];
+} {
+  const data = readStored(raw);
+  if (!data) return { complete: false, events: [] };
+  return {
+    complete: data.v === HISTORY_VERSION && data.complete === true,
+    events: data.history ?? [],
+  };
 }
 
 /** One hand, only if you played in it. Other players' cards only when shown. */
