@@ -257,7 +257,7 @@ export function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, g
           {avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={sized(avatar, 128)} alt="" />
-          ) : <span aria-hidden="true">{avatarFor(seat.name, seat.isBot)}</span>}
+          ) : <span aria-hidden="true">{avatarFor(seat.name)}</span>}
           <b>{seat.name || (own ? "You" : "")}</b>
           <span>{gbp(seat.stack)}</span>
           {seat.seat === hand.button && <span className="cs-ofc-dealer" aria-label="Dealer">D</span>}
@@ -396,8 +396,7 @@ export function SuitIcon({ suit }: { suit: string }) {
   );
 }
 
-export function avatarFor(name: string, isBot: boolean) {
-  if (isBot) return "🤖";
+export function avatarFor(name: string) {
   const faces = ["😎", "🦊", "🤠", "🧔", "👩", "👩‍🦰", "🦈", "🐯", "🦉"];
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

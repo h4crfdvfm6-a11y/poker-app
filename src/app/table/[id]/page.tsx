@@ -1110,7 +1110,7 @@ export default function TablePage() {
                       alt=""
                     />
                   ) : (
-                    avatarFor(seat.name, seat.isBot)
+                    avatarFor(seat.name)
                   );
                 })()}
                 {rx ? <div className="cs-reaction">{rx.emoji}</div> : null}

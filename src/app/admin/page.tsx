@@ -735,7 +735,6 @@ export default function AdminPage() {
                     : ""}
                   {t.straddle_enabled ? " · Straddles" : ""}
                   {t.mississippi_enabled ? " · Mississippi" : ""}
-                  {t.format !== "tournament" ? (t.bots_enabled === false ? " · No bots" : " · Bots") : ""}
                 </p>
                 {t.format !== "tournament" && t.status === "open" ? (
                   <div className="mt-3 flex flex-wrap gap-2">
