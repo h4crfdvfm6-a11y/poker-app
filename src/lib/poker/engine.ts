@@ -52,6 +52,10 @@ export type HandResult = {
     /** e.g. "Full House" / "Four of a Kind", for the winners list */
     loserHand?: string;
     winnerHand?: string;
+    /** filled in by table-play once the jackpot is paid (shown on the table card) */
+    pool?: number;
+    loserName?: string;
+    winnerName?: string;
   };
 };
 
