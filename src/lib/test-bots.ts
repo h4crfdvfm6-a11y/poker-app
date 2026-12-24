@@ -1,11 +1,12 @@
 import { sql } from "./db";
 import { hasColumns } from "./schema-once";
+import { planBotSeats } from "./bot-seats";
 import { addBot, getTableView, leaveTable } from "./table-play";
 
 /**
- * TEST MODE — bots keep every cash table full so there is always a game.
- * When a person opens a table and there's no free seat, one bot leaves so they
- * can sit. Turn off by setting TEST_BOTS to false (or env TEST_BOTS=0).
+ * TEST MODE — bots keep cash tables busy, but always leave one seat open.
+ * When a real player sits and the table is full, one bot stands up to free a seat.
+ * Turn off by setting TEST_BOTS to false (or env TEST_BOTS=0).
  */
 export const TEST_BOTS = process.env.TEST_BOTS !== "0";
 
@@ -98,32 +99,28 @@ export async function manageTestBots(tableId: string, viewerId: string | null) {
   const seats = await seatsOf(tableId);
   const viewerSeated = Boolean(viewerId && seats.some((s) => s.member_id === viewerId));
   const empty = seats.filter((s) => !s.member_id);
+  const bots = seats.filter((s) => s.is_bot && s.member_id);
+  const viewerWaiting = Boolean(viewerId && !viewerSeated);
 
   // A person is here without a seat: keep one seat free for them.
-  if (viewerId && !viewerSeated) {
+  if (viewerWaiting) {
     await sql(
       `update cash_tables set bot_hold_until = now() + interval '${HOLD_SECONDS} seconds' where id = $1`,
       [tableId],
     );
-    if (!empty.length) {
-      const bot = [...seats].reverse().find((s) => s.is_bot && s.member_id);
-      if (bot?.member_id) await leaveTable(tableId, bot.member_id).catch(() => undefined);
-    } else {
-      // every game type gets bots: fill all the empty seats but one (for the viewer)
-      for (const s of empty.slice(1)) {
-        try {
-          await addBot(tableId, s.seat_no);
-        } catch {
-          break; // hand started or no chips left in the bot float
-        }
-      }
-    }
-    return;
   }
 
-  // Otherwise fill every empty seat with a bot (unless someone is joining).
-  if (table.hold_active || !empty.length) return;
-  for (const s of empty) {
+  // Always keep one seat open. A full table stands one bot up, so a real player can sit.
+  const plan = planBotSeats({
+    emptySeats: empty.length,
+    botsSeated: bots.length,
+    viewerWaiting,
+    holdActive: table.hold_active,
+  });
+  for (const bot of [...bots].reverse().slice(0, plan.leaveBots)) {
+    await leaveTable(tableId, bot.member_id!).catch(() => undefined);
+  }
+  for (const s of empty.slice(0, plan.addBots)) {
     try {
       await addBot(tableId, s.seat_no);
     } catch {
