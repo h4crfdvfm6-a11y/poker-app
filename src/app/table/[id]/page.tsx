@@ -1407,18 +1407,6 @@ export default function TablePage() {
                 ADD CHIPS
               </button>
             </div>
-          ) : meSittingOut && !me?.hole?.length && !canShow ? (
-            <div className="cs-actions">
-              <button
-                type="button"
-                className="cs-action call"
-                style={{ gridColumn: "1 / -1" }}
-                disabled={busy}
-                onClick={() => void setSitOut(false)}
-              >
-                I&apos;M BACK — DEAL ME IN
-              </button>
-            </div>
           ) : canShow ? (
             <div className="cs-show">
               <span>SHOW</span>
