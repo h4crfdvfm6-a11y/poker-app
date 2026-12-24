@@ -1,6 +1,8 @@
 import { sql } from "./db";
 import { serializeCards, type EngineState } from "./poker/engine";
 import { sortHoleIds } from "./poker/hand-order";
+import type { HistoryEvent, HistoryKind, StartStack } from "./poker/engine";
+import { summarizePreflop, type PreflopSummary } from "./poker/hand-stats";
 
 /**
  * Hand history (ClubGG style). Every finished cash hand that is kept in
@@ -8,6 +10,36 @@ import { sortHoleIds } from "./poker/hand-order";
  * action log. A player only ever sees their own cards, cards that were shown
  * at a showdown, and cards a player (or bot) chose to show.
  */
+
+/** One action in the hand, without the player's id: use the seat to match players. */
+export type HistoryStep = {
+  n: number;
+  street: HistoryEvent["street"];
+  seat: number;
+  kind: HistoryKind;
+  amount: number;
+  allIn: boolean;
+  contributed: number;
+  /** main pot after this action */
+  pot: number;
+  /** squid chips collected so far (kept out of pot) */
+  squidPot: number;
+  /** when the action happened (ms); absent on old records */
+  at?: number;
+};
+
+/** Version 3 adds the explicit `complete` flag. Version 2 rows have none, so they count as not complete. */
+export const HISTORY_VERSION = 3;
+
+/** The saved history JSON. `complete` is true only for a hand that has finished (state.result is set). */
+export function historyPayload(state: EngineState): string {
+  return JSON.stringify({
+    v: HISTORY_VERSION,
+    complete: Boolean(state.result),
+    startStacks: state.startStacks ?? [],
+    history: state.history ?? [],
+  });
+}
 
 export type RecordPlayer = {
   seat: number;
@@ -74,8 +106,8 @@ export async function recordHand(handFeeId: string, tableId: string, state: Engi
       /* hand_shows not made yet */
     }
     await sql(
-      `insert into hand_records (hand_fee_id, board, button, players_json, log_json)
-       values ($1, $2, $3, $4, $5)
+      `insert into hand_records (hand_fee_id, board, button, players_json, log_json, history_json)
+       values ($1, $2, $3, $4, $5, $6)
        on conflict (hand_fee_id) do nothing`,
       [
         handFeeId,
@@ -83,6 +115,7 @@ export async function recordHand(handFeeId: string, tableId: string, state: Engi
         state.button ?? 0,
         JSON.stringify(recordPlayers(tableId, state, chosen)),
         JSON.stringify((state.log || []).slice(-60)),
+        historyPayload(state),
       ],
     );
   } catch (error) {
@@ -177,7 +210,72 @@ export type HandDetail = HandSummary & {
   button: number;
   players: Array<Omit<RecordPlayer, "memberId"> & { me: boolean }>;
   log: string[];
+  /** Every action in order. Empty for hands saved before structured history. */
+  history: HistoryStep[];
+  startStacks: Array<{ seat: number; stack: number }>;
 };
+
+type StoredHistory = {
+  v?: number;
+  complete?: boolean;
+  history?: HistoryEvent[];
+  startStacks?: StartStack[];
+};
+
+/** Reads the saved JSON. Unknown versions and bad JSON give nothing. */
+function readStored(raw: string | null | undefined): StoredHistory | null {
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw) as StoredHistory;
+    if (data.v !== 2 && data.v !== HISTORY_VERSION) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * For the history API. Keeps the timestamp and squid pot, and never includes player ids or cards.
+ * Old rows and bad JSON give an empty history.
+ */
+export function parseHistory(raw: string | null | undefined): {
+  history: HistoryStep[];
+  startStacks: Array<{ seat: number; stack: number }>;
+} {
+  const data = readStored(raw);
+  if (!data) return { history: [], startStacks: [] };
+  return {
+    history: (data.history ?? []).map((e) => ({
+      n: e.n,
+      street: e.street,
+      seat: e.seat,
+      kind: e.kind,
+      amount: e.amount,
+      allIn: e.allIn,
+      contributed: e.contributed,
+      pot: e.pot,
+      squidPot: e.squidPot ?? 0,
+      ...(e.at != null ? { at: e.at } : {}),
+    })),
+    startStacks: (data.startStacks ?? []).map((x) => ({ seat: x.seat, stack: x.stack })),
+  };
+}
+
+/**
+ * For the server-side stats only (never sent to a client): the full events, with player ids,
+ * and whether the saved record says the hand finished. Old versions count as not complete.
+ */
+export function parseHistoryForStats(raw: string | null | undefined): {
+  complete: boolean;
+  events: HistoryEvent[];
+} {
+  const data = readStored(raw);
+  if (!data) return { complete: false, events: [] };
+  return {
+    complete: data.v === HISTORY_VERSION && data.complete === true,
+    events: data.history ?? [],
+  };
+}
 
 /** One hand, only if you played in it. Other players' cards only when shown. */
 export async function handDetail(memberId: string, id: string): Promise<HandDetail | null> {
@@ -197,9 +295,10 @@ export async function handDetail(memberId: string, id: string): Promise<HandDeta
     button: number | null;
     players_json: string | null;
     log_json: string | null;
+    history_json: string | null;
   }>(
     `select f.id, f.created_at, f.table_id, f.hand_no, f.title, f.game_type, f.sb, f.bb, f.pot,
-            m.net, r.board, r.button, r.players_json, r.log_json
+            m.net, r.board, r.button, r.players_json, r.log_json, r.history_json
      from member_fees m
      join hand_fees f on f.id = m.hand_fee_id
      left join hand_records r on r.hand_fee_id = f.id
@@ -223,6 +322,7 @@ export async function handDetail(memberId: string, id: string): Promise<HandDeta
     board: r.board ? r.board.split(",").filter(Boolean) : [],
     button: Number(r.button ?? 0),
     log: r.log_json ? (JSON.parse(r.log_json) as string[]) : [],
+    ...parseHistory(r.history_json),
     players: players.map(({ memberId: who, ...p }) => {
       const me = who === memberId;
       return { ...p, me, cards: me || p.shown ? p.cards : p.cards.map(() => "xx") };
@@ -273,4 +373,28 @@ export async function myStats(memberId: string, days: number): Promise<MyStats> 
     biggestLoss: Math.min(0, cents(Number(t?.worst ?? 0))),
     games: games.map((g) => ({ gameType: g.game_type, hands: Number(g.hands), net: cents(Number(g.net)) })),
   };
+}
+
+/** Cap how many saved histories one request loads (newest first). */
+const PREFLOP_HAND_LIMIT = 5000;
+
+/**
+ * VPIP, PFR, 3-bet and 4-bet from stored structured history.
+ * Incomplete records and hands from before structured history are skipped.
+ * Only rates and counts leave this function — player ids stay on the server.
+ */
+export async function myPreflopRates(memberId: string, days: number): Promise<PreflopSummary> {
+  const since = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
+  const rows = await sql<{ history_json: string | null }>(
+    `select r.history_json
+     from member_fees m
+     join hand_records r on r.hand_fee_id = m.hand_fee_id
+     where m.member_id = $1
+       and ($2::timestamptz is null or m.created_at >= $2::timestamptz)
+     order by m.hand_fee_id desc
+     limit $3`,
+    [memberId, since, PREFLOP_HAND_LIMIT],
+  );
+  const hands = rows.map((row) => parseHistoryForStats(row.history_json));
+  return summarizePreflop(hands, memberId);
 }

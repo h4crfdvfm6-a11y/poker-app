@@ -16,6 +16,8 @@ import {
 } from "./club";
 import {
   applyAction,
+  foldSeatNow,
+  stampHistory,
   nextButton,
   potLimitMaxTo,
   publicPot,
@@ -1077,6 +1079,7 @@ async function maybeRunBots(
       decision.type,
       decision.amount ?? 0,
     );
+    stampHistory(next, Date.now());
     const table = await getTable(tableId, true);
     const version = current.version + 1;
     const wrote = await writeRuntime(tableId, {
@@ -1242,6 +1245,7 @@ async function beginNextHand(tableId: string) {
     },
   );
   const state = straddles ? applyStraddles(dealt, straddles) : dealt;
+  stampHistory(state, Date.now()); // when the blinds were posted; the engine itself never reads the clock
 
   const phase =
     state.street === "waiting"
@@ -1484,8 +1488,14 @@ export async function leaveTable(tableId: string, memberId: string) {
        where table_id = $1`,
       [tableId, live ? JSON.stringify(live) : rt?.state_json ?? "{}"],
     );
-    return { stack, bot };
+    return { stack, bot, seat: seatRow.seat_no };
   });
+  // A new player on this seat must not inherit the last player's leave.
+  await sql(
+    `update table_seats set leave_requested = false, last_seen_at = null
+     where table_id = $1 and seat_no = $2 and member_id is null`,
+    [tableId, out.seat],
+  ).catch(() => undefined);
   const wasBot = out.bot;
   // Bot stacks return to the club AI float — never cash out to a player.
   if (!isTournament && wasBot && out.stack > 0) {
@@ -1629,6 +1639,7 @@ export async function playerAction(
   noteFacedDecision(runtime.state);
   if (!opts.timedOut) markHumanActed(runtime.state, memberId);
   let next = applyAction(runtime.state, seat.seat, type, amount);
+  stampHistory(next, Date.now());
   const table = await getTable(tableId, true);
   const wrote = await writeRuntime(tableId, {
     phase: next.street === "showdown" ? "showdown" : "hand",
@@ -1647,6 +1658,39 @@ export async function playerAction(
   await syncStacksFromState(tableId, next, next.street === "showdown");
   await maybeRunBots(tableId, await readRuntime(tableId));
   return getTableView(tableId, memberId);
+}
+
+/**
+ * Fold a player who is leaving, even if it is not their turn.
+ * Chips already in the pot stay in the hand. Settlement runs if the fold ends it.
+ */
+export async function foldLeavingPlayer(tableId: string, memberId: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const runtime = await readRuntime(tableId);
+    if (!runtime.state || isOfcState(runtime.state)) return;
+    if (runtime.state.street === "waiting" || runtime.state.street === "showdown") return;
+    const seat = runtime.state.seats.find((s) => s.memberId === memberId);
+    if (!seat || seat.folded || seat.allIn || !seat.hole.length) return;
+    const next = foldSeatNow(runtime.state, seat.seat);
+    stampHistory(next, Date.now());
+    const table = await getTable(tableId, true);
+    const wrote = await writeRuntime(tableId, {
+      phase: next.street === "showdown" ? "showdown" : "hand",
+      state: next,
+      version: runtime.version + 1,
+      handNo: next.handNo,
+      button: next.button,
+    });
+    if (!wrote) continue;
+    if (next.street === "showdown") {
+      await bankSquidAnte(tableId, next, table);
+      await settleSquidShowdown(tableId, next, table);
+      await applyHandEconomy(tableId, next);
+      await markBustedPlayers(tableId);
+    }
+    await syncStacksFromState(tableId, next, next.street === "showdown");
+    return;
+  }
 }
 
 export type LegalAction = {

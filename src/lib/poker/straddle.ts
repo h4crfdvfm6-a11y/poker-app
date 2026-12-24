@@ -1,4 +1,4 @@
-import type { EngineSeat, EngineState } from "./engine";
+import { recordPost, type EngineSeat, type EngineState } from "./engine";
 import { isAllInOrFold, isBombPot } from "./variants";
 
 /**
@@ -103,6 +103,7 @@ export function applyStraddles(state: EngineState, opts: StraddleOptions): Engin
     );
     if (pick) {
       post(pick, straddleAmount);
+      recordPost(state, pick, "blind");
       state.currentBet = straddleAmount;
       state.minRaise = straddleAmount;
       state.acted = [];
@@ -123,6 +124,7 @@ export function applyStraddles(state: EngineState, opts: StraddleOptions): Engin
     if (!wants.has(next) || !canAct(seat) || seat.stack < amount * 2) break;
     amount *= 2;
     post(seat, amount);
+    recordPost(state, seat, "blind");
     log(state, `${seat.name} straddles ${amount}`);
     last = next;
   }
