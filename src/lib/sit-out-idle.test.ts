@@ -263,6 +263,25 @@ void test("missed-hand sit-out for humans", { timeout: 120_000 }, async (t) => {
     await sitAtTable(table, b, 1, 1000);
     await finishHand(table, [a, b]);
     await addBot(table, 2);
+    // A busted seat is sat out by the existing stack <= 0 rule, which is not this feature.
+    await sql(
+      `update table_seats set stack = 10000 where table_id = $1 and is_bot`,
+      [table],
+    );
+    const [botRt] = await sql<{ state_json: string }>(
+      "select state_json from table_runtime where table_id = $1",
+      [table],
+    );
+    const botState = JSON.parse(botRt!.state_json) as {
+      seats: Array<{ isBot?: boolean; stack: number }>;
+    };
+    for (const seat of botState.seats) {
+      if (seat.isBot) seat.stack = 10000;
+    }
+    await sql("update table_runtime set state_json = $1 where table_id = $2", [
+      JSON.stringify(botState),
+      table,
+    ]);
     await skipShowdown(table);
     await getTableView(table, a);
     const botSeat = (
