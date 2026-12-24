@@ -263,10 +263,10 @@ void test("missed-hand sit-out for humans", { timeout: 120_000 }, async (t) => {
     await sitAtTable(table, b, 1, 1000);
     await finishHand(table, [a, b]);
     await addBot(table, 2);
-    // Some bot personas buy in for the table minimum and can bust in one hand.
-    // A busted seat is sat out by the existing stack<=0 rule, which is not this feature.
+    // Keep every seat deep enough that a bust cannot empty the table or sit a bot out.
+    // A stack of 0 is sat out by the existing rule, which is not this feature.
     await sql(
-      `update table_seats set stack = 10000 where table_id = $1 and is_bot`,
+      `update table_seats set stack = 10000 where table_id = $1 and member_id is not null`,
       [table],
     );
     await skipShowdown(table);
