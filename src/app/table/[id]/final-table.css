@@ -1,0 +1,75 @@
+/*
+ * Final table of a multi-table tournament: Shark Club's own underwater room
+ * with the blue felt (same table and angle as every other table), a gold light
+ * round the felt and a gold title. It shows for everyone, whatever room and
+ * felt they picked; their own choice comes back at the next table.
+ */
+html:root main.cs-room.cs-final {
+  --room-floor: #122226;
+  background:
+    linear-gradient(to bottom, rgba(0, 10, 30, 0.1), rgba(0, 8, 24, 0.42)),
+    url("/banners/room-reef-blue.jpg") center top / cover no-repeat,
+    #000;
+}
+/* plain rooms draw the table in ::after; here it is only the fade at the bottom */
+html:root main.cs-room.cs-final::after {
+  position: fixed;
+  inset: auto 0 0;
+  width: auto;
+  height: 9vh;
+  margin: 0;
+  clip-path: none;
+  background: linear-gradient(to bottom, transparent, var(--room-floor));
+}
+
+/* the same box as the "center top / cover" picture (1186 × 2125) */
+.cs-final-ring {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max(100%, calc(100lvh * 1186 / 2125));
+  height: auto;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.cs-final-ring path {
+  fill: none;
+  stroke: #ffd77a;
+  stroke-width: 7;
+  filter: drop-shadow(0 0 10px #ffc23a) drop-shadow(0 0 26px rgba(255, 180, 40, 0.75));
+  animation: csFinalGlow 3.6s ease-in-out infinite;
+}
+@keyframes csFinalGlow {
+  50% { opacity: 0.62; }
+}
+
+.cs-final-title {
+  position: absolute;
+  left: 50%;
+  top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+  transform: translateX(-50%);
+  z-index: 9;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.cs-final-title span {
+  font-family: var(--font-logo), "Cinzel", Georgia, serif;
+  font-weight: 900;
+  font-size: clamp(17px, 5.6vw, 25px);
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  background: linear-gradient(#fff3c4, #f6c74a 55%, #b98018);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 12px rgba(255, 196, 60, 0.6));
+}
+main.cs-room .cs-tourney-info b.gold {
+  color: #ffd34d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-final-ring path { animation: none; }
+}
