@@ -117,8 +117,10 @@ function straightHighShort(ranks: number[]): number | null {
 }
 
 /**
- * Short-deck evaluation keeps semantic CAT values (flush=5, fullHouse=6)
- * so BBJP / handName stay correct. Ordering uses cmpScoreShortDeck.
+ * Short-deck evaluation keeps semantic CAT values (trips=3, straight=4,
+ * flush=5, fullHouse=6) so BBJP / handName stay correct. Ordering uses
+ * cmpScoreShortDeck: three of a kind beats a straight, and a flush beats a
+ * full house.
  */
 export function evaluateFiveShortDeck(cards: Card[]): HandScore {
   if (cards.length !== 5) throw new Error("Need 5 cards");
@@ -168,6 +170,9 @@ function shortDeckOrder(score: HandScore): HandScore {
   // Flush beats full house: swap those two category ranks for comparison only.
   if (cat === CAT.flush) return [CAT.fullHouse, ...score.slice(1)];
   if (cat === CAT.fullHouse) return [CAT.flush, ...score.slice(1)];
+  // Three of a kind beats a straight: swap those two ranks for comparison only.
+  if (cat === CAT.trips) return [CAT.straight, ...score.slice(1)];
+  if (cat === CAT.straight) return [CAT.trips, ...score.slice(1)];
   return score;
 }
 
