@@ -1,6 +1,7 @@
 import { closeTable, DEFAULT_CLUB_ID } from "./club";
-import { sql } from "./db";
+import { sql, withTransaction } from "./db";
 import { id } from "./ids";
+import { removeOptions } from "./option-store";
 
 /**
  * Remove a player from the club. Their chips are taken back (recorded in the
@@ -44,14 +45,14 @@ export async function isRemoved(memberId: string) {
 
 /**
  * Delete a table: it is closed first (everyone seated is paid back their
- * stack), then hidden from the admin list for good.
+ * stack), then hidden from the admin list for good. Its extra options go too.
  */
 export async function deleteTable(tableId: string, clubId = DEFAULT_CLUB_ID) {
   const [own] = await sql(`select 1 from cash_tables where id = $1 and club_id = $2`, [tableId, clubId]);
   if (!own) throw new Error("Table not found");
   await closeTable(tableId, clubId);
-  await sql(`update cash_tables set status = 'deleted' where id = $1 and club_id = $2`, [
-    tableId,
-    clubId,
-  ]);
+  await withTransaction(async (q) => {
+    await q(`update cash_tables set status = 'deleted' where id = $1 and club_id = $2`, [tableId, clubId]);
+    await removeOptions("table", tableId, q);
+  });
 }
