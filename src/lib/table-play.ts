@@ -456,10 +456,55 @@ async function claimHandEconomy(
   return claimed.length > 0;
 }
 
+async function handEconomyCommitted(tableId: string, handNo: number) {
+  await sql(
+    `create table if not exists hand_economy (
+       table_id text not null,
+       hand_no int not null,
+       primary key (table_id, hand_no)
+     )`,
+  );
+  const rows = await sql(
+    "select 1 from hand_economy where table_id = $1 and hand_no = $2",
+    [tableId, handNo],
+  );
+  return rows.length > 0;
+}
+
 async function applyHandEconomy(tableId: string, state: EngineState) {
   if (!state.result) return;
   // Only one poller may settle rake/BBJP for a given hand.
-  if (!(await claimHandEconomy(tableId, state.handNo))) return;
+  const claimed = await claimHandEconomy(tableId, state.handNo);
+  if (!claimed) {
+    // A claim with no committed money row means the previous settle stopped
+    // before it finished. Finish it. A committed row means the money already
+    // moved, so reload that result and never pay again.
+    if (await handEconomyCommitted(tableId, state.handNo)) {
+      const [saved] = await sql<{ state_json: string }>(
+        "select state_json from table_runtime where table_id = $1",
+        [tableId],
+      );
+      if (saved?.state_json) {
+        const parsed = JSON.parse(saved.state_json) as EngineState;
+        if (parsed.handNo === state.handNo) {
+          state.seats = parsed.seats;
+          state.result = parsed.result;
+          state.log = parsed.log;
+        }
+      }
+      await syncStacksFromState(tableId, state);
+      return;
+    }
+    const [live] = await sql<{ hand_no: number; status: string }>(
+      `select r.hand_no, t.status
+       from table_runtime r
+       join cash_tables t on t.id = r.table_id
+       where r.table_id = $1`,
+      [tableId],
+    );
+    // Do not settle a closed table or a hand that is no longer current.
+    if (!live || live.status !== "open" || Number(live.hand_no) !== state.handNo) return;
+  }
   const rake = state.result.rake || 0;
   const bbjpFee = state.result.bbjpFee || 0;
   const clubId = await tableClubId(tableId);
@@ -474,6 +519,39 @@ async function applyHandEconomy(tableId: string, state: EngineState) {
       [tableId, state.handNo],
     ).catch(() => undefined);
     throw error;
+  }
+}
+
+/**
+ * Finish a showdown that was written but not settled. Safe to call from any
+ * poll: rake, jackpot money and the hand record are claimed once per hand.
+ */
+async function recoverShowdown(tableId: string) {
+  const runtime = await readRuntime(tableId);
+  if (
+    runtime.phase !== "showdown" ||
+    runtime.settled_hand_no === runtime.hand_no ||
+    !runtime.state ||
+    isOfcState(runtime.state) ||
+    runtime.state.street !== "showdown" ||
+    !runtime.state.result
+  )
+    return;
+  const table = await getTable(tableId, true);
+  if (table.status !== "open") return;
+  const state = runtime.state;
+  await bankSquidAnte(tableId, state, table);
+  await settleSquidShowdown(tableId, state, table);
+  await applyHandEconomy(tableId, state);
+  await markBustedPlayers(tableId);
+  const fresh = await readRuntime(tableId);
+  if (
+    fresh.state &&
+    !isOfcState(fresh.state) &&
+    fresh.hand_no === state.handNo &&
+    fresh.phase === "showdown"
+  ) {
+    await syncStacksFromState(tableId, fresh.state, true);
   }
 }
 
@@ -863,6 +941,12 @@ export async function getTableView(
       seats = await getSeats(tableId);
       runtime = await readRuntime(tableId);
     }
+  }
+
+  // A showdown written before settlement finished must settle before the next deal.
+  if (canAdvance && table.status === "open") {
+    await recoverShowdown(tableId);
+    runtime = await readRuntime(tableId);
   }
 
   // auto-start next hand after short showdown pause
