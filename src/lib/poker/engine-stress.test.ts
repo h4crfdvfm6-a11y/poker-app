@@ -112,10 +112,12 @@ test("everyone folds to a raise: raiser gets the uncalled raise back, no rake on
   applyAction(s, 2, "fold");
   applyAction(s, 3, "fold");
   const p1 = s.seats.find((x) => x.seat === 1)!;
-  // 18 of the raise was never called: pot is SB 1 + BB 2 + 2 matched = 5, rake 5% = 0.25
+  // 18 of the raise was never called: pot is SB 1 + BB 2 + 2 matched = 5.
+  // The hand ended before the flop, so no rake is taken.
   assert.equal(s.result!.winners[0]!.seat, 1);
   assert.ok(p1.stack > 100, "raiser wins the blinds");
-  assert.ok(s.result!.rake <= 0.25 + 1e-9, `rake ${s.result!.rake} taken from the uncalled raise`);
+  assert.equal(s.result!.rake, 0);
+  assert.equal(s.result!.bbjpFee, 0);
 });
 
 test("short all-in: the extra bet over the all-in comes back untouched", () => {
