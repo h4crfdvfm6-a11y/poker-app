@@ -89,7 +89,9 @@ export async function enforceActionTimeout(tableId: string) {
   if ("dealRound" in state) {
     const move = decideOfcBot(state as unknown as OfcState, actor.seat);
     try {
-      await playerOfcSet(tableId, actor.memberId, move.placements, move.discardIndex);
+      await playerOfcSet(tableId, actor.memberId, move.placements, move.discardIndex, undefined, {
+        timedOut: true,
+      });
     } catch {
       // someone else set first
     }
@@ -99,7 +101,7 @@ export async function enforceActionTimeout(tableId: string) {
   const legal = legalActions(state, actor.seat);
   const type = legal.actions.some((a) => a.type === "check") ? "check" : "fold";
   try {
-    await playerAction(tableId, actor.memberId, type);
+    await playerAction(tableId, actor.memberId, type, 0, { timedOut: true });
   } catch {
     // someone else acted first — nothing to do
   }
