@@ -684,19 +684,14 @@ export default function TablePage() {
     (seatNo - baseSeat + seatCount) % seatCount;
 
   const me = handSeats.find((s) => s.seat === view.meSeat);
-  // after your part of the hand is over you can show 1, 2 or all your cards
+  // once the whole hand is finished (not when you fold) you can show 1, 2 or all your cards
   const shownSet = new Set(me?.shown ?? []);
   const canShow =
     !isDemo &&
     hand?.mode !== "ofc" &&
     Boolean(me?.hole?.length) &&
     !me!.hole.includes("xx") &&
-    (Boolean(me?.folded) || hand?.street === "showdown");
-  const canPick =
-    !isDemo &&
-    hand?.mode !== "ofc" &&
-    Boolean(me?.hole?.length) &&
-    !me!.hole.includes("xx");
+    hand?.street === "showdown";
   const toggleShow = (c: string) =>
     void showCards(
       shownSet.has(c) ? [...shownSet].filter((x) => x !== c) : [...shownSet, c],
@@ -775,7 +770,7 @@ export default function TablePage() {
       ? AVATAR_GLYPH[view.cosmetics!.avatar]
       : "😎";
   void heroAvatar;
-  // pre-actions: ticked for this hand (a CALL tick is undone when the amount to call changes)
+  // pre-actions: a gold ring marks the one chosen for this hand (a CALL tick is undone when the amount to call changes)
   const preTicked = (kind: "checkfold" | "check" | "call") =>
     preAction != null &&
     preAction.hand === hand?.handNo &&
@@ -1202,7 +1197,7 @@ export default function TablePage() {
                   <div
                     key={`${c}-${i}`}
                     className={`cs-hero-card ${shownSet.has(c) ? "shown" : ""}`}
-                    onClick={canPick ? () => toggleShow(c) : undefined}
+                    onClick={canShow ? () => toggleShow(c) : undefined}
                   >
                     <PlayingCard
                       card={c}
@@ -1443,9 +1438,10 @@ export default function TablePage() {
                   type="button"
                   className="cs-action fold"
                   style={preTicked("checkfold") ? PRE_ON : undefined}
+                  aria-pressed={preTicked("checkfold")}
                   onClick={() => togglePre("checkfold")}
                 >
-                  {preTicked("checkfold") ? "☑" : "☐"} CHECK
+                  CHECK
                   <br />FOLD
                 </button>
               ) : (
@@ -1467,10 +1463,11 @@ export default function TablePage() {
                   type="button"
                   className="cs-action call"
                   style={preTicked("check") ? PRE_ON : undefined}
+                  aria-pressed={preTicked("check")}
                   disabled={toCall > 0}
                   onClick={() => togglePre("check")}
                 >
-                  {preTicked("check") ? "☑" : "☐"} CHECK
+                  CHECK
                 </button>
               ) : (
                 <button
@@ -1488,10 +1485,11 @@ export default function TablePage() {
                   type="button"
                   className="cs-action call"
                   style={preTicked("call") ? PRE_ON : undefined}
+                  aria-pressed={preTicked("call")}
                   disabled={toCall <= 0}
                   onClick={() => togglePre("call")}
                 >
-                  {preTicked("call") ? "☑" : "☐"} CALL
+                  CALL
                   {toCall > 0 ? (
                     <>
                       <br />

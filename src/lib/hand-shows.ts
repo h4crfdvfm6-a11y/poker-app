@@ -41,8 +41,8 @@ async function readState(tableId: string) {
 }
 
 /**
- * Pick the cards to show (any time during the hand; others only see them once
- * the hand has finished). `cards` replaces any earlier choice.
+ * Pick the cards to show, once the whole hand has finished (folding is not
+ * enough). `cards` replaces any earlier choice.
  */
 export async function setShownCards(
   tableId: string,
@@ -57,9 +57,9 @@ export async function setShownCards(
   if (handNo != null && state.handNo !== handNo) {
     throw new Error("Too late to show — the next hand has started");
   }
+  if (state.street !== "showdown") throw new Error("You can show your cards when the hand is finished");
   const seat = state.seats.find((s) => s.memberId === memberId);
   if (!seat || !seat.hole.length) throw new Error("You have no cards this hand");
-  // you can choose during the hand too; the cards are only shown once it ends
   const mine = serializeCards(seat.hole);
   const pick = [...new Set(cards)].filter((c) => mine.includes(c));
   await sql(
@@ -70,7 +70,7 @@ export async function setShownCards(
     [tableId, memberId, state.handNo, seat.seat, pick.join(",")],
   );
   // the hand history may already be written: mark these cards as shown there too
-  if (pick.length && state.street === "showdown") await markShown(tableId, state.handNo, seat.seat);
+  if (pick.length) await markShown(tableId, state.handNo, seat.seat);
   return pick;
 }
 
