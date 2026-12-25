@@ -3,13 +3,16 @@ import { notMine, requireClubAdmin } from "@/lib/admin-auth";
 import { closeTable, createTable, listTables } from "@/lib/club";
 import { deleteTable } from "@/lib/admin-actions";
 import { assertSameOrigin } from "@/lib/csrf";
+import { readManyOptions, saveOptions } from "@/lib/option-store";
+import { checkOptions, describeOptions, TABLE_OPTIONS } from "@/lib/play-options";
 import { setTableStraddle } from "@/lib/straddle-settings";
 
 export async function GET() {
   const ctx = await requireClubAdmin();
   if (ctx instanceof Response) return ctx;
   const tables = (await listTables(ctx.clubId)).filter((t) => t.status !== "deleted");
-  return Response.json({ tables });
+  const options = await readManyOptions("table", tables.map((t) => t.id));
+  return Response.json({ tables: tables.map((t) => ({ ...t, options: options.get(t.id) })) });
 }
 
 export async function POST(request: Request) {
@@ -37,8 +40,11 @@ export async function POST(request: Request) {
     straddleEnabled?: boolean;
     mississippiEnabled?: boolean;
     botsEnabled?: boolean;
+    /** extra options, see play-options.ts */
+    options?: unknown;
   };
   try {
+    checkOptions(TABLE_OPTIONS, body.options); // a wrong value stops here, before the table opens
     const { getBbjp } = await import("@/lib/club");
     const clubRake = await getBbjp(ctx.clubId);
     const table = await createTable({
@@ -65,9 +71,11 @@ export async function POST(request: Request) {
       straddle: Boolean(body.straddleEnabled),
       mississippi: Boolean(body.mississippiEnabled),
     });
+    const options = await saveOptions("table", table.id, ctx.clubId, body.options);
+    const extra = describeOptions(TABLE_OPTIONS, options);
     await logAdmin(
       "Open table",
-      `${table.title} · ${table.game_type} ${table.sb}/${table.bb} · rake ${table.rake_percent}% cap ${table.rake_cap_bb} BB`,
+      `${table.title} · ${table.game_type} ${table.sb}/${table.bb} · rake ${table.rake_percent}% cap ${table.rake_cap_bb} BB${extra ? ` · ${extra}` : ""}`,
       ctx.clubId,
     );
     return Response.json({ table: { ...table, straddle_enabled: straddle.straddle, mississippi_enabled: straddle.mississippi } });
@@ -79,7 +87,7 @@ export async function POST(request: Request) {
   }
 }
 
-/** Switch straddles / Mississippi straddle on or off for an existing cash table. */
+/** Change straddles, bots or extra options on an existing cash table. */
 export async function PATCH(request: Request) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
@@ -90,10 +98,24 @@ export async function PATCH(request: Request) {
     straddleEnabled?: unknown;
     mississippiEnabled?: unknown;
     botsEnabled?: unknown;
+    options?: unknown;
   };
   if (!body.id) return Response.json({ error: "id required" }, { status: 400 });
   const other = await notMine(ctx, "table", body.id);
   if (other) return other;
+  if (body.options !== undefined) {
+    try {
+      const changed = await saveOptions("table", body.id, ctx.clubId, body.options);
+      const extra = describeOptions(TABLE_OPTIONS, changed);
+      if (extra) await logAdmin("Table options", `${body.id} · ${extra}`, ctx.clubId);
+    } catch (error) {
+      return Response.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 400 });
+    }
+    // only extra options were sent: leave the other settings and their log line alone
+    if ([body.straddleEnabled, body.mississippiEnabled, body.botsEnabled].every((v) => v === undefined)) {
+      return Response.json({ ok: true });
+    }
+  }
   const flags = await setTableStraddle(body.id, {
     straddle: typeof body.straddleEnabled === "boolean" ? body.straddleEnabled : undefined,
     mississippi:

@@ -2,6 +2,8 @@ import { logAdmin } from "@/lib/admin-audit";
 import { requireClubAdmin } from "@/lib/admin-auth";
 import { createTournament, listTournaments } from "@/lib/club";
 import { assertSameOrigin } from "@/lib/csrf";
+import { readManyOptions, saveOptions } from "@/lib/option-store";
+import { checkOptions, describeOptions, TOURNAMENT_OPTIONS } from "@/lib/play-options";
 import { isGameType, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { setTournamentPayouts, tournamentResults } from "@/lib/mtt";
 import { readPayoutInput } from "@/lib/payouts";
@@ -19,7 +21,8 @@ export async function GET() {
         : t,
     ),
   );
-  return Response.json({ tournaments: withResults });
+  const options = await readManyOptions("tournament", withResults.map((t) => t.id));
+  return Response.json({ tournaments: withResults.map((t) => ({ ...t, options: options.get(t.id) })) });
 }
 
 export async function POST(request: Request) {
@@ -45,6 +48,8 @@ export async function POST(request: Request) {
     /** repeating Sit & Go: starts when full, then an identical one opens (one table only) */
     repeats?: boolean;
     botsEnabled?: boolean;
+    /** extra options, see play-options.ts */
+    options?: unknown;
   };
   const gameType = body.gameType && isGameType(body.gameType) ? body.gameType : "NLH";
   if (isOfc(gameType)) {
@@ -65,6 +70,7 @@ export async function POST(request: Request) {
     );
   }
   try {
+    checkOptions(TOURNAMENT_OPTIONS, body.options); // a wrong value stops here, before it is created
     const payouts = body.kind === "spin" ? null : readPayoutInput(body.payouts);
     const tournament = await createTournament({
       title: body.title || (body.kind === "spin" ? "Spin & Gold" : "Club Sit & Go"),
@@ -89,9 +95,11 @@ export async function POST(request: Request) {
     if (repeats) {
       await sql("update tournaments set repeats = true where id = $1", [tournament.id]);
     }
+    const options = await saveOptions("tournament", tournament.id, ctx.clubId, body.options);
+    const extra = describeOptions(TOURNAMENT_OPTIONS, options);
     await logAdmin(
       "Create tournament",
-      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}${body.botsEnabled ? " · bots" : ""}`,
+      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}${body.botsEnabled ? " · bots" : ""}${extra ? ` · ${extra}` : ""}`,
       ctx.clubId,
     );
     return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct, repeats, bots_enabled: Boolean(body.botsEnabled) } });

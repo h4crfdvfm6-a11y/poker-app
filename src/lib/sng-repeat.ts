@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { id } from "./ids";
 import { getTournament } from "./club";
+import { copyOptions } from "./option-store";
 import { startTournament } from "./tournament";
 
 /**
@@ -22,7 +23,7 @@ export async function afterRepeatRegister(tournamentId: string) {
 
 /**
  * A repeating Sit & Go has started: open its copy (same title, game, buy-in,
- * stack, blinds, payouts, bounty) for the next players. Only once per start.
+ * stack, blinds, payouts, bounty, extra options) for the next players. Only once per start.
  */
 export async function openNextRepeat(tournamentId: string) {
   // the started one passes the "repeats" flag on to its copy, so this happens once
@@ -39,6 +40,7 @@ export async function openNextRepeat(tournamentId: string) {
   );
   if (club?.suspended_at) return null;
   const newId = id("mtt");
+  await copyOptions("tournament", tournamentId, newId);
   await sql(
     `insert into tournaments (
        id, club_id, title, buy_in, fee, starting_stack, max_players, blind_minutes,
