@@ -854,7 +854,8 @@ export default function TablePage() {
         </div>
       </div>
 
-      {isTournament || view.table.bbjpEnabled ? (
+      {/* the final table shows blinds and prizes in the middle: the corner is only for a rebuy wait */}
+      {(isTournament || view.table.bbjpEnabled) && !(finalTable && !view.rebuyWaiting) ? (
         <div className="cs-corner-info">
           {isTournament ? (
             <>
