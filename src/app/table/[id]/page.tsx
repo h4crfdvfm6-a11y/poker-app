@@ -1314,7 +1314,7 @@ export default function TablePage() {
                 : "Hand in progress — you can sit when it ends."}
           </div>
         </div>
-      ) : meSittingOut && !me?.hole?.length ? (
+      ) : meSittingOut && !me?.hole?.length && !busted ? (
         <div className="cs-controls idle">
           <div className="cs-actions">
             <button
