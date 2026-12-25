@@ -7,11 +7,11 @@ void test("missed-hand sit-out for humans", { timeout: 120_000 }, async (t) => {
   const { sql, closeDatabase } = await import("./db");
   t.after(closeDatabase);
   const { ensureClubSeeded, DEFAULT_CLUB_ID } = await import("./club");
-  const { sitAtTable, getTableView, playerAction, addBot } = await import("./table-play");
+  const { sitAtTable, getTableView, playerAction, addBot, leaveTable } = await import("./table-play");
   const { sitDown } = await import("./sit-down");
   const { enforceActionTimeout } = await import("./action-timeout");
   const { setSitOut } = await import("./seat-presence");
-  const { idleHumansAfterHand } = await import("./sit-out-idle");
+  const { idleHumansAfterHand, sitOutIdleHumans } = await import("./sit-out-idle");
   await ensureClubSeeded();
 
   let counter = 0;
@@ -297,5 +297,33 @@ void test("missed-hand sit-out for humans", { timeout: 120_000 }, async (t) => {
     const idleLive = idleView.hand?.seats.find((s) => s.seat === idleView.meSeat);
     assert.ok(!idleLive || idleLive.hole.length === 0);
     assert.equal(next.seats.find((s) => s.seat === botSeat.seat_no)?.sittingOut, false);
+  });
+
+  await t.test("sitting out never undoes a leave at the same moment", async () => {
+    for (let i = 0; i < 24; i++) {
+      const table = await makeTable();
+      const a = await makePlayer("race_a");
+      const b = await makePlayer("race_b");
+      await sitAtTable(table, a, 0, 1000);
+      await sitAtTable(table, b, 1, 1000);
+      await getTableView(table, a);
+      const idleId = (await firstToAct(table)) ?? a;
+      await playerAction(table, idleId, "fold", 0, { timedOut: true });
+      // as if the hand has just been settled and nobody has been sat out yet
+      await sql(
+        "update table_runtime set state_json = (state_json::jsonb - 'idleSitOutApplied')::text where table_id = $1",
+        [table],
+      );
+      await Promise.all([
+        (async () => {
+          for (let k = 0; k < i % 12; k++) await sql("select 1");
+          await sitOutIdleHumans(table);
+        })(),
+        leaveTable(table, a),
+      ]);
+      const [rt] = await sql<{ state_json: string }>("select state_json from table_runtime where table_id = $1", [table]);
+      const seats = (JSON.parse(rt!.state_json) as { seats?: Array<{ memberId: string }> }).seats ?? [];
+      assert.ok(!seats.some((s) => s.memberId === a), "the player who left is not put back into the hand");
+    }
   });
 });

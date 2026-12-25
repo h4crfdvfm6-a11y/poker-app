@@ -1,4 +1,4 @@
-import { sql } from "./db";
+import { withTransaction } from "./db";
 import type { EngineState } from "./poker/engine";
 import type { OfcState } from "./poker/ofc";
 
@@ -76,35 +76,35 @@ export function idleHumansAfterHand(state: RuntimeState | null | undefined): str
  * They keep the seat and the chips. sat_out_at is left unset so the
  * existing 15-minute voluntary sit-out cash-out does not start.
  * Tournaments are unchanged (blinds keep posting; no sitting out).
+ *
+ * The table and its hand are locked while this runs (same order as leaveTable),
+ * so it never writes an old copy of the hand over a leave or a top-up.
  */
 export async function sitOutIdleHumans(tableId: string, state?: RuntimeState | null) {
-  const [row] = await sql<{ state_json: string; hand_no: number; phase: string }>(
-    `select state_json, hand_no, phase from table_runtime where table_id = $1`,
-    [tableId],
-  );
-  if (!row?.state_json || row.state_json === "{}") return;
-  const hand = JSON.parse(row.state_json) as ActiveState;
-  if (hand.idleSitOutApplied) return;
-  if (state && "handNo" in state && state.handNo !== hand.handNo) return;
-  const idle = idleHumansAfterHand(hand);
-  const [table] = await sql<{ format: string }>(
-    `select coalesce(format, 'ring') as format from cash_tables where id = $1`,
-    [tableId],
-  );
-  if (table && table.format !== "tournament") {
-    for (const memberId of idle) {
-      await sql(
+  if (state && (state as ActiveState).idleSitOutApplied) return;
+  await withTransaction(async (q) => {
+    const [table] = await q<{ format: string }>(
+      `select coalesce(format, 'ring') as format from cash_tables where id = $1 for update`,
+      [tableId],
+    );
+    if (!table || table.format === "tournament") return;
+    const [row] = await q<{ state_json: string; hand_no: number; phase: string }>(
+      `select state_json, hand_no, phase from table_runtime where table_id = $1 for update`,
+      [tableId],
+    );
+    if (row?.phase !== "showdown" || !row.state_json || row.state_json === "{}") return;
+    const hand = JSON.parse(row.state_json) as ActiveState;
+    if (hand.idleSitOutApplied) return;
+    if (state && state.handNo !== hand.handNo) return;
+    for (const memberId of idleHumansAfterHand(hand)) {
+      await q(
         `update table_seats
          set sitting_out = true
          where table_id = $1 and member_id = $2 and not is_bot and stack > 0`,
         [tableId, memberId],
       );
     }
-  }
-  hand.idleSitOutApplied = true;
-  await sql(
-    `update table_runtime set state_json = $2
-     where table_id = $1 and hand_no = $3 and phase = 'showdown'`,
-    [tableId, JSON.stringify(hand), row.hand_no],
-  );
+    hand.idleSitOutApplied = true;
+    await q(`update table_runtime set state_json = $2 where table_id = $1`, [tableId, JSON.stringify(hand)]);
+  });
 }
