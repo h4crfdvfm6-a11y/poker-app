@@ -8,7 +8,9 @@ import { TournamentsPanel } from "./tournaments-panel";
 import { ToolsPanel } from "./tools-panel";
 import { RequestsPanel } from "./requests-panel";
 import { ScreenCheck } from "./screen-check";
+import { ExtraOptions } from "./extra-options";
 import { gbp } from "@/lib/money";
+import { draftToValues, TABLE_OPTIONS, type OptionDraft } from "@/lib/play-options";
 
 type Overview = {
   club: { name: string; invite_code: string };
@@ -111,6 +113,7 @@ export default function AdminPage() {
     mississippiEnabled: false,
     botsEnabled: true,
   });
+  const [tableExtra, setTableExtra] = useState<OptionDraft>({});
 
   const [bbjpAmount, setBbjpAmount] = useState("1000");
   // BBJP: choose the losing hand by hand, and the rake / jackpot share
@@ -248,6 +251,7 @@ export default function AdminPage() {
         straddleEnabled: tableForm.straddleEnabled,
         mississippiEnabled: tableForm.mississippiEnabled,
         botsEnabled: tableForm.botsEnabled,
+        options: draftToValues(TABLE_OPTIONS, tableExtra),
       }),
     });
     const json = await res.json();
@@ -255,6 +259,7 @@ export default function AdminPage() {
       setError(json.error || "Could not open table");
       return;
     }
+    setTableExtra({});
     setTab("tables");
     await refresh();
   }
@@ -708,6 +713,7 @@ export default function AdminPage() {
                 <b>Add bots</b> — fill empty seats so the table can run. Turn this off for a players-only table.
               </span>
             </label>
+            <ExtraOptions defs={TABLE_OPTIONS} draft={tableExtra} onChange={setTableExtra} />
             <button className="btn btn-gold" type="submit">
               Create table with rake
             </button>

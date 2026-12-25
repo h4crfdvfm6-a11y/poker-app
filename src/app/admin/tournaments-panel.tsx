@@ -5,6 +5,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { autoPayouts, effectivePayouts, parsePayouts, payoutLabel } from "@/lib/payouts";
 import { gbp, plainChips } from "@/lib/money";
+import { draftToValues, TOURNAMENT_OPTIONS, type OptionDraft } from "@/lib/play-options";
+import { ExtraOptions } from "./extra-options";
 
 type Tournament = {
   id: string;
@@ -117,6 +119,7 @@ export function TournamentsPanel() {
     repeats: false,
     botsEnabled: false,
   });
+  const [extra, setExtra] = useState<OptionDraft>({});
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/tournaments", { cache: "no-store" });
@@ -153,6 +156,7 @@ export function TournamentsPanel() {
         bountyPct: form.kind !== "spin" && form.bounty ? 50 : 0,
         repeats: form.repeats,
         botsEnabled: form.botsEnabled,
+        options: draftToValues(TOURNAMENT_OPTIONS, extra),
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -162,6 +166,7 @@ export function TournamentsPanel() {
       return;
     }
     setForm((s) => ({ ...s, title: "", botsEnabled: false }));
+    setExtra({});
     await load();
   }
 
@@ -311,6 +316,7 @@ export function TournamentsPanel() {
             </p>
           </div>
         ) : null}
+        <ExtraOptions defs={TOURNAMENT_OPTIONS} draft={extra} onChange={setExtra} />
         {error ? <p className="text-sm text-[#ffb4b6]">{error}</p> : null}
         <button className="btn btn-gold" type="submit" disabled={busy}>
           Create
