@@ -32,6 +32,7 @@ import { gbp, plainChips } from "@/lib/money";
 
 import { JackpotBurst } from "./jackpot-burst";
 import { ConnectionNotice, netFetch } from "./connection";
+import { FinalTableInfo, FinalTableScene } from "./final-table";
 import { TableMenu } from "./table-menu";
 import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView } from "./table-parts";
 
@@ -671,6 +672,7 @@ export default function TablePage() {
     strength?.made && (hand?.board.length ?? 0) >= 3 ? strength.label : null;
   const isTournament =
     view.table.format === "tournament" || Boolean(view.tournament);
+  const finalTable = view.tourneyInfo?.finalTable ?? null;
   const tournamentDone = view.tournament?.status === "finished";
   const iWon =
     tournamentDone &&
@@ -793,7 +795,11 @@ export default function TablePage() {
     memberId && view.tourneyInfo?.bountyPct ? view.tourneyInfo.bounties?.[memberId] : undefined;
 
   return (
-    <main className={`cs-room${isTournament ? " is-tourney" : ""}`} style={SKIN_VARS}>
+    <main
+      className={`cs-room${isTournament ? " is-tourney" : ""}${finalTable ? " cs-final" : ""}`}
+      style={SKIN_VARS}
+    >
+      {finalTable ? <FinalTableScene /> : null}
       <div className="cs-status-bar" aria-hidden="true" />
       {/* ---------- HUD ---------- */}
       <div className="cs-hud">
@@ -996,7 +1002,9 @@ export default function TablePage() {
               <div className="cs-chip-count">{fmt(hand.pot)}</div>
             </>
           ) : null}
-          {isTournament && view.tourneyInfo ? (
+          {finalTable && view.tourneyInfo ? (
+            <FinalTableInfo info={view.tourneyInfo} sb={view.table.sb} bb={view.table.bb} />
+          ) : isTournament && view.tourneyInfo ? (
             <div className="cs-tourney-info">
               <div className="t-title">
                 {view.tourneyInfo.title} · {view.table.gameType || "NLH"}
