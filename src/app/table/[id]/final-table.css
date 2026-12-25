@@ -1,13 +1,17 @@
 /*
  * Final table of a multi-table tournament: Shark Club's own underwater room
- * with the blue felt (same table and angle as every other table), a gold light
- * round the felt and a gold title. It shows for everyone, whatever room and
- * felt they picked; their own choice comes back at the next table.
+ * (same table and angle as every other table) lit like a grand final: golden
+ * light from the surface, sharks gliding overhead, rising gold sparkles, a gold
+ * edge round the felt and a gold title. It shows for everyone, whatever room
+ * and felt they picked; their own choice comes back at the next table.
+ * Only transform and opacity are animated, so phones stay smooth.
  */
 html:root main.cs-room.cs-final {
-  --room-floor: #122226;
+  --room-floor: #050d1c;
   background:
-    linear-gradient(to bottom, rgba(0, 10, 30, 0.1), rgba(0, 8, 24, 0.42)),
+    radial-gradient(75% 26% at 50% 0%, rgba(255, 214, 120, 0.42), transparent 100%),
+    radial-gradient(95% 62% at 50% 46%, transparent 52%, rgba(1, 6, 26, 0.8) 100%),
+    linear-gradient(to bottom, rgba(14, 34, 170, 0.42), rgba(10, 20, 96, 0.34) 45%, rgba(2, 6, 22, 0.78)),
     url("/banners/room-reef-blue.jpg") center top / cover no-repeat,
     #000;
 }
@@ -22,6 +26,86 @@ html:root main.cs-room.cs-final::after {
   background: linear-gradient(to bottom, transparent, var(--room-floor));
 }
 
+.cs-final-scene,
+.cs-final-sparks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cs-final-scene {
+  z-index: 1;
+  height: 34%;
+  bottom: auto;
+  /* the light and the sharks stay in the water behind the table */
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+.cs-final-sun {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 130%;
+  aspect-ratio: 1.7;
+  transform: translate(-50%, -46%);
+  background: radial-gradient(closest-side, rgba(255, 246, 210, 0.95), rgba(255, 205, 96, 0.5) 34%, rgba(255, 170, 40, 0.16) 64%, transparent);
+  animation: csFinalGlow 5s ease-in-out infinite;
+}
+.cs-final-rays {
+  position: absolute;
+  left: 50%;
+  top: -14%;
+  width: 260%;
+  aspect-ratio: 1;
+  margin-left: -130%;
+  transform-origin: 50% 0;
+  background: conic-gradient(
+    from 118deg at 50% 0,
+    transparent 0deg, rgba(255, 226, 150, 0.5) 5deg, transparent 10deg,
+    transparent 16deg, rgba(255, 214, 120, 0.34) 20deg, transparent 27deg,
+    rgba(255, 236, 180, 0.6) 34deg, transparent 39deg,
+    transparent 46deg, rgba(255, 220, 130, 0.52) 53deg, transparent 58deg,
+    rgba(255, 238, 190, 0.66) 64deg, transparent 70deg,
+    transparent 78deg, rgba(255, 214, 120, 0.42) 85deg, transparent 91deg,
+    rgba(255, 230, 160, 0.5) 99deg, transparent 105deg,
+    transparent 111deg, rgba(255, 220, 130, 0.38) 117deg, transparent 124deg
+  );
+  mask-image: radial-gradient(38% 38% at 50% 0, #000, transparent);
+  -webkit-mask-image: radial-gradient(38% 38% at 50% 0, #000, transparent);
+  mix-blend-mode: screen;
+  animation: csFinalSway 13s ease-in-out infinite alternate;
+}
+.cs-final-rays.two {
+  opacity: 0.6;
+  animation-duration: 19s;
+  animation-direction: alternate-reverse;
+}
+
+.cs-final-shark {
+  position: absolute;
+  left: 0;
+  fill: #06254d;
+  filter: drop-shadow(0 0 5px rgba(255, 214, 120, 0.55));
+  will-change: transform;
+}
+.cs-final-shark .gill {
+  fill: none;
+  stroke: rgba(150, 200, 255, 0.35);
+  stroke-width: 2.5;
+}
+.cs-final-shark.near {
+  top: 34%;
+  width: 38%;
+  opacity: 0.92;
+  animation: csFinalSwimLeft 34s linear -12s infinite;
+}
+.cs-final-shark.far {
+  top: 50%;
+  width: 19%;
+  opacity: 0.6;
+  animation: csFinalSwimRight 46s linear -14s infinite;
+}
+
 /* the same box as the "center top / cover" picture (1186 × 2125) */
 .cs-final-ring {
   position: absolute;
@@ -34,42 +118,102 @@ html:root main.cs-room.cs-final::after {
   pointer-events: none;
   overflow: visible;
 }
-.cs-final-ring path {
+.cs-final-ring .glow,
+.cs-final-ring .line {
   fill: none;
-  stroke: #ffd77a;
-  stroke-width: 7;
-  filter: drop-shadow(0 0 10px #ffc23a) drop-shadow(0 0 26px rgba(255, 180, 40, 0.75));
+}
+.cs-final-ring .line {
+  stroke-width: 9;
+}
+.cs-final-ring .glow {
+  stroke: #ffcf5e;
+  stroke-width: 12;
+  filter: drop-shadow(0 0 14px #ffc23a) drop-shadow(0 0 38px rgba(255, 180, 40, 0.9));
   animation: csFinalGlow 3.6s ease-in-out infinite;
 }
-@keyframes csFinalGlow {
-  50% { opacity: 0.62; }
+
+.cs-final-sparks {
+  z-index: 3;
+}
+.cs-final-sparks i {
+  position: absolute;
+  bottom: 8%;
+  border-radius: 50%;
+  background: #ffe9a8;
+  box-shadow: 0 0 6px 2px rgba(255, 200, 80, 0.75);
+  opacity: 0;
+  animation: csFinalRise 12s linear infinite;
 }
 
 .cs-final-title {
   position: absolute;
   left: 50%;
-  top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+  top: calc(max(8px, env(safe-area-inset-top)) + 46px);
   transform: translateX(-50%);
   z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   pointer-events: none;
   white-space: nowrap;
+}
+.cs-final-title i {
+  width: clamp(22px, 9vw, 42px);
+  height: 2px;
+  background: linear-gradient(to right, transparent, #ffd76a);
+}
+.cs-final-title i:last-child {
+  transform: scaleX(-1);
 }
 .cs-final-title span {
   font-family: var(--font-logo), "Cinzel", Georgia, serif;
   font-weight: 900;
-  font-size: clamp(17px, 5.6vw, 25px);
+  font-size: clamp(22px, 7vw, 31px);
   line-height: 1.2;
-  letter-spacing: 0.1em;
-  background: linear-gradient(#fff3c4, #f6c74a 55%, #b98018);
+  letter-spacing: 0.08em;
+  background: linear-gradient(#fffbe6, #ffdf80 38%, #f0b429 60%, #a86c10);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 12px rgba(255, 196, 60, 0.6));
+  filter: drop-shadow(0 2px 1px rgba(40, 18, 0, 0.95)) drop-shadow(0 0 9px rgba(20, 10, 0, 0.75));
 }
 main.cs-room .cs-tourney-info b.gold {
   color: #ffd34d;
 }
 
+@keyframes csFinalGlow {
+  50% { opacity: 0.6; }
+}
+@keyframes csFinalSway {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+@keyframes csFinalSwimLeft {
+  from { transform: translateX(280%); }
+  to { transform: translateX(-115%); }
+}
+@keyframes csFinalSwimRight {
+  from { transform: translateX(-115%) scaleX(-1); }
+  to { transform: translateX(550%) scaleX(-1); }
+}
+@keyframes csFinalRise {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 0.95; }
+  70% { opacity: 0.7; }
+  100% { transform: translate3d(var(--drift), -82vh, 0); opacity: 0; }
+}
+
+/* phones set to "reduce motion": the same scene, standing still */
 @media (prefers-reduced-motion: reduce) {
-  .cs-final-ring path { animation: none; }
+  .cs-final-sun,
+  .cs-final-rays,
+  .cs-final-ring .glow {
+    animation: none;
+  }
+  .cs-final-sparks {
+    display: none;
+  }
+  .cs-final-shark {
+    animation-play-state: paused;
+  }
 }
