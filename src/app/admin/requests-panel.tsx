@@ -227,7 +227,7 @@ export function RequestsPanel() {
                 <span className="text-xs text-[var(--muted)]">{ago(r.created_at)}</span>
               </div>
               <p className="text-sm text-[var(--muted)]">
-                Asks for <b className="text-[var(--gold)]">{gbp(r.amount)}</b> · has {gbp(r.chip_balance ?? 0)}
+                Asks for <b className="text-[var(--gold)]">{gbp(r.amount)} chips</b> · has {gbp(r.chip_balance ?? 0)}
               </p>
               <div className="flex gap-2">
                 <input

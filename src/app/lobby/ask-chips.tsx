@@ -63,7 +63,7 @@ export function AskChips({ onAnswered }: { onAnswered?: () => void }) {
     return (
       <div className="-mt-3 mb-5 flex items-center justify-between gap-2 px-1 text-sm text-[var(--muted)]">
         <span>
-          You asked for <b className="text-[var(--gold)]">{gbp(req.amount)}</b> — waiting for the club.
+          You asked for <b className="text-[var(--gold)]">{gbp(req.amount)} chips</b> — waiting for the club.
         </span>
         <button className="btn btn-ghost !px-3 !py-1 !text-xs" disabled={busy} onClick={() => void cancel()}>
           Cancel
@@ -75,7 +75,7 @@ export function AskChips({ onAnswered }: { onAnswered?: () => void }) {
   return (
     <div className="-mt-3 mb-5 grid gap-2 px-1">
       {req?.status === "sent" ? (
-        <p className="text-sm text-[var(--gold)]">The club sent you {gbp(req.sent_amount ?? req.amount)}.</p>
+        <p className="text-sm text-[var(--gold)]">The club sent you {gbp(req.sent_amount ?? req.amount)} chips.</p>
       ) : req?.status === "declined" ? (
         <p className="text-sm text-[var(--muted)]">Your last chip request was declined.</p>
       ) : null}
