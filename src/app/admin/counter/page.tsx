@@ -106,10 +106,10 @@ export default function CounterPage() {
     const ids = [...picked];
     if (tab === "send") {
       const out = await call({ action: "send", ids, amount: Number(amount) });
-      if (out) setDone(`Sent ${gbp(Number(amount))} to ${out.sent} player${out.sent === 1 ? "" : "s"}.`);
+      if (out) setDone(`Sent ${gbp(Number(amount))} chips to ${out.sent} player${out.sent === 1 ? "" : "s"}.`);
     } else {
       const out = await call({ action: "claim", ids, amount: claimAll ? "all" : Number(amount) });
-      if (out) setDone(`Claimed back ${gbp(out.total)} from ${out.claimed} player${out.claimed === 1 ? "" : "s"}.`);
+      if (out) setDone(`Claimed back ${gbp(out.total)} chips from ${out.claimed} player${out.claimed === 1 ? "" : "s"}.`);
     }
     setPicked(new Set());
     setAmount("");
@@ -118,7 +118,7 @@ export default function CounterPage() {
   async function doTopUp() {
     const out = await call({ action: "topup", amount: Number(topUpAmt) });
     if (out) {
-      setDone(`Club balance is now ${gbp(out.balance)}.`);
+      setDone(`Club balance is now ${gbp(out.balance)} chips.`);
       setTopUpOpen(false);
       setTopUpAmt("");
     }

@@ -786,7 +786,7 @@ export default function TablePage() {
       preTicked(kind) || hand == null ? null : { hand: hand.handNo, kind, amount: toCall },
     );
   const PRE_ON: CSSProperties = { boxShadow: "0 0 0 3px #ffd34d", color: "#ffd34d" };
-  // cash tables: pounds; tournament tables: plain chip numbers
+  // cash tables can have pennies of a chip (0.50); tournament tables use whole chips
   const fmt = (n: number) => (view.table.format === "tournament" ? plainChips(n) : gbp(n));
   // Bounty Hunters: the bounty (club chips) on a player's head, shown above their picture
   const bountyFor = (memberId: string | null | undefined) =>
@@ -1291,7 +1291,7 @@ export default function TablePage() {
         <div className="cs-controls">
           {!isTournament && canSit ? (
             <div className="cs-buyin">
-              Buy-in £
+              Buy-in
               <input
                 type="text"
                 inputMode="numeric"

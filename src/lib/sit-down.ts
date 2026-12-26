@@ -29,7 +29,7 @@ export async function sitDown(tableId: string, memberId: string, seatNo: number,
   if (table.format === "tournament") throw new Error("Tournament seats are assigned at start");
   if (!Number.isInteger(seatNo) || seatNo < 0 || seatNo >= table.seats) throw new Error("Invalid seat");
   if (!(buyIn >= num(table.buyin_min) && buyIn <= num(table.buyin_max))) {
-    throw new Error(`Buy-in must be £${num(table.buyin_min)}–£${num(table.buyin_max)}`);
+    throw new Error(`Buy-in must be ${num(table.buyin_min)}–${num(table.buyin_max)} chips`);
   }
 
   await withTransaction(async (q) => {
