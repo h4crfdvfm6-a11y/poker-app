@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { adminLine } from "@/lib/chip-lines";
 import { gbp } from "@/lib/money";
 
 type ToolsData = {
@@ -97,7 +98,7 @@ export function ToolsPanel() {
       }
       setConfirmWord("");
       setNote(
-        `Done. ${json.keeper} has ${money(json.keeperBalance)} chips${
+        `Done. ${json.keeper} has ${money(json.keeperBalance)}${
           json.backFromTables ? ` (${money(json.backFromTables)} came back from tables)` : ""
         }. ${json.playersReset} other players set to 0 · ${json.tablesClosed} tables closed · ${json.tournamentsCancelled} tournaments cancelled · rake, jackpot and bot fund reset.`,
       );
@@ -334,7 +335,7 @@ export function ToolsPanel() {
                   </span>
                 </div>
                 {a.detail ? (
-                  <div className="break-words text-xs text-[var(--muted)]">{a.detail}</div>
+                  <div className="break-words text-xs text-[var(--muted)]">{adminLine(a.action, a.detail)}</div>
                 ) : null}
               </div>
             ))}

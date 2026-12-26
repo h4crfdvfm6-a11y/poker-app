@@ -41,7 +41,7 @@ body {
   /* Transparent so body::before/::after are not covered by an opaque fill */
   background: transparent;
   isolation: isolate;
-  font-family: var(--font-body), sans-serif;
+  font-family: "Shark Chip", var(--font-body), sans-serif;
 }
 
 /* Cardsharks-style depth: pantone wash + soft glow + light grid */
@@ -159,7 +159,7 @@ a {
 }
 
 .brand {
-  font-family: var(--font-display), sans-serif;
+  font-family: "Shark Chip", var(--font-display), sans-serif;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
