@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Fraunces, Manrope, Roboto_Condensed } from "next/font/google";
+import "./chip-sign.css";
 import "./globals.css";
 import "./standalone.css";
 import { FELT_INIT_SCRIPT } from "@/lib/felt";
