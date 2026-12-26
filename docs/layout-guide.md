@@ -67,7 +67,8 @@ Use these for every new screen. They come from `src/app/admin/hub.css`.
 - Today the icons are the phone's own emoji, so they look different on iPhone and Android.
 - Next step: one small set of our own line icons in gold, with one line thickness and rounded ends. Ideas: a shell for members, a chest for the counter, a tide line for data, a ship's wheel for settings.
 - Always keep the word beside the icon.
-- No bank notes, money bags or money signs. Chips have no value.
+- No bank notes, money bags or real money signs. Chips have no value.
+- Amounts of club chips use Shark Club's own chip sign, a fin rising from two waves, chosen by the owner on 26 December 2026. Tournament chips are plain numbers.
 
 ### Pictures
 
@@ -110,7 +111,7 @@ Use these for every new screen. They come from `src/app/admin/hub.css`.
 | Tournament table | Checked in code only | Nothing found | Look at it on a phone. PR #205 changes the final table |
 | Open Face table | Checked in code only | Nothing found | Look at it on a phone |
 
-The £ sign is on many screens today. PR #207 removes it, so it is not listed each time. That PR leaves the bank note icon 💷 and the money bags 💰 shown when a jackpot is won.
+The £ sign is on many screens today. The draft PR "Shark Club's own chip sign instead of the £" replaces it, and the bank note icon, so they are not listed each time. The money bags 💰 shown when a jackpot is won are still there.
 
 ### Live table: report only
 
