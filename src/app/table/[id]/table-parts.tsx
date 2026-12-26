@@ -161,6 +161,13 @@ export type TableView = {
     bountyPct?: number;
     bounties?: Record<string, number>;
     myBountiesWon?: number;
+    /** the last table of a multi-table tournament */
+    finalTable?: null | {
+      nextBlinds: { sb: number; bb: number } | null;
+      prizeLeft: number;
+      firstPrize: number;
+      nextPrize: { place: number; amount: number } | null;
+    };
   };
   /** cash tables: straddles the admin allows here, and what you've ticked */
   straddle?: null | {
