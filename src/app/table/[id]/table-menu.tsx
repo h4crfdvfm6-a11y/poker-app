@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Dispatch, SetStateAction } from "react";
 import { setSoundsMuted } from "@/lib/sounds";
 import { FeltPicker, RoomPicker } from "../../felt-choice";
+import { handLine } from "@/lib/chip-lines";
 import { gbp, plainChips } from "@/lib/money";
 import { AvatarPicker, DeckPicker, FacePicker } from "./looks-menu";
 import { PlayersSafety } from "./safety-menu";
@@ -452,7 +453,7 @@ export function TableMenu(props: TableMenuProps) {
             </Link>
             <div className="cs-log">
               {(hand?.log || ["Waiting for players…"]).map((line, i) => (
-                <div key={i}>{line}</div>
+                <div key={i}>{isTournament ? line : handLine(line)}</div>
               ))}
             </div>
           </>

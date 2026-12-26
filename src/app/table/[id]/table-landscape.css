@@ -237,7 +237,7 @@
   display: block;
   order: 3;
   white-space: nowrap;
-  font-family: var(--font-logo), "Cinzel", Georgia, serif;
+  font-family: "Shark Chip", var(--font-logo), "Cinzel", Georgia, serif;
   font-weight: 900;
   font-size: clamp(13px, 4.8cqw, 22px);
   line-height: 1.3em;
@@ -465,7 +465,7 @@
 .cs-room .cs-show-card {
   background: #fff;
   color: #111;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Shark Chip", Georgia, "Times New Roman", serif;
 }
 .cs-room .cs-show-card.red { color: #c8102e; }
 .cs-show-card.on { border-color: #ffd34d; box-shadow: 0 0 10px rgba(255, 211, 77, 0.8); }
