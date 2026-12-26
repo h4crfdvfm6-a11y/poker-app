@@ -925,7 +925,8 @@ export default function AdminPage() {
           >
             <h2 className="brand text-xl">Rake and jackpot share</h2>
             <p className="text-sm text-[var(--muted)]">
-              Rake taken from each pot on every cash table, and how much of that rake
+              Rake taken from each pot that sees a flop, on every cash table. A hand that
+              ends before the flop pays no rake. You also choose how much of that rake
               goes into the Bad Beat Jackpot (from pots of 10 big blinds or more, the
               ones that count for the jackpot). Applies to all cash tables from their
               next hand.
