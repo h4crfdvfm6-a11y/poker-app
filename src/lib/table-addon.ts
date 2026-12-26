@@ -1,3 +1,4 @@
+import { gbp } from "./money";
 import { sql, withTransaction } from "./db";
 import { num } from "./club";
 import { id } from "./ids";
@@ -39,7 +40,7 @@ export async function requestAddOn(
     throw new Error(
       `You already have the table maximum (${num(table.buyin_max)})`,
     );
-  if (amount > room) throw new Error(`You can add up to ${Math.floor(room)}`);
+  if (amount > room) throw new Error(`You can add up to ${gbp(Math.floor(room))}`);
   const [member] = await sql<{ chip_balance: string | number }>(
     `select chip_balance from members where id = $1`,
     [memberId],

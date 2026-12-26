@@ -37,7 +37,7 @@ html[data-deck="blue"] .cs-room .cs-card.back { background: #fff url("/_next/ima
   --ink: #111;
   color: var(--ink);
   background: #fff;
-  font-family: var(--font-card), "Roboto Condensed", "Arial Narrow", sans-serif;
+  font-family: "Shark Chip", var(--font-card), "Roboto Condensed", "Arial Narrow", sans-serif;
   overflow: hidden;
   border-radius: 7%;
 }
@@ -115,7 +115,7 @@ html[data-face="gold"] .cs-room .cs-card:not(.back) {
    .cs-sheet button prefix beats the menu's own button font and colour */
 .cs-sheet button.cs-face-tile {
   position: relative;
-  font-family: var(--font-card), "Roboto Condensed", "Arial Narrow", sans-serif;
+  font-family: "Shark Chip", var(--font-card), "Roboto Condensed", "Arial Narrow", sans-serif;
   font-weight: 700;
   line-height: 1;
   background: #fff;
