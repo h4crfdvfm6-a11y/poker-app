@@ -10,6 +10,7 @@ import { after } from "next/server";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { sql } from "@/lib/db";
+import { shownNotices } from "@/lib/notice-store";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
 import { latestBbjpHit } from "@/lib/bbjp-hits";
@@ -60,6 +61,7 @@ export async function GET() {
     canAdmin,
     club: {
       notice: await clubNotice(clubId),
+      notices: await shownNotices(clubId).catch(() => []),
       popup: await clubPopup(clubId).catch(() => ({ text: "", at: null })),
       level: (await clubLevel(clubId).catch(() => ({ level: 1 }))).level,
       players: await clubPlayerCount(clubId),
