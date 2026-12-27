@@ -15,6 +15,7 @@ import { ensureRebuySchema, offerTournamentRebuys } from "./tournament-rebuy";
 import { balanceTables, finishTournament, settleBusts, tablesOf, tourneyOf } from "./mtt";
 import { maxSeatsFor, isGameType, type GameType } from "./poker/variants";
 import { pickBotPersona } from "./poker/bots";
+import { shuffle } from "./poker/cards";
 
 const BLIND_LEVELS: Array<[number, number]> = [
   [10, 20],
@@ -214,11 +215,7 @@ export async function startTournament(tournamentId: string) {
     const perTable = Math.min(9, maxSeatsFor((isGameType(gameKey) ? gameKey : "NLH") as GameType));
     const tableCount = Math.ceil(entries.length / perTable);
     // shuffle the seating, then deal players round the tables so they are even
-    const order = [...entries];
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i], order[j]] = [order[j]!, order[i]!];
-    }
+    const order = shuffle(entries);
     const groups: Array<typeof entries> = Array.from({ length: tableCount }, () => []);
     order.forEach((e, i) => groups[i % tableCount]!.push(e));
     const kind = (tournament as { kind?: string }).kind || "mtt";
