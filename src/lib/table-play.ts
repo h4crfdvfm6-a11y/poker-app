@@ -62,6 +62,11 @@ import {
   maybeAdvanceTournamentBlinds,
   maybeFinishTournament,
 } from "./tournament";
+import {
+  markHumanActed,
+  noteFacedDecision,
+  sitOutIdleHumans,
+} from "./sit-out-idle";
 
 /** Pause after a hand before the next deal: see who won and show your cards. */
 export const SHOWDOWN_PAUSE_MS = 3000;
@@ -375,6 +380,7 @@ async function writeRuntime(
   },
 ): Promise<boolean> {
   const expected = patch.version - 1;
+  if (patch.state) noteFacedDecision(patch.state);
   const rows = await sql(
     `update table_runtime r
      set hand_no = coalesce($2, hand_no),
@@ -949,6 +955,16 @@ export async function getTableView(
     runtime = await readRuntime(tableId);
   }
 
+  // humans who never acted this hand sit out once it is settled; chips stay on the seat
+  if (
+    runtime.state &&
+    runtime.state.street === "showdown" &&
+    runtime.settled_hand_no === runtime.hand_no
+  ) {
+    await sitOutIdleHumans(tableId, runtime.state);
+    seats = await getSeats(tableId);
+  }
+
   // auto-start next hand after short showdown pause
   if (canAdvance && table.status === "open") {
     if (
@@ -1116,6 +1132,7 @@ async function maybeRunBots(
       : botDecisionMs(state as EngineState, actor.seat, key);
     if (current.idleMs < thinkMs) break;
     if (isOfcState(current.state)) {
+      noteFacedDecision(current.state);
       const decision = decideOfcBot(current.state, actor.seat);
       const next = applyOfcSet(
         current.state,
@@ -1138,6 +1155,7 @@ async function maybeRunBots(
       current = await readRuntime(tableId);
       continue;
     }
+    noteFacedDecision(current.state);
     const decision = decideBotAction(current.state as EngineState, actor.seat);
     const next = applyAction(
       current.state as EngineState,
@@ -1184,6 +1202,9 @@ async function beginNextHand(tableId: string) {
   if (table.format === "tournament" && (await isTournamentPaused(tableId))) return;
   if (table.format !== "tournament" && (await applyPendingAddOns(tableId))) {
     runtime = await readRuntime(tableId);
+  }
+  if (runtime.phase === "showdown" && runtime.state) {
+    await sitOutIdleHumans(tableId, runtime.state);
   }
   const seats = await getSeats(tableId);
   const occupied = seats.filter(
@@ -1645,6 +1666,7 @@ export async function playerOfcSet(
   placements: OfcPlacement[],
   discardIndex: number | number[] | null = null,
   expected?: { handNo: number; dealRound: number },
+  opts: { timedOut?: boolean } = {},
 ) {
   const runtime = await readRuntime(tableId);
   if (!runtime.state || !isOfcState(runtime.state)) {
@@ -1656,6 +1678,8 @@ export async function playerOfcSet(
   if (expected && (runtime.state.handNo !== expected.handNo || runtime.state.dealRound !== expected.dealRound)) {
     throw new Error("This OFC deal has ended");
   }
+  noteFacedDecision(runtime.state);
+  if (!opts.timedOut) markHumanActed(runtime.state, memberId);
   const next = applyOfcSet(runtime.state, seat.seat, placements, discardIndex);
   const wrote = await writeRuntime(tableId, {
     phase: next.street === "showdown" ? "showdown" : "hand",
@@ -1678,6 +1702,7 @@ export async function playerAction(
   memberId: string,
   type: ActionType,
   amount = 0,
+  opts: { timedOut?: boolean } = {},
 ) {
   const runtime = await readRuntime(tableId);
   if (!runtime.state) throw new Error("No hand in progress");
@@ -1695,6 +1720,8 @@ export async function playerAction(
     throw new Error("All-in or Fold: only fold or all-in");
   }
 
+  noteFacedDecision(runtime.state);
+  if (!opts.timedOut) markHumanActed(runtime.state, memberId);
   let next = applyAction(runtime.state, seat.seat, type, amount);
   stampHistory(next, Date.now());
   const table = await getTable(tableId, true);

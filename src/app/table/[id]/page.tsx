@@ -1314,6 +1314,20 @@ export default function TablePage() {
                 : "Hand in progress — you can sit when it ends."}
           </div>
         </div>
+      ) : meSittingOut && !me?.hole?.length && !busted ? (
+        <div className="cs-controls idle">
+          <div className="cs-actions">
+            <button
+              type="button"
+              className="cs-action call"
+              style={{ gridColumn: "1 / -1" }}
+              disabled={busy}
+              onClick={() => void setSitOut(false)}
+            >
+              I&apos;M BACK — DEAL ME IN
+            </button>
+          </div>
+        </div>
       ) : hand?.mode === "ofc" ? null : (
         <div className={`cs-controls ${canSize ? "" : "idle"}`}>
           <div className="cs-presets">
@@ -1391,18 +1405,6 @@ export default function TablePage() {
                 }}
               >
                 ADD CHIPS
-              </button>
-            </div>
-          ) : meSittingOut && !me?.hole?.length && !canShow ? (
-            <div className="cs-actions">
-              <button
-                type="button"
-                className="cs-action call"
-                style={{ gridColumn: "1 / -1" }}
-                disabled={busy}
-                onClick={() => void setSitOut(false)}
-              >
-                I&apos;M BACK — DEAL ME IN
               </button>
             </div>
           ) : canShow ? (
