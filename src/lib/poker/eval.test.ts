@@ -55,6 +55,49 @@ test("Short deck flush beats full house for ranking", () => {
   assert.equal(meetsBbjpTrigger(fh, "AAAKK"), true);
 });
 
+test("Short deck three of a kind beats a straight", () => {
+  const trips = evaluateFiveShortDeck([C("Ah"), C("Ad"), C("Ac"), C("Ks"), C("9d")]);
+  const straight = evaluateFiveShortDeck([C("Ts"), C("Jh"), C("Qd"), C("Kc"), C("Ah")]);
+  assert.equal(handName(trips), "Three of a Kind");
+  assert.equal(handName(straight), "Straight");
+  assert.ok(cmpScoreShortDeck(trips, straight) > 0);
+
+  const tripsBest = bestHand(
+    [C("Ah"), C("Ad")],
+    [C("Ac"), C("Ks"), C("9d"), C("8c"), C("7h")],
+    "SHORT_DECK",
+  );
+  const straightBest = bestHand(
+    [C("Ts"), C("Jh")],
+    [C("Qd"), C("Kc"), C("9h"), C("8s"), C("2d")],
+    "SHORT_DECK",
+  );
+  assert.equal(handName(tripsBest.score), "Three of a Kind");
+  assert.equal(handName(straightBest.score), "Straight");
+  assert.ok(cmpScoreShortDeck(tripsBest.score, straightBest.score) > 0);
+});
+
+test("NLH straight still beats three of a kind", () => {
+  const trips = evaluateFive([C("Ah"), C("Ad"), C("Ac"), C("Ks"), C("9d")]);
+  const straight = evaluateFive([C("Ts"), C("Jh"), C("Qd"), C("Kc"), C("Ah")]);
+  assert.equal(handName(trips), "Three of a Kind");
+  assert.equal(handName(straight), "Straight");
+  assert.ok(straight[0]! > trips[0]!);
+  const nlhTrips = bestHand(
+    [C("Ah"), C("Ad")],
+    [C("Ac"), C("Ks"), C("9d"), C("8c"), C("2h")],
+    "NLH",
+  );
+  const nlhStraight = bestHand(
+    [C("Ts"), C("Jh")],
+    [C("Qd"), C("Kc"), C("9h"), C("3s"), C("2d")],
+    "NLH",
+  );
+  assert.equal(handName(nlhTrips.score), "Three of a Kind");
+  assert.equal(handName(nlhStraight.score), "Straight");
+  assert.ok(nlhStraight.score[0]! > nlhTrips.score[0]!);
+});
+
 test("PLO hi-lo qualifies A2345", () => {
   const low = bestOmahaLow(
     [C("As"), C("2d"), C("Kh"), C("Qc")],
