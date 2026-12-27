@@ -208,7 +208,11 @@ export async function clubAdminStats(clubId: string) {
             coalesce(sum(case when e.member_id is not null then t.fee else 0 end), 0) as fee
      from tournaments t
      left join tournament_entries e on e.tournament_id = t.id
-     where t.club_id = $1 and t.status <> 'scheduled' and t.status <> 'cancelled'
+     where t.club_id = $1 and t.status <> 'scheduled'
+       -- one stopped by the club after it started still counts: its fees were kept
+       and (t.status <> 'cancelled' or exists (
+         select 1 from tournament_entries x
+         where x.tournament_id = t.id and x.busted_at is not null and x.finish_place is null))
      group by t.kind`,
     [clubId],
   );
