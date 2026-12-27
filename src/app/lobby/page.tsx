@@ -6,7 +6,7 @@ import { AskChips } from "./ask-chips";
 import { LoginOrJoin, SetupLogin, logOut } from "./login-box";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gameGroup, gameTag } from "@/lib/game-groups";
-import { gbp } from "@/lib/money";
+import { CHIP_SIGN, gbp } from "@/lib/money";
 import "../admin/hub.css";
 import "./club-home.css";
 
@@ -427,7 +427,7 @@ export default function LobbyPage() {
             .g3d {
               position: relative;
               display: inline-block;
-              font-family: "Times New Roman", Georgia, serif;
+              font-family: "Shark Chip", "Times New Roman", Georgia, serif;
               font-weight: 700;
               font-size: clamp(19px, 6.4vw, 32px);
               line-height: 1;
@@ -639,7 +639,7 @@ export default function LobbyPage() {
               <span className="i">👥</span>Members
             </Link>
             <Link href="/admin/counter">
-              <span className="i">💷</span>Counter
+              <span className="i">{CHIP_SIGN}</span>Counter
             </Link>
             <Link href="/admin/data">
               <span className="i">📊</span>Data

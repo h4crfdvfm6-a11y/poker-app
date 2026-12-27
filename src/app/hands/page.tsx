@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { handLine } from "@/lib/chip-lines";
 import { gbp } from "@/lib/money";
 import "../admin/hub.css";
 import "./hands.css";
@@ -154,7 +155,7 @@ export default function HandsPage() {
                 {s.name} {s.cards.length ? <Cards ids={s.cards} /> : null}
               </h3>
               {s.lines.map((line, j) => (
-                <p key={j}>{line}</p>
+                <p key={j}>{handLine(line)}</p>
               ))}
             </section>
           ))}

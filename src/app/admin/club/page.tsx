@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { gbp } from "@/lib/money";
+import { CHIP_SIGN, gbp } from "@/lib/money";
 import "../hub.css";
 
 type Stats = { games: number; hands: number; fee: number; jackpot: number; revenue: number };
@@ -151,7 +151,7 @@ export default function ClubAdminPage() {
               <span className="ico">👥</span>Members<span className="go">›</span>
             </Link>
             <Link href="/admin/counter">
-              <span className="ico">💷</span>Counter<span className="go">›</span>
+              <span className="ico">{CHIP_SIGN}</span>Counter<span className="go">›</span>
             </Link>
             <Link href="/admin/data">
               <span className="ico">📊</span>Game Data<span className="go">›</span>
