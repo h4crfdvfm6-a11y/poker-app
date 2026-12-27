@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 export type Card = { r: number; s: number }; // rank 2-14 (A=14), suit 0-3
 
 const RANKS = "23456789TJQKA";
@@ -31,10 +33,16 @@ export function shortDeck(): Card[] {
   return deck;
 }
 
-export function shuffle<T>(arr: T[], rnd: () => number = Math.random): T[] {
+/**
+ * Fisher-Yates shuffle. Production draws use `crypto.randomInt`, which returns
+ * a uniform integer in `[0, max)` with rejection of biased ranges. Pass `rnd`
+ * only in tests that need a deterministic sequence. There is no Math.random
+ * fallback: if the cryptographic draw throws, the shuffle fails.
+ */
+export function shuffle<T>(arr: T[], rnd?: () => number): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
+    const j = rnd ? Math.floor(rnd() * (i + 1)) : randomInt(i + 1);
     [a[i], a[j]] = [a[j]!, a[i]!];
   }
   return a;
