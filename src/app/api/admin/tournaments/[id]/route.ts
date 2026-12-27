@@ -28,7 +28,7 @@ export async function DELETE(
         out.finished ? "Stop tournament (it had just finished)" : "Stop running tournament",
         out.finished
           ? out.title
-          : `${out.title} · ${out.players} still in · ${out.toPlayers} back to players · ${out.toBotFund} to the bot fund`,
+          : `${out.title} · ${out.players} still in · ${out.toPlayers} back to players (fees ${out.feesBack}) · ${out.toBotFund} to the bot fund`,
         ctx.clubId,
       );
       return Response.json(out);
