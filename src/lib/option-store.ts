@@ -1,6 +1,8 @@
-import { sql, withTransaction } from "./db";
+import { writeAdminLog } from "./admin-audit";
+import { sql, withTransaction, type SqlFn } from "./db";
 import {
   checkOptions,
+  describeOptions,
   optionDefs,
   withDefaults,
   type OptionDef,
@@ -20,8 +22,6 @@ const PREFIX: Record<OptionKind, string> = {
   table: "table-options:",
   tournament: "tournament-options:",
 };
-
-type Query = typeof sql;
 
 export function optionsKey(kind: OptionKind, id: string) {
   if (!id) throw new Error("id required");
@@ -71,7 +71,8 @@ export async function readManyOptions(
 /**
  * Save options for a table or tournament of this club. Only the values sent are
  * changed. A cash table must be open, and a tournament must not have started
- * (players have paid to enter by then).
+ * (players have paid to enter by then). The line in the admin log is part of the
+ * same step: no line, no change. Pass `q` to make it part of a bigger step.
  */
 export async function saveOptions(
   kind: OptionKind,
@@ -79,11 +80,12 @@ export async function saveOptions(
   clubId: string,
   sent: unknown,
   defs: readonly OptionDef[] = optionDefs(kind),
+  tx?: SqlFn,
 ): Promise<OptionValues> {
   const changes = checkOptions(defs, sent);
   if (!Object.keys(changes).length) return changes;
   const key = optionsKey(kind, id);
-  await withTransaction(async (q) => {
+  const save = async (q: SqlFn) => {
     // the lock keeps two saves, or a save and a delete, from crossing over
     const [own] = await q(
       kind === "table"
@@ -105,18 +107,25 @@ export async function saveOptions(
        on conflict (key) do update set value = excluded.value`,
       [key, JSON.stringify({ ...parse(row?.value), ...changes })],
     );
-  });
+    await writeAdminLog(
+      q,
+      kind === "table" ? "Table options" : "Tournament options",
+      `${id} · ${describeOptions(defs, changes)}`,
+      clubId,
+    );
+  };
+  await (tx ? save(tx) : withTransaction(save));
   return changes;
 }
 
 /** Forget the options of one table or tournament. */
-export async function removeOptions(kind: OptionKind, id: string, q: Query = sql) {
+export async function removeOptions(kind: OptionKind, id: string, q: SqlFn = sql) {
   await q("delete from app_settings where key = $1", [optionsKey(kind, id)]);
 }
 
 /** Give a new table or tournament the same options as another one (repeating Sit & Go). */
-export async function copyOptions(kind: OptionKind, fromId: string, toId: string) {
-  await sql(
+export async function copyOptions(kind: OptionKind, fromId: string, toId: string, q: SqlFn = sql) {
+  await q(
     `insert into app_settings (key, value) select $2, value from app_settings where key = $1
      on conflict (key) do nothing`,
     [optionsKey(kind, fromId), optionsKey(kind, toId)],
