@@ -310,6 +310,7 @@ export default function LobbyPage() {
               <div className="ch-mylinks">
                 <Link href="/me">My Data</Link>
                 <Link href="/hands">Hand History</Link>
+                <Link href="/games">Game Data</Link>
                 <Link href="/leaderboard">Leaderboard</Link>
               </div>
             ) : null}
