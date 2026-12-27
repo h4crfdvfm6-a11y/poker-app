@@ -342,12 +342,12 @@
 
 /* club card: My Data and Hand History links */
 .ch-mylinks {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
   margin-top: 0.45rem;
 }
 .ch-mylinks a {
-  flex: 1;
   text-align: center;
   padding: 0.35rem 0.3rem;
   border: 1px solid var(--hub-line);
