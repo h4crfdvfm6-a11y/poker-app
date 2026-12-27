@@ -11,6 +11,6 @@ export async function GET(
     const playerId = await getPlayerId();
     return Response.json(await movedTableFor(id, playerId));
   } catch {
-    return Response.json({ tournament: false, running: false, movedTo: null, result: null });
+    return Response.json({ tournament: false, running: false, movedTo: null, result: null, stopped: null });
   }
 }
