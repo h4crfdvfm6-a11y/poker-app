@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { gbp } from "@/lib/money";
 
 type Result = { place: number; prize: number; players: number; title: string };
+type Stopped = { title: string; refund: number };
 
 function placeName(n: number) {
   const s = ["th", "st", "nd", "rd"];
@@ -37,7 +38,8 @@ const bar: CSSProperties = {
  * Tournaments: when the player is moved to another table (balancing or a
  * table breaking) say so and take them there; once they are out, show their
  * finishing place and prize along the bottom (where the betting buttons were),
- * with a way back to the lobby. Tables outside a tournament stop checking after
+ * with a way back to the lobby. If the club stops the tournament, say so and
+ * show what they got back. Tables outside a tournament stop checking after
  * the first answer.
  */
 export function TournamentMover() {
@@ -45,6 +47,7 @@ export function TournamentMover() {
   const tableId = params?.id;
   const [moving, setMoving] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [stopped, setStopped] = useState<Stopped | null>(null);
   useEffect(() => {
     if (!tableId || tableId === "demo") return;
     let stop = false;
@@ -57,6 +60,7 @@ export function TournamentMover() {
           running?: boolean;
           movedTo?: string | null;
           result?: Result | null;
+          stopped?: Stopped | null;
         };
         if (json.movedTo && json.movedTo !== tableId) {
           setMoving(true);
@@ -66,6 +70,10 @@ export function TournamentMover() {
         }
         if (json.result) {
           setResult(json.result);
+          return;
+        }
+        if (json.stopped) {
+          setStopped(json.stopped);
           return;
         }
         if (!json.tournament || !json.running) return;
@@ -87,6 +95,19 @@ export function TournamentMover() {
         <span>
           <b style={{ color: "#f0c86e" }}>Table change</b> · moving you to your new table…
         </span>
+      </div>
+    );
+  }
+  if (stopped) {
+    return (
+      <div style={bar} role="status">
+        <span>
+          <b style={{ color: "#f0c86e" }}>The club stopped this tournament</b>
+          {stopped.refund > 0 ? ` · you got back ${gbp(stopped.refund)}` : " · there was nothing to give back"}
+        </span>
+        <Link href="/lobby" className="btn btn-gold !py-1.5 !px-3 !text-sm" style={{ flexShrink: 0 }}>
+          Lobby
+        </Link>
       </div>
     );
   }
