@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { LADDER, handFromBalance, ladderIndex } from "./bbjp-ladder";
-import { sql, withTransaction } from "./db";
+import { sql, withTransaction, type SqlFn } from "./db";
 import { id } from "./ids";
 import {
   gameTypeLabel,
@@ -380,7 +380,10 @@ export async function createTable(input: {
   /** When false, this cash table is never filled with bots. Default true. */
   botsEnabled?: boolean;
   clubId?: string;
-}) {
+},
+  /** more settings to save in the same step: if this fails, no table is opened. Only use `q` in it. */
+  also?: (q: SqlFn, tableId: string) => Promise<void>,
+) {
   await ensureClubSeeded();
   if (input.rakePercent < 0 || input.rakePercent > 20) {
     throw new Error("Rake percent must be between 0 and 20");
@@ -405,35 +408,38 @@ export async function createTable(input: {
   const tableId = id("tbl");
   const title =
     input.title.trim() || `${gameTypeLabel(gameType)} ${input.sb}/${input.bb}`;
-  await sql(
-    `insert into cash_tables (
-      id, club_id, title, game_type, format, sb, bb, seats,
-      buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private,
-      squid_enabled, squid_target,
-      cucurucho_enabled, cucurucho_ante_bb, cucurucho_every_hands, bots_enabled, status
-    ) values ($1,$2,$3,$4,'ring',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'open')`,
-    [
-      tableId,
-      input.clubId ?? DEFAULT_CLUB_ID,
-      title,
-      gameType,
-      input.sb,
-      input.bb,
-      seats,
-      input.buyinMin,
-      input.buyinMax,
-      input.rakePercent,
-      input.rakeCapBb,
-      input.bbjpEnabled,
-      input.isPrivate,
-      false, // club v1: no Squid side pots
-      squidTarget,
-      false, // club v1: no Cucurucho
-      cucuruchoAnteBb,
-      cucuruchoEveryHands,
-      input.botsEnabled !== false,
-    ],
-  );
+  await withTransaction(async (q) => {
+    await q(
+      `insert into cash_tables (
+        id, club_id, title, game_type, format, sb, bb, seats,
+        buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private,
+        squid_enabled, squid_target,
+        cucurucho_enabled, cucurucho_ante_bb, cucurucho_every_hands, bots_enabled, status
+      ) values ($1,$2,$3,$4,'ring',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'open')`,
+      [
+        tableId,
+        input.clubId ?? DEFAULT_CLUB_ID,
+        title,
+        gameType,
+        input.sb,
+        input.bb,
+        seats,
+        input.buyinMin,
+        input.buyinMax,
+        input.rakePercent,
+        input.rakeCapBb,
+        input.bbjpEnabled,
+        input.isPrivate,
+        false, // club v1: no Squid side pots
+        squidTarget,
+        false, // club v1: no Cucurucho
+        cucuruchoAnteBb,
+        cucuruchoEveryHands,
+        input.botsEnabled !== false,
+      ],
+    );
+    await also?.(q, tableId);
+  });
   const [table] = await sql<CashTable>("select * from cash_tables where id = $1", [
     tableId,
   ]);
@@ -719,7 +725,10 @@ export async function createTournament(input: {
   rebuyUntilLevel?: number;
   clubId?: string;
   botsEnabled?: boolean;
-}) {
+},
+  /** more settings to save in the same step: if this fails, no tournament is created. Only use `q` in it. */
+  also?: (q: SqlFn, tournamentId: string) => Promise<void>,
+) {
   await ensureClubSeeded();
   await ensureRebuySchema();
   await sql(`alter table tournaments add column if not exists bots_enabled boolean not null default false`);
@@ -746,29 +755,32 @@ export async function createTournament(input: {
     input.title.trim() ||
     (kind === "spin" ? `Spin & Gold ${input.buyIn}` : "Club MTT");
   const tournamentId = id(kind === "spin" ? "spin" : "mtt");
-  await sql(
-    `insert into tournaments (
-      id, club_id, title, buy_in, fee, starting_stack, max_players, blind_minutes,
-      status, starts_at, kind, game_type, rebuy_until_level
-    ) values ($1,$2,$3,$4,$5,$6,$7,$8,'scheduled',$9,$10,$11,$12)`,
-    [
-      tournamentId,
-      clubId,
-      title,
-      input.buyIn,
-      input.fee,
-      startingStack,
-      maxPlayers,
-      blindMinutes,
-      input.startsAt || null,
-      kind,
-      input.gameType && isGameType(input.gameType) ? input.gameType : "NLH",
-      kind === "spin" ? 0 : input.rebuyUntilLevel ?? 0,
-    ],
-  );
-  if (input.botsEnabled) {
-    await sql("update tournaments set bots_enabled = true where id = $1", [tournamentId]);
-  }
+  await withTransaction(async (q) => {
+    await q(
+      `insert into tournaments (
+        id, club_id, title, buy_in, fee, starting_stack, max_players, blind_minutes,
+        status, starts_at, kind, game_type, rebuy_until_level
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,'scheduled',$9,$10,$11,$12)`,
+      [
+        tournamentId,
+        clubId,
+        title,
+        input.buyIn,
+        input.fee,
+        startingStack,
+        maxPlayers,
+        blindMinutes,
+        input.startsAt || null,
+        kind,
+        input.gameType && isGameType(input.gameType) ? input.gameType : "NLH",
+        kind === "spin" ? 0 : input.rebuyUntilLevel ?? 0,
+      ],
+    );
+    if (input.botsEnabled) {
+      await q("update tournaments set bots_enabled = true where id = $1", [tournamentId]);
+    }
+    await also?.(q, tournamentId);
+  });
   const rows = await listTournaments(clubId);
   return rows.find((t) => t.id === tournamentId)!;
 }
