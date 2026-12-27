@@ -205,10 +205,17 @@ export async function clubAdminStats(clubId: string) {
   }
   const tours = await sql<{ kind: string; games: string; fee: string }>(
     `select t.kind, count(distinct t.id) as games,
-            coalesce(sum(case when e.member_id is not null then t.fee else 0 end), 0) as fee
+            coalesce(sum(case when e.member_id is null then 0
+              -- still in when the club stopped it: the fee was given back
+              when t.status = 'cancelled' and e.finish_place is null and e.busted_at is not null then 0
+              else t.fee end), 0) as fee
      from tournaments t
      left join tournament_entries e on e.tournament_id = t.id
-     where t.club_id = $1 and t.status <> 'scheduled' and t.status <> 'cancelled'
+     where t.club_id = $1 and t.status <> 'scheduled'
+       -- one stopped by the club after it started still counts, with the fees that were kept
+       and (t.status <> 'cancelled' or exists (
+         select 1 from tournament_entries x
+         where x.tournament_id = t.id and x.busted_at is not null and x.finish_place is null))
      group by t.kind`,
     [clubId],
   );

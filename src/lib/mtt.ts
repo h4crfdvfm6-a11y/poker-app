@@ -192,6 +192,37 @@ async function creditBounty(q: Q, t: TournamentRow, memberId: string, isBot: boo
   );
 }
 
+export type BountyShare = {
+  memberId: string;
+  /** paid now, in club chips */
+  cash: number;
+  /** added to the winner's own bounty */
+  progressive: number;
+};
+
+/**
+ * Split one bounty in whole cents. Knockers are ordered by member id so the
+ * same winners always receive the same remainder pennies. Each share is then
+ * halved; an odd cent stays on the winner's bounty.
+ */
+export function splitBounty(bounty: number, knockerIds: string[]): BountyShare[] {
+  const ids = [...new Set(knockerIds.filter(Boolean))].sort();
+  const cents = Math.round(Number(bounty) * 100);
+  if (!ids.length || cents <= 0) return [];
+  const base = Math.floor(cents / ids.length);
+  let remainder = cents % ids.length;
+  return ids.map((memberId) => {
+    const share = base + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder -= 1;
+    const cashCents = Math.floor(share / 2);
+    return {
+      memberId,
+      cash: cashCents / 100,
+      progressive: (share - cashCents) / 100,
+    };
+  });
+}
+
 /**
  * Bounty Hunters (progressive knockout): whoever knocks a player out wins their
  * bounty — half paid straight away in club chips, half added to their own
@@ -244,19 +275,17 @@ async function payBounties(q: Q, t: TournamentRow, bustedIds: string[], stateJso
       t.prize_pool = num(t.prize_pool) + bounty;
       continue;
     }
-    const share = Math.floor((bounty / knockers.length) * 100) / 100;
-    for (const k of knockers) {
-      const cash = Math.floor((share / 2) * 100) / 100;
-      await creditBounty(q, t, k, bots.get(k) ?? false, cash);
+    for (const share of splitBounty(bounty, knockers)) {
+      await creditBounty(q, t, share.memberId, bots.get(share.memberId) ?? false, share.cash);
       await q(
         "update tournament_entries set bounty = bounty + $3 where tournament_id = $1 and member_id = $2",
-        [t.id, k, Math.round((share - cash) * 100) / 100],
+        [t.id, share.memberId, share.progressive],
       );
     }
   }
 }
 
-async function closeTable(q: Q, tableId: string) {
+export async function closeTable(q: Q, tableId: string) {
   await q("update cash_tables set status = 'closed' where id = $1", [tableId]);
   await q(
     `update table_seats set member_id = null, display_name = '', stack = 0, is_bot = false,
@@ -395,7 +424,7 @@ export async function tournamentResults(tournamentId: string) {
  * `tournament` is false for tables outside a tournament.
  */
 export async function movedTableFor(tableId: string, memberId: string | null) {
-  const none = { tournament: false, running: false, movedTo: null as string | null, result: null as TournamentResult | null };
+  const none = { tournament: false, running: false, movedTo: null as string | null, result: null as TournamentResult | null, stopped: null as TournamentStopped | null };
   const [t] = await sql<{ id: string; status: string; title: string }>(
     `select id, status, title from tournaments where id = ${tourneyOf("$1")}`,
     [tableId],
@@ -403,14 +432,19 @@ export async function movedTableFor(tableId: string, memberId: string | null) {
   if (!t) return none;
   const out = { ...none, tournament: true, running: t.status === "running" };
   if (!memberId) return out;
-  const [me] = await sql<{ finish_place: number | null; prize: string; players: number }>(
-    `select e.finish_place, e.prize,
+  const [me] = await sql<{ finish_place: number | null; prize: string; busted_at: string | null; players: number }>(
+    `select e.finish_place, e.prize, e.busted_at,
        (select count(*)::int from tournament_entries x where x.tournament_id = e.tournament_id) as players
      from tournament_entries e where e.tournament_id = $1 and e.member_id = $2`,
     [t.id, memberId],
   );
   if (me?.finish_place) {
     out.result = { place: Number(me.finish_place), prize: Number(me.prize) || 0, players: Number(me.players), title: t.title };
+    return out;
+  }
+  // stopped by the club: `prize` holds what this player got back (see tournament-stop.ts)
+  if (t.status === "cancelled" && me?.busted_at) {
+    out.stopped = { title: t.title, refund: Number(me.prize) || 0 };
     return out;
   }
   if (t.status !== "running") return out;
@@ -424,5 +458,8 @@ export async function movedTableFor(tableId: string, memberId: string | null) {
   out.movedTo = moved?.table_id ?? null;
   return out;
 }
+
+/** The tournament was stopped by the club while this player was still in: what they got back. */
+export type TournamentStopped = { title: string; refund: number };
 
 export type TournamentResult = { place: number; prize: number; players: number; title: string };

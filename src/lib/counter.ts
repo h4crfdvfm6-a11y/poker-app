@@ -1,3 +1,4 @@
+import { gbp } from "./money";
 import { sql, withTransaction } from "./db";
 import { id } from "./ids";
 
@@ -24,7 +25,7 @@ export type Trade = {
 function cleanAmount(amount: number) {
   const a = cents(Number(amount));
   if (!Number.isFinite(a) || a <= 0) throw new Error("Type an amount above 0");
-  if (a > COUNTER_MAX) throw new Error(`The most at once is ${COUNTER_MAX.toLocaleString("en-GB")}`);
+  if (a > COUNTER_MAX) throw new Error(`The most at once is ${gbp(COUNTER_MAX)}`);
   return a;
 }
 

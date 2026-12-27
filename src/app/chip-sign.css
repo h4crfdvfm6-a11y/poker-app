@@ -1,0 +1,12 @@
+/* The Shark Club chip sign: a shark fin rising from two waves. It is a font with one
+   letter in it (CHIP_SIGN in src/lib/money.ts), so it takes the size and colour of the
+   words around it. Kept inside this file so it is ready at once.
+   Every font-family in the app must start with "Shark Chip"; a test checks this.
+   To change the drawing, see scripts/make-chip-sign.py. */
+@font-face {
+  font-family: "Shark Chip";
+  font-weight: 100 900;
+  font-display: block;
+  unicode-range: U+EC01;
+  src: url("data:font/woff2;base64,d09GMgABAAAAAAI0AAoAAAAAA8wAAAHrAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANAqCaIJXATYCJAMICwYABCAFaQcrGwADQI7RJ8sTR9Q1zxBxefHw/OHv3Ptec9NaQOmYvhaFaRhP3KBFFuHE4j8wTq3JuMgGVWTJTQ5JmP+baQvkU7qGJhRaX1uDy+Yg6oU4bwCdwOmBnJ0Lm1q/24j49K5/VXIp2jSpQPaCLqUWfkN7ZaIhwSY+CAqY8ESiYFARHqgm0GpEj6jRsBmAYDztOtCH5JXoM8hdVXQ0AUCQAECQWoJH6GQ5GRCj2bdqub8/hIPBQCxGR0EkEoEoAIAoJSrJYLIc7AxkLQYHKYRDEYkkk5EQGKcIgFPDEExW35koei0C1IDJBAAhQPaCQAuGfqrrAb7ldbCV21HXXpElpjpSt8rladV8DQfhI68d/ddvw1tfK38byOyE9ZvTg/Ol9Z6z6G776beO+auPyXqn+sssH4gTZOv4zC8nMjwkwiDOsHd8v45nd8679D/XxNJc6EetLkWhwggtMCy9J6F/HreW7T6/bPbPb9GOapILobnD6Skp4Sax9GEpK7S3ctICBIKFJupFsrvi3yHKJ1zNdu16+6ONj9y2OkeRdaYrPpP32EuhIEIcf3l1ID3IlQRFtSjoFm9HvU8t2hVR24RBfbsqdZt9JrTIx+hzcku+1frQIlyOVGXyYazJkatEmEzZKhXkNlgBPDGOrOc5uSUA") format("woff2");
+}

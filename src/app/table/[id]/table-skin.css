@@ -14,7 +14,7 @@
   z-index: 50;
   overflow: hidden;
   color: #fff;
-  font-family: var(--font-body), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Shark Chip", var(--font-body), Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* original Shark Club table photo (portrait) */
   background:
     linear-gradient(to bottom, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.18)),
@@ -113,7 +113,7 @@
   top: 73%;
   transform: translate(-50%, -50%);
   white-space: nowrap;
-  font-family: var(--font-logo), "Cinzel", Georgia, serif;
+  font-family: "Shark Chip", var(--font-logo), "Cinzel", Georgia, serif;
   font-weight: 900;
   font-size: clamp(14px, 6cqw, 40px);
   letter-spacing: 0.12em;
@@ -214,7 +214,7 @@
   aspect-ratio: 5 / 7;
   border-radius: 8%;
   color: #111;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Shark Chip", Georgia, "Times New Roman", serif;
   background: linear-gradient(145deg, #fff 0%, #fdfcf9 58%, #efebe5 100%);
   border: 1px solid #d4cdc6;
   box-shadow: 0 4px 9px rgba(0, 0, 0, 0.5);

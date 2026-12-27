@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BrandMark } from "../brand-mark";
 import { LADDER, bbjpLadderBands, ladderName } from "@/lib/bbjp-ladder";
+import { CHIP_SIGN, chipWords } from "@/lib/money";
 import { TournamentsPanel } from "./tournaments-panel";
 import { ToolsPanel } from "./tools-panel";
 import { RequestsPanel } from "./requests-panel";
@@ -304,7 +305,7 @@ export default function AdminPage() {
   async function removePlayer(m: Member) {
     if (
       !window.confirm(
-        `Remove ${m.display_name} from the club? Their ${money(m.chip_balance)} chips are taken back.`,
+        `Remove ${m.display_name} from the club? Their ${chipWords(m.chip_balance)} are taken back.`,
       )
     ) {
       return;
@@ -457,7 +458,7 @@ export default function AdminPage() {
               />
             </div>
             <div>
-              <label className="label">Starting chips (£)</label>
+              <label className="label">Starting chips ({CHIP_SIGN})</label>
               <input
                 className="field"
                 type="number"
@@ -481,13 +482,13 @@ export default function AdminPage() {
               >
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.display_name} · {money(m.chip_balance)}
+                    {m.display_name} · {chipWords(m.chip_balance)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="label">Amount (£)</label>
+              <label className="label">Amount ({CHIP_SIGN})</label>
               <input
                 className="field"
                 type="number"
@@ -580,7 +581,7 @@ export default function AdminPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">SB (£)</label>
+                <label className="label">SB ({CHIP_SIGN})</label>
                 <input
                   className="field"
                   type="number"
@@ -591,7 +592,7 @@ export default function AdminPage() {
                 />
               </div>
               <div>
-                <label className="label">BB (£)</label>
+                <label className="label">BB ({CHIP_SIGN})</label>
                 <input
                   className="field"
                   type="number"
@@ -630,7 +631,7 @@ export default function AdminPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Min buy-in (£)</label>
+                <label className="label">Min buy-in ({CHIP_SIGN})</label>
                 <input
                   className="field"
                   type="number"
@@ -641,7 +642,7 @@ export default function AdminPage() {
                 />
               </div>
               <div>
-                <label className="label">Max buy-in (£)</label>
+                <label className="label">Max buy-in ({CHIP_SIGN})</label>
                 <input
                   className="field"
                   type="number"
@@ -976,7 +977,7 @@ export default function AdminPage() {
                   const cap = (Number(rakeForm.cap) || 0) * 50;
                   const rake = Math.min(cap, Math.floor(1000 * pct) / 100);
                   const jp = Math.floor(rake * (Number(rakeForm.share) || 0)) / 100;
-                  return `Example at £25/£50, pot £1,000: rake ${money(rake)} → ${money(jp)} to the jackpot, ${money(rake - jp)} to the club.`;
+                  return `Example at ${money(25)}/${money(50)}, pot ${money(1000)}: rake ${money(rake)} → ${money(jp)} to the jackpot, ${money(rake - jp)} to the club.`;
                 })()}
               </p>
             ) : null}
@@ -994,7 +995,7 @@ export default function AdminPage() {
           >
             <h2 className="brand text-xl">Top up BBJP</h2>
             <p className="text-sm text-[var(--muted)]">
-              Minimum £100. Top-ups add to the pool only; they don&apos;t
+              Minimum {money(100)}. Top-ups add to the pool only; they don&apos;t
               move the ladder. After a jackpot win the ladder resets to AAAKK.
             </p>
             <input

@@ -13,7 +13,7 @@
   min-height: 100dvh;
   background: var(--hub-bg);
   color: var(--hub-text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: "Shark Chip", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   max-width: 32rem;
   margin: 0 auto;
   padding-bottom: 2rem;

@@ -264,16 +264,18 @@ function postflopStrength(state: EngineState, hole: Card[]): { made: number; dra
       made = 0.7;
       break;
     case 3:
-      made = 0.8;
+      // Short Deck: three of a kind beats a straight.
+      made = state.gameType === "SHORT_DECK" ? 0.85 : 0.8;
       break;
     case 4:
-      made = 0.85;
+      made = state.gameType === "SHORT_DECK" ? 0.8 : 0.85;
       break;
     case 5:
-      made = 0.88;
+      // Short Deck: a flush beats a full house.
+      made = state.gameType === "SHORT_DECK" ? 0.94 : 0.88;
       break;
     case 6:
-      made = 0.94;
+      made = state.gameType === "SHORT_DECK" ? 0.88 : 0.94;
       break;
     default:
       made = 0.99;

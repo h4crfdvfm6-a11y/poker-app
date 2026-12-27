@@ -370,6 +370,10 @@ export function setDefaultBbjpRakeShare(pct: number | undefined) {
 }
 
 function takeFees(state: EngineState, pot: number) {
+  // No flop, no drop: a hand that ends before the flop pays no rake and no jackpot fee.
+  if (state.board.length === 0) {
+    return { net: pot, rake: 0, bbjpFee: 0 };
+  }
   let remaining = pot;
   const cap = state.rakeCapBb * state.bb;
   if (state.bbjpRakeShare != null) {
@@ -402,25 +406,51 @@ function takeFees(state: EngineState, pot: number) {
   return { net: Math.max(0, remaining), rake, bbjpFee };
 }
 
+/** Seat numbers clockwise, starting with the first seat left of the button. */
+function seatsLeftOfButton(state: EngineState): number[] {
+  const ordered = [...state.seats].sort((a, b) => a.seat - b.seat).map((s) => s.seat);
+  if (!ordered.length) return [];
+  const at = ordered.findIndex((s) => s === state.button);
+  const start = at >= 0 ? (at + 1) % ordered.length : 0;
+  const out: number[] = [];
+  for (let i = 0; i < ordered.length; i++) {
+    out.push(ordered[(start + i) % ordered.length]!);
+  }
+  return out;
+}
+
+function orderWinnersLeftOfButton(
+  state: EngineState,
+  potWinners: Array<{ seat: EngineSeat; score: HandScore; label: string }>,
+) {
+  const rank = new Map(seatsLeftOfButton(state).map((seat, i) => [seat, i]));
+  return [...potWinners].sort(
+    (a, b) => (rank.get(a.seat.seat) ?? 99) - (rank.get(b.seat.seat) ?? 99),
+  );
+}
+
 function payWinners(
+  state: EngineState,
   potWinners: Array<{ seat: EngineSeat; score: HandScore; label: string }>,
   net: number,
   winnersOut: HandResult["winners"],
 ) {
   if (!potWinners.length || net <= 0) return;
-  const share = Math.floor((net / potWinners.length) * 100) / 100;
-  let paid = 0;
-  potWinners.forEach((w, i) => {
-    const amount =
-      i === potWinners.length - 1 ? Math.round((net - paid) * 100) / 100 : share;
-    paid += amount;
-    w.seat.stack += amount;
+  const ordered = orderWinnersLeftOfButton(state, potWinners);
+  const netCents = Math.round(net * 100);
+  const share = Math.floor(netCents / ordered.length);
+  let extra = netCents - share * ordered.length;
+  for (const w of ordered) {
+    const centsWon = share + (extra > 0 ? 1 : 0);
+    if (extra > 0) extra -= 1;
+    const amount = centsWon / 100;
+    w.seat.stack = cents(w.seat.stack + amount);
     winnersOut.push({
       seat: w.seat.seat,
       amount,
       hand: w.label,
     });
-  });
+  }
 }
 
 function showdown(state: EngineState) {
@@ -481,6 +511,7 @@ function showdown(state: EngineState) {
         const half = Math.floor((net / 2) * 100) / 100;
         const highHalf = net - half;
         payWinners(
+          state,
           highWinners.map((w) => ({
             seat: w.seat,
             score: w.score,
@@ -490,6 +521,7 @@ function showdown(state: EngineState) {
           winnersOut,
         );
         payWinners(
+          state,
           lowWinners.map((w) => ({
             seat: w.seat,
             score: w.lowScore!,
@@ -500,6 +532,7 @@ function showdown(state: EngineState) {
         );
       } else {
         payWinners(
+          state,
           highWinners.map((w) => ({
             seat: w.seat,
             score: w.score,
@@ -511,6 +544,7 @@ function showdown(state: EngineState) {
       }
     } else {
       payWinners(
+        state,
         highWinners.map((w) => ({
           seat: w.seat,
           score: w.score,
