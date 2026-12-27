@@ -31,6 +31,7 @@ export async function cashRates(memberId: string, days: number): Promise<CashRat
 
 /**
  * ITM and ROI for tournaments you have finished in the last `days` days (0 = all time).
+ * The day that counts is the day you finished (busted_at, also set for the winner), not the day you registered.
  * Staked = buy-in + fee for each entry, plus each rebuy. Returned = prize + bounties won.
  */
 export async function tournamentRates(memberId: string, days: number): Promise<TournamentRates> {
@@ -53,7 +54,7 @@ export async function tournamentRates(memberId: string, days: number): Promise<T
        where r.tournament_id = e.tournament_id and r.member_id = e.member_id
      ) rb on true
      where e.member_id = $1
-       and ($2::timestamptz is null or e.registered_at >= $2::timestamptz)`,
+       and ($2::timestamptz is null or e.busted_at >= $2::timestamptz)`,
     [memberId, since],
   );
   const finished = Number(row?.finished ?? 0);
