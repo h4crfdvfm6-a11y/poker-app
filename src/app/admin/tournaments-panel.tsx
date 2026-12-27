@@ -168,8 +168,9 @@ export function TournamentsPanel() {
   async function stop(t: Tournament) {
     const ok = window.confirm(
       `Stop "${t.title}" now? It is being played and can't be started again.\n\n` +
-        "Prizes and bounties already paid stay paid. Players still in get their buy-in back from what is left, " +
-        "and anything over is shared equally. Fees are not given back.",
+        "Prizes and bounties already paid stay paid. Players still in get their buy-in and fee back. " +
+        "Money from players already out is shared between them: half equally, half by chips. " +
+        "Once the prize places are reached, each gets the smallest prize left and the rest goes by chips.",
     );
     if (!ok) return;
     setError("");
