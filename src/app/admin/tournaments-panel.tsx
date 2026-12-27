@@ -165,6 +165,23 @@ export function TournamentsPanel() {
     await load();
   }
 
+  async function stop(t: Tournament) {
+    const ok = window.confirm(
+      `Stop "${t.title}" now? It is being played and can't be started again.\n\n` +
+        "Prizes and bounties already paid stay paid. Players still in get their buy-in back from what is left, " +
+        "and anything over is shared equally. Fees are not given back.",
+    );
+    if (!ok) return;
+    setError("");
+    setBusy(true);
+    const res = await fetch(`/api/admin/tournaments/${t.id}?running=1`, { method: "DELETE" });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) setError(json.error || "Something went wrong");
+    else if (json.finished) setError("It had already come down to one player, so it finished and paid the winner.");
+    await load();
+  }
+
   async function act(t: Tournament, what: "start" | "cancel") {
     if (what === "cancel" && !window.confirm(`Cancel "${t.title}"? Everyone registered gets their chips back.`)) {
       return;
@@ -383,6 +400,11 @@ export function TournamentsPanel() {
                       onClick={() => void act(t, "cancel")}
                     >
                       Cancel &amp; refund
+                    </button>
+                  ) : null}
+                  {t.status === "running" ? (
+                    <button className="btn btn-ghost !py-2 !text-sm" disabled={busy} onClick={() => void stop(t)}>
+                      Stop &amp; refund
                     </button>
                   ) : null}
                   {t.status === "running" && t.table_id ? (
