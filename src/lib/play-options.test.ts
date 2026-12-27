@@ -129,7 +129,7 @@ void test("saving, reading, copying and deleting options", { timeout: 120_000 },
   const sng = await club.createTournament({ title: "Opt SNG", buyIn: 0, fee: 0, startingStack: 1500, maxPlayers: 2, blindMinutes: 5 });
   await store.saveOptions("tournament", sng.id, mine, { ante: 4 }, DEFS);
   assert.equal((await store.readOptions("table", sng.id, DEFS)).ante, 0, "tables and tournaments are kept apart");
-  await sql("update tournaments set repeats = true, status = 'running' where id = $1", [sng.id]);
+  await sql("update tournaments set repeats = true, status = 'running', table_id = $2 where id = $1", [sng.id, b.id]);
   await assert.rejects(store.saveOptions("tournament", sng.id, mine, { ante: 1 }, DEFS), /before a tournament/);
   const nextId = await openNextRepeat(sng.id);
   assert.ok(nextId);
