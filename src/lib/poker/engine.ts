@@ -59,7 +59,45 @@ export type HandResult = {
   };
 };
 
+/** What happened, in order, for hand history. Contains no hole cards. */
+export type HistoryKind = "blind" | "ante" | "fold" | "check" | "call" | "bet" | "raise" | "refund";
+
+export type HistoryEvent = {
+  /** position in the hand, 0-based; never reset, never skipped */
+  n: number;
+  street: Street;
+  seat: number;
+  memberId: string;
+  kind: HistoryKind;
+  /** chips this action put into the pot */
+  amount: number;
+  /** the seat is all-in after this action */
+  allIn: boolean;
+  /** everything this seat has put in this hand, after this action */
+  contributed: number;
+  /** total of everyone's contributions this hand (the main pot), after this action */
+  pot: number;
+  /** Squid chips collected this hand. Kept apart from the main pot. */
+  squidPot: number;
+  /**
+   * Whether betting is still open after this action. False after a short all-in that
+   * did not reopen. Absent on older saved hands (treated as open).
+   */
+  bettingOpen?: boolean;
+  /**
+   * When the action happened (ms). Set by the table code after each action, never by the
+   * engine, so engine results stay the same for the same cards and actions.
+   */
+  at?: number;
+};
+
+export type StartStack = { seat: number; memberId: string; stack: number };
+
 export type EngineState = {
+  /** Full action sequence for hand history. Optional so hands saved before it existed still load. */
+  history?: HistoryEvent[];
+  /** Stacks at the start of the hand, before blinds and antes. */
+  startStacks?: StartStack[];
   handNo: number;
   street: Street;
   deck: Card[];
@@ -155,6 +193,7 @@ function returnUncalled(state: EngineState) {
     seat.stack = Math.round((seat.stack + back) * 100) / 100;
     if (seat.bet > matched) seat.bet = matched;
     if (seat.stack > 0) seat.allIn = false;
+    recordEvent(state, seat, "refund", back);
   }
 }
 
@@ -614,6 +653,8 @@ export function startHand(
     cucurucho: cucuruchoAnte > 0,
     squidCollected: 0,
     squidPaidOut: 0,
+    history: [],
+    startStacks: seats.map((s) => ({ seat: s.seat, memberId: s.memberId, stack: s.stack })),
   };
 
   const active = seats.filter((s) => !s.sittingOut && s.stack > 0);
@@ -636,6 +677,7 @@ export function startHand(
   if (state.cucurucho) {
     for (const s of active) {
       takeFromStack(s, cucuruchoAnte);
+      recordEvent(state, s, "ante", s.bet);
     }
     collectBets(state);
     state.street = "flop";
@@ -660,6 +702,7 @@ export function startHand(
     const ante = opts.bb;
     for (const s of active) {
       takeFromStack(s, ante);
+      recordEvent(state, s, "ante", s.bet);
     }
     collectBets(state);
     state.street = "flop";
@@ -695,7 +738,9 @@ export function startHand(
   const sbPlayer = state.seats.find((s) => s.seat === sbSeat)!;
   const bbPlayer = state.seats.find((s) => s.seat === bbSeat)!;
   takeFromStack(sbPlayer, opts.sb);
+  recordEvent(state, sbPlayer, "blind", sbPlayer.bet, state.street, { bettingOpen: true });
   takeFromStack(bbPlayer, opts.bb);
+  recordEvent(state, bbPlayer, "blind", bbPlayer.bet, state.street, { bettingOpen: true });
   state.currentBet = Math.max(sbPlayer.bet, bbPlayer.bet);
   state.minRaise = opts.bb;
 
@@ -731,6 +776,9 @@ function takeSquidAnte(state: EngineState, ante: number) {
       s.allIn = true;
     }
     collected += pay;
+    // Squid chips sit outside the main pot. Each payment shows the running squid total.
+    state.squidCollected = collected;
+    recordEvent(state, s, "ante", pay);
   }
   state.squidCollected = collected;
   if (collected > 0) {
@@ -750,7 +798,125 @@ export function potLimitMaxTo(state: EngineState, seatNo: number): number {
 
 export type ActionType = "fold" | "check" | "call" | "bet" | "raise" | "allin";
 
+/**
+ * Fold a seat even when it is not that seat's turn. Used when a player leaves
+ * during a hand: their chips already in the pot stay there, and the hand ends
+ * if only one player is left.
+ */
+export function foldSeatNow(state: EngineState, seatNo: number): EngineState {
+  if (state.street === "waiting" || state.street === "showdown") return state;
+  const seat = state.seats.find((s) => s.seat === seatNo);
+  // An all-in player has no decision left, so leaving does not fold their hand.
+  if (!seat || seat.folded || seat.allIn || seat.sittingOut || !seat.hole.length) return state;
+  const wasTurn = state.toAct === seatNo;
+  const streetBefore = state.street;
+  seat.folded = true;
+  pushLog(state, `${seat.name} folds`);
+  if (!state.acted.includes(seatNo)) state.acted.push(seatNo);
+  recordEvent(state, seat, "fold", 0, streetBefore, { bettingOpen: state.bettingOpen });
+
+  if (onlyOneContender(state)) {
+    finishUncontested(state);
+    return state;
+  }
+  if (everyoneMatched(state) || !state.seats.some(canAct)) {
+    advanceStreet(state);
+    return state;
+  }
+  if (wasTurn) state.toAct = nextSeat(state, seatNo, canAct);
+  return state;
+}
+
+/** Records one betting action in state.history, then leaves the betting rules to applyActionCore. */
 export function applyAction(
+  state: EngineState,
+  seatNo: number,
+  type: ActionType,
+  amount = 0,
+): EngineState {
+  const before = state.seats.find((s) => s.seat === seatNo);
+  const contributedBefore = before?.contributed ?? 0;
+  const foldedBefore = before?.folded ?? false;
+  const streetBefore = state.street;
+  const currentBefore = state.currentBet;
+  const potBefore = cents(state.seats.reduce((a, s) => a + s.contributed, 0));
+  const openBefore = state.bettingOpen;
+  const historyBefore = state.history?.length ?? 0;
+  const result = applyActionCore(state, seatNo, type, amount);
+  const seat = result.seats.find((s) => s.seat === seatNo);
+  if (!seat) return result;
+  const delta = cents(seat.contributed - contributedBefore);
+  let kind: HistoryKind;
+  if (seat.folded && !foldedBefore) kind = "fold";
+  else if (delta <= 0) kind = "check";
+  else if (currentBefore <= 0) kind = "bet";
+  else if (result.currentBet > currentBefore) kind = "raise";
+  else kind = "call";
+  // Refunds are written while the action settles the hand, so pull them out, record the
+  // action first, then add the refunds. The log then reads: fold, then the chips returned.
+  // The fold keeps the pot as it was before the refund.
+  const all = result.history ?? [];
+  const added = all.slice(historyBefore);
+  const refunds = added.filter((e) => e.kind === "refund");
+  if (refunds.length) result.history = [...all.slice(0, historyBefore), ...added.filter((e) => e.kind !== "refund")];
+  // collectBets resets bettingOpen to true when the hand ends; keep the street's value.
+  const openAfter =
+    kind === "bet" || kind === "raise"
+      ? result.street === streetBefore
+        ? result.bettingOpen
+        : openBefore
+      : openBefore;
+  const potAfterAction = refunds.length ? cents(potBefore + Math.max(0, delta)) : undefined;
+  recordEvent(result, seat, kind, delta, streetBefore, {
+    pot: potAfterAction,
+    bettingOpen: openAfter,
+  });
+  if (refunds.length) {
+    for (const r of refunds) result.history!.push(r);
+    result.history!.forEach((e, i) => {
+      e.n = i;
+    });
+  }
+  return result;
+}
+
+/** Records a blind or straddle that was posted outside startHand (see straddle.ts). */
+export function recordPost(state: EngineState, seat: EngineSeat, kind: "blind" | "ante") {
+  recordEvent(state, seat, kind, seat.bet, state.street, { bettingOpen: state.bettingOpen });
+}
+
+function recordEvent(
+  state: EngineState,
+  seat: EngineSeat,
+  kind: HistoryKind,
+  amount: number,
+  street: Street = state.street,
+  extra: { pot?: number; bettingOpen?: boolean } = {},
+) {
+  if (!state.history) state.history = [];
+  state.history.push({
+    n: state.history.length,
+    street,
+    seat: seat.seat,
+    memberId: seat.memberId,
+    kind,
+    amount: cents(amount),
+    allIn: seat.allIn,
+    contributed: seat.contributed,
+    pot: extra.pot ?? cents(state.seats.reduce((a, s) => a + s.contributed, 0)),
+    squidPot: cents(state.squidCollected || 0),
+    ...(extra.bettingOpen != null ? { bettingOpen: extra.bettingOpen } : {}),
+  });
+}
+
+/** Table code calls this after each action with the time it happened; only unstamped events are touched. */
+export function stampHistory(state: EngineState, at: number) {
+  for (const e of state.history ?? []) {
+    if (e.at == null) e.at = at;
+  }
+}
+
+function applyActionCore(
   state: EngineState,
   seatNo: number,
   type: ActionType,

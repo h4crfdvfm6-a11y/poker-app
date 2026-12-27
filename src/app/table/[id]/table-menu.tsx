@@ -307,13 +307,7 @@ export function TableMenu(props: TableMenuProps) {
                     setMenuOpen(false);
                   }}
                 >
-                  {isTournament
-                    ? canLeave
-                      ? "Forfeit tournament"
-                      : "Forfeit after hand"
-                    : canLeave
-                      ? "Leave table"
-                      : "Leave after hand"}
+                  {isTournament ? "Forfeit tournament" : "Leave table"}
                 </button>
               ) : null}
             </div>

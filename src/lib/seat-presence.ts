@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { getTableView, leaveTable } from "./table-play";
+import { foldLeavingPlayer, getTableView, leaveTable } from "./table-play";
 
 /**
  * Players leave cash tables when they go back to the lobby (or sit somewhere
@@ -46,13 +46,14 @@ export function ensurePresenceSchema() {
     // only alter when something is missing: ALTER TABLE locks the whole table
     const [have] = await sql<{ n: string | number }>(
       `select count(*) as n from information_schema.columns
-       where table_name = 'table_seats' and column_name in ('last_seen_at', 'leave_requested')`,
+       where table_name = 'table_seats' and column_name in ('last_seen_at', 'leave_requested', 'sat_out_at')`,
     );
-    if (Number(have?.n ?? 0) >= 2) return;
+    if (Number(have?.n ?? 0) >= 3) return;
     await sql(`alter table table_seats add column if not exists last_seen_at timestamptz`);
     await sql(
       `alter table table_seats add column if not exists leave_requested boolean not null default false`,
     );
+    await sql(`alter table table_seats add column if not exists sat_out_at timestamptz`);
   })().catch((error) => {
     ready = null;
     throw error;
@@ -63,8 +64,9 @@ export function ensurePresenceSchema() {
 /** The player is looking at this table right now. */
 export async function markSeen(tableId: string, memberId: string) {
   await ensurePresenceSchema();
+  // A leave stays requested even if the player is still looking at the table.
   await sql(
-    `update table_seats set last_seen_at = now(), leave_requested = false
+    `update table_seats set last_seen_at = now()
      where table_id = $1 and member_id = $2`,
     [tableId, memberId],
   );
@@ -121,7 +123,10 @@ async function tryLeave(tableId: string, memberId: string) {
   }
 }
 
-/** Leave now: between hands straight away, mid-hand once that hand is played out. */
+/**
+ * Leave now. Between hands the seat is emptied straight away.
+ * During a hand the player is folded, then taken off as soon as that hand ends.
+ */
 export async function requestLeave(tableId: string, memberId: string) {
   await ensurePresenceSchema();
   const now = await tryLeave(tableId, memberId);
@@ -130,11 +135,19 @@ export async function requestLeave(tableId: string, memberId: string) {
     `update table_seats set leave_requested = true where table_id = $1 and member_id = $2`,
     [tableId, memberId],
   );
-  if (await playOutHand(tableId)) {
-    const after = await tryLeave(tableId, memberId);
-    if (after) return after;
-  }
+  await foldLeavingPlayer(tableId, memberId).catch(() => undefined);
+  const foldedOut = await tryLeave(tableId, memberId);
+  if (foldedOut) return foldedOut;
+  // The hand is still going. The lobby finishes the cash-out when it ends,
+  // so Leave does not wait here for everyone else to act.
   return "after-hand" as const;
+}
+
+/** Finish a leave that is waiting for the current hand, without blocking the player. */
+export async function finishLeave(tableId: string, memberId: string) {
+  await foldLeavingPlayer(tableId, memberId).catch(() => undefined);
+  if (await tryLeave(tableId, memberId)) return;
+  if (await playOutHand(tableId, 60_000)) await tryLeave(tableId, memberId);
 }
 
 /** Cash tables (not tournaments) this player is sitting at. */
@@ -153,8 +166,11 @@ export async function leaveAllTables(memberId: string, exceptTableId?: string) {
   for (const r of await seatedTables(memberId)) {
     if (r.table_id === exceptTableId) continue;
     await requestLeave(r.table_id, memberId).catch(() => undefined);
+    await finishLeave(r.table_id, memberId).catch(() => undefined);
   }
 }
+
+const finishing = new Set<string>();
 
 /**
  * Back in the lobby without waiting: leave every table that is between hands
@@ -171,15 +187,23 @@ export async function leaveAllTablesQuick(
   for (const r of await seatedTables(memberId)) {
     if (await tryLeave(r.table_id, memberId)) continue;
     pending++;
-    // only the first lobby visit starts the background play-out for a table
-    const marked = await sql(
+    await sql(
       `update table_seats set leave_requested = true
-       where table_id = $1 and member_id = $2 and not leave_requested returning seat_no`,
+       where table_id = $1 and member_id = $2`,
       [r.table_id, memberId],
     );
-    if (!marked.length) continue;
+    // Leave may already be marked from the table button. Still finish the hand,
+    // otherwise a bots-only table freezes and the chips never come back.
+    if (finishing.has(r.table_id)) continue;
+    finishing.add(r.table_id);
     later(async () => {
-      if (await playOutHand(r.table_id, 60_000)) await tryLeave(r.table_id, memberId);
+      try {
+        await foldLeavingPlayer(r.table_id, memberId).catch(() => undefined);
+        if (await tryLeave(r.table_id, memberId)) return;
+        if (await playOutHand(r.table_id, 60_000)) await tryLeave(r.table_id, memberId);
+      } finally {
+        finishing.delete(r.table_id);
+      }
     });
   }
   return pending;
@@ -200,6 +224,7 @@ export const SIT_OUT_MINUTES = 15;
 export const SIT_OUT_MINUTES_AOF = 7;
 
 export async function setSitOut(tableId: string, memberId: string, out: boolean) {
+  await ensurePresenceSchema();
   const rows = await sql<{ seat_no: number }>(
     `update table_seats s
      set sitting_out = $3::boolean,
@@ -216,21 +241,37 @@ export async function setSitOut(tableId: string, memberId: string, out: boolean)
 /** On every table poll: take off players who asked to leave, went away or sat out too long. */
 export async function processPendingLeaves(tableId: string) {
   await ensurePresenceSchema();
-  const rows = await sql<{ member_id: string; leave_requested: boolean; sitting_out: boolean; away: boolean }>(
+  const rows = await sql<{
+    member_id: string;
+    leave_requested: boolean;
+    sitting_out: boolean;
+    away: boolean;
+    tournament: boolean;
+  }>(
     `select s.member_id, s.leave_requested, s.sitting_out,
-            coalesce(s.last_seen_at < now() - interval '${AWAY_SECONDS} seconds', false) as away
+            coalesce(s.last_seen_at < now() - interval '${AWAY_SECONDS} seconds', false) as away,
+            coalesce(t.format, 'ring') = 'tournament' as tournament
      from table_seats s
      join cash_tables t on t.id = s.table_id
      where s.table_id = $1 and s.member_id is not null and not s.is_bot
-       and coalesce(t.format, 'ring') <> 'tournament'
-       and (s.leave_requested
-         or s.last_seen_at < now() - interval '${AWAY_SECONDS} seconds'
-         or (s.sitting_out and s.sat_out_at < now() - make_interval(mins =>
-               case when t.game_type like 'AOF%' then ${SIT_OUT_MINUTES_AOF} else ${SIT_OUT_MINUTES} end)))`,
+       and (
+         s.leave_requested
+         or (
+           coalesce(t.format, 'ring') <> 'tournament'
+           and (
+             s.last_seen_at < now() - interval '${AWAY_SECONDS} seconds'
+             or (s.sitting_out and s.sat_out_at < now() - make_interval(mins =>
+                   case when t.game_type like 'AOF%' then ${SIT_OUT_MINUTES_AOF} else ${SIT_OUT_MINUTES} end))
+           )
+         )
+       )`,
     [tableId],
   );
   let left = false;
   for (const r of rows) {
+    if (r.leave_requested) {
+      await foldLeavingPlayer(tableId, r.member_id).catch(() => undefined);
+    }
     try {
       await leaveTable(tableId, r.member_id); // only works between hands
       left = true;

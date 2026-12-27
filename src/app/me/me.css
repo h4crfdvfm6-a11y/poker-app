@@ -30,6 +30,10 @@
   font-size: 0.95rem;
   color: var(--hub-gold);
 }
+.md-note {
+  margin: 0 0 0.45rem;
+  font-size: 0.85rem;
+}
 .md-game {
   display: grid;
   grid-template-columns: 3.4rem 1fr auto;

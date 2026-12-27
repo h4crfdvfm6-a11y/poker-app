@@ -1,4 +1,4 @@
-import { chipsOnOtherTable, leaveAllTables, markSeen } from "@/lib/seat-presence";
+import { chipsOnOtherTable, ensurePresenceSchema, leaveAllTables, markSeen } from "@/lib/seat-presence";
 import { sitDown } from "@/lib/sit-down";
 import { manageTestBots, waitForBetweenHands } from "@/lib/test-bots";
 import { isRemoved } from "@/lib/admin-actions";
@@ -49,6 +49,11 @@ export async function POST(
     }
     // a hand being played: you take the seat now and are dealt in from the next hand
     const view = await sitDown(id, playerId, seatNo, Number(body.buyIn ?? 0));
+    await ensurePresenceSchema().catch(() => undefined);
+    await sql(
+      `update table_seats set leave_requested = false where table_id = $1 and member_id = $2`,
+      [id, playerId],
+    ).catch(() => undefined);
     await markSeen(id, playerId).catch(() => undefined);
     return Response.json(orderHands(view));
   } catch (error) {

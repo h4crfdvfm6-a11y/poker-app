@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyAction, startHand, type EngineState } from "./engine";
+import { applyAction, foldSeatNow, startHand, type EngineState } from "./engine";
 
 function chips(state: EngineState) {
   const stacks = state.seats.reduce((sum, seat) => sum + seat.stack + seat.bet, 0);
@@ -156,6 +156,16 @@ test("a short all-in does not reopen betting", () => {
     state = applyAction(state, state.toAct, "call");
   }
   assert.equal(state.street, "flop");
+});
+
+test("a player can fold out of turn and the hand ends when one player remains", () => {
+  const state = hand([1000, 1000]);
+  const other = state.seats.find((seat) => seat.seat !== state.toAct)!;
+  const start = chips(state);
+  foldSeatNow(state, other.seat);
+  assert.equal(state.street, "showdown");
+  assert.equal(other.folded, true);
+  assert.equal(chips(state), start);
 });
 
 test("rake cap applies once to the whole hand", () => {
