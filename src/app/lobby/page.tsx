@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { gameGroup, gameTag } from "@/lib/game-groups";
 import { CHIP_SIGN, gbp } from "@/lib/money";
 import "../admin/hub.css";
+import type { ShownNotice } from "@/lib/notices";
+import { NoticeBoard, NoticePopups } from "./club-notices";
 import "./club-home.css";
 
 type LobbyTable = {
@@ -40,6 +42,7 @@ type LobbyData = {
     code?: string | null;
     notice?: string;
     popup?: { text: string; at: string | null };
+    notices?: ShownNotice[];
     level?: number;
     players?: number;
     isSharkClub?: boolean;
@@ -324,7 +327,7 @@ export default function LobbyPage() {
         ) : null}
 
         {/* notice board: the owner/managers write it (hidden while empty, except for them) */}
-        {club.notice || canAdmin ? (
+        {club.notice || club.notices?.length || canAdmin ? (
         <section style={{ display: "grid", gap: "0.4rem" }}>
           <div className="ch-notice-label">
             Notice
@@ -359,8 +362,8 @@ export default function LobbyPage() {
                   </button>
                 </div>
               </div>
-            ) : club.notice ? (
-              club.notice
+            ) : club.notice || club.notices?.length ? (
+              <NoticeBoard first={club.notice ?? ""} notices={club.notices ?? []} />
             ) : (
               <span className="hub-muted">Welcome to {club.name}. Good luck at the tables!</span>
             )}
@@ -620,6 +623,8 @@ export default function LobbyPage() {
             </div>
           </div>
         ) : null}
+        {/* one pop-up at a time: a jackpot win and the pop-up message go first */}
+        <NoticePopups clubId={club.id ?? ""} notices={club.notices ?? []} wait={Boolean(hitShown || popup)} />
         <nav className="ch-legal">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
