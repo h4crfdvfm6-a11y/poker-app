@@ -1,5 +1,5 @@
 import { writeAdminLog } from "./admin-audit";
-import { sql, withTransaction } from "./db";
+import { withTransaction } from "./db";
 import { setTournamentPayouts } from "./mtt";
 import { saveOptions } from "./option-store";
 import { optionDefs, type OptionDef } from "./play-options";
@@ -40,9 +40,9 @@ export async function editTable(
   sent: { straddle?: boolean; mississippi?: boolean; botsEnabled?: boolean; options?: unknown },
   defs: readonly OptionDef[] = optionDefs("table"),
 ) {
-  // columns first: these can't be added inside the step below
+  // Straddle columns first, outside the step below. Never change the table's columns on every
+  // edit: that waits for, and then blocks, every other table in the club.
   await ensureStraddleSchema();
-  await sql(`alter table cash_tables add column if not exists bots_enabled boolean not null default true`);
   return withTransaction(async (q) => {
     if (sent.options !== undefined) {
       await saveOptions("table", id, clubId, sent.options, defs, q);
