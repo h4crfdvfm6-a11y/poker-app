@@ -128,4 +128,17 @@ void test("a failed save leaves nothing half done", { timeout: 120_000 }, async 
     await sql("update tournaments set status = 'cancelled' where id = $1", [next!.id]);
     assert.equal(await openNextRepeat(next!.id), null);
   });
+
+  await t.test("editing a table never changes the database columns, which would hold up every other table", async () => {
+    const tb = await newTable();
+    await sql(`create or replace function no_ddl() returns event_trigger language plpgsql as $$ begin raise exception 'columns touched'; end $$`);
+    await sql("create event trigger no_ddl_now on ddl_command_start execute function no_ddl()");
+    try {
+      await editTable(tb.id, mine, { straddle: true, options: { ante: 2 } }, DEFS);
+      await editTable(tb.id, mine, { botsEnabled: false }, DEFS);
+    } finally {
+      await sql("drop event trigger no_ddl_now");
+    }
+    assert.equal((await store.readOptions("table", tb.id, DEFS)).ante, 2);
+  });
 });
