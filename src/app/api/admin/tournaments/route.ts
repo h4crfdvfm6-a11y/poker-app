@@ -3,11 +3,10 @@ import { requireClubAdmin } from "@/lib/admin-auth";
 import { createTournament, listTournaments } from "@/lib/club";
 import { assertSameOrigin } from "@/lib/csrf";
 import { readManyOptions, saveOptions } from "@/lib/option-store";
-import { checkOptions, describeOptions, TOURNAMENT_OPTIONS } from "@/lib/play-options";
+import { checkOptions, TOURNAMENT_OPTIONS } from "@/lib/play-options";
 import { isGameType, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { setTournamentPayouts, tournamentResults } from "@/lib/mtt";
 import { readPayoutInput } from "@/lib/payouts";
-import { sql } from "@/lib/db";
 
 export async function GET() {
   const ctx = await requireClubAdmin();
@@ -72,6 +71,8 @@ export async function POST(request: Request) {
   try {
     checkOptions(TOURNAMENT_OPTIONS, body.options); // a wrong value stops here, before it is created
     const payouts = body.kind === "spin" ? null : readPayoutInput(body.payouts);
+    const bountyPct =
+      body.kind === "spin" ? 0 : Math.max(0, Math.min(90, Math.floor(Number(body.bountyPct) || 0)));
     const tournament = await createTournament({
       title: body.title || (body.kind === "spin" ? "Spin & Gold" : "Club Sit & Go"),
       buyIn: Number(body.buyIn ?? 1000),
@@ -85,21 +86,16 @@ export async function POST(request: Request) {
       rebuyUntilLevel: Number(body.rebuyUntilLevel ?? 0),
       clubId: ctx.clubId,
       botsEnabled: Boolean(body.botsEnabled),
+    }, async (q, id) => {
+      // one step with creating it: if a setting can't be saved, there is no tournament
+      if (payouts) await setTournamentPayouts(id, payouts, q);
+      if (bountyPct > 0) await q("update tournaments set bounty_pct = $2 where id = $1", [id, bountyPct]);
+      if (repeats) await q("update tournaments set repeats = true where id = $1", [id]);
+      await saveOptions("tournament", id, ctx.clubId, body.options, TOURNAMENT_OPTIONS, q);
     });
-    if (payouts) await setTournamentPayouts(tournament.id, payouts);
-    const bountyPct =
-      body.kind === "spin" ? 0 : Math.max(0, Math.min(90, Math.floor(Number(body.bountyPct) || 0)));
-    if (bountyPct > 0) {
-      await sql("update tournaments set bounty_pct = $2 where id = $1", [tournament.id, bountyPct]);
-    }
-    if (repeats) {
-      await sql("update tournaments set repeats = true where id = $1", [tournament.id]);
-    }
-    const options = await saveOptions("tournament", tournament.id, ctx.clubId, body.options);
-    const extra = describeOptions(TOURNAMENT_OPTIONS, options);
     await logAdmin(
       "Create tournament",
-      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}${body.botsEnabled ? " · bots" : ""}${extra ? ` · ${extra}` : ""}`,
+      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}${body.botsEnabled ? " · bots" : ""}`,
       ctx.clubId,
     );
     return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct, repeats, bots_enabled: Boolean(body.botsEnabled) } });
