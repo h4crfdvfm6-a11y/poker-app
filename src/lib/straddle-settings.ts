@@ -1,4 +1,4 @@
-import { sql } from "./db";
+import { sql, type SqlFn } from "./db";
 import type { StraddleOptions } from "./poker/straddle";
 
 /**
@@ -37,9 +37,8 @@ export function ensureStraddleSchema() {
 
 type TableFlags = { straddle_enabled: boolean; mississippi_enabled: boolean; format: string | null };
 
-async function tableFlags(tableId: string) {
-  await ensureStraddleSchema();
-  const [t] = await sql<TableFlags>(
+async function tableFlags(tableId: string, q: SqlFn = sql) {
+  const [t] = await q<TableFlags>(
     `select straddle_enabled, mississippi_enabled, format from cash_tables where id = $1`,
     [tableId],
   );
@@ -54,21 +53,24 @@ async function tableFlags(tableId: string) {
 export async function setTableStraddle(
   tableId: string,
   flags: { straddle?: boolean; mississippi?: boolean },
+  /** inside a transaction: call ensureStraddleSchema() before it starts */
+  q?: SqlFn,
 ) {
-  await ensureStraddleSchema();
+  if (!q) await ensureStraddleSchema();
+  const run = q ?? sql;
   if (flags.straddle !== undefined) {
-    await sql(`update cash_tables set straddle_enabled = $2 where id = $1`, [
+    await run(`update cash_tables set straddle_enabled = $2 where id = $1`, [
       tableId,
       Boolean(flags.straddle),
     ]);
   }
   if (flags.mississippi !== undefined) {
-    await sql(`update cash_tables set mississippi_enabled = $2 where id = $1`, [
+    await run(`update cash_tables set mississippi_enabled = $2 where id = $1`, [
       tableId,
       Boolean(flags.mississippi),
     ]);
   }
-  return tableFlags(tableId);
+  return tableFlags(tableId, run);
 }
 
 /** Player: tick / untick Straddle or Mississippi (stays on until unticked). */
