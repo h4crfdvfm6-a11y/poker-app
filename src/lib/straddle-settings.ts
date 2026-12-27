@@ -38,6 +38,8 @@ export function ensureStraddleSchema() {
 type TableFlags = { straddle_enabled: boolean; mississippi_enabled: boolean; format: string | null };
 
 async function tableFlags(tableId: string, q: SqlFn = sql) {
+  // inside a transaction the caller has already done this
+  if (q === sql) await ensureStraddleSchema();
   const [t] = await q<TableFlags>(
     `select straddle_enabled, mississippi_enabled, format from cash_tables where id = $1`,
     [tableId],
