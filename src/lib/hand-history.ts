@@ -161,8 +161,16 @@ export type HandSummary = {
   board: string[];
 };
 
-/** Your last hands, newest first (50 a page; `before` = id of the last one you have). */
-export async function myHands(memberId: string, before?: string, limit = 50): Promise<HandSummary[]> {
+/**
+ * Your last hands, newest first (50 a page; `before` = id of the last one you have).
+ * `game` keeps to one game: a table, and the ids of its first and last hand.
+ */
+export async function myHands(
+  memberId: string,
+  before?: string,
+  limit = 50,
+  game?: { tableId: string; from: string; to: string },
+): Promise<HandSummary[]> {
   const rows = await sql<{
     id: string;
     created_at: Date | string;
@@ -183,9 +191,17 @@ export async function myHands(memberId: string, before?: string, limit = 50): Pr
      join hand_fees f on f.id = m.hand_fee_id
      left join hand_records r on r.hand_fee_id = f.id
      where m.member_id = $1 and ($2::bigint is null or f.id < $2::bigint)
+       and ($4::text is null or (f.table_id = $4 and f.id between $5::bigint and $6::bigint))
      order by f.id desc
      limit $3`,
-    [memberId, before && /^\d+$/.test(before) ? before : null, Math.min(100, Math.max(1, limit))],
+    [
+      memberId,
+      before && /^\d{1,18}$/.test(before) ? before : null,
+      Math.min(100, Math.max(1, limit)),
+      game?.tableId ?? null,
+      game?.from ?? null,
+      game?.to ?? null,
+    ],
   );
   return rows.map((r) => {
     const players = r.players_json ? (JSON.parse(r.players_json) as RecordPlayer[]) : [];
