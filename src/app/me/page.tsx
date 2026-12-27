@@ -17,9 +17,15 @@ type Stats = {
   games: Array<{ gameType: string; hands: number; net: number }>;
 };
 
-type Rates = {
-  cash: { hands: number; bbPer100: number | null };
-  tournaments: { finished: number; itm: number | null; roi: number | null };
+type Preflop = {
+  hands: number;
+  skipped: number;
+  vpip: number | null;
+  pfr: number | null;
+  threeBet: number | null;
+  threeBetOpportunities: number;
+  fourBet: number | null;
+  fourBetOpportunities: number;
 };
 
 const PERIODS = [
@@ -30,24 +36,25 @@ const PERIODS = [
 
 const signed = (n: number) => (n > 0 ? `+${gbp(n)}` : gbp(n));
 const tone = (n: number) => (n > 0 ? "hub-pos" : n < 0 ? "hub-neg" : "");
+const rate = (n: number | null) => (n == null ? "—" : `${n}%`);
 
 /** My Data (ClubGG style): your cash-game numbers and a way into your hand history. */
 export default function MyDataPage() {
   const [days, setDays] = useState<number>(7);
   const [stats, setStats] = useState<Stats | null>(null);
-  const [rates, setRates] = useState<Rates | null>(null);
+  const [preflop, setPreflop] = useState<Preflop | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
 
   useEffect(() => {
     let live = true;
     setStats(null);
-    setRates(null);
+    setPreflop(null);
     void fetch(`/api/me/stats?days=${days}`, { cache: "no-store" }).then(async (res) => {
       if (!live) return;
       if (res.status === 401) return setNeedLogin(true);
-      const body = (await res.json()) as { stats: Stats; rates: Rates };
+      const body = (await res.json()) as { stats: Stats; preflop: Preflop };
       setStats(body.stats);
-      setRates(body.rates);
+      setPreflop(body.preflop);
     });
     return () => {
       live = false;
@@ -110,28 +117,36 @@ export default function MyDataPage() {
                   <span className="hub-muted">Per 100 hands</span>
                   <b className={tone(stats.net)}>{stats.hands ? signed(Math.round((stats.net / stats.hands) * 10000) / 100) : gbp(0)}</b>
                 </div>
-                <div className="hub-card">
-                  <span className="hub-muted">BB/100</span>
-                  <b className={tone(rates?.cash.bbPer100 ?? 0)}>
-                    {rates?.cash.bbPer100 == null ? "—" : `${rates.cash.bbPer100 > 0 ? "+" : ""}${rates.cash.bbPer100}`}
-                  </b>
-                </div>
               </section>
 
-              <section className="md-grid">
-                <div className="hub-card">
-                  <span className="hub-muted">Tournaments</span>
-                  <b>{rates ? rates.tournaments.finished.toLocaleString("en-GB") : "—"}</b>
-                </div>
-                <div className="hub-card">
-                  <span className="hub-muted">Tournament ITM</span>
-                  <b>{rates?.tournaments.itm == null ? "—" : `${rates.tournaments.itm}%`}</b>
-                </div>
-                <div className="hub-card">
-                  <span className="hub-muted">Tournament ROI</span>
-                  <b className={tone(rates?.tournaments.roi ?? 0)}>
-                    {rates?.tournaments.roi == null ? "—" : `${rates.tournaments.roi > 0 ? "+" : ""}${rates.tournaments.roi}%`}
-                  </b>
+              <section className="md-games">
+                <h3>Preflop</h3>
+                <p className="hub-muted md-note">
+                  {preflop
+                    ? `${preflop.hands.toLocaleString("en-GB")} hands with full history${
+                        preflop.skipped
+                          ? ` · ${preflop.skipped.toLocaleString("en-GB")} left out`
+                          : ""
+                      }`
+                    : "Loading…"}
+                </p>
+                <div className="md-grid">
+                  <div className="hub-card">
+                    <span className="hub-muted">VPIP</span>
+                    <b>{rate(preflop?.vpip ?? null)}</b>
+                  </div>
+                  <div className="hub-card">
+                    <span className="hub-muted">PFR</span>
+                    <b>{rate(preflop?.pfr ?? null)}</b>
+                  </div>
+                  <div className="hub-card">
+                    <span className="hub-muted">3-Bet</span>
+                    <b>{rate(preflop?.threeBet ?? null)}</b>
+                  </div>
+                  <div className="hub-card">
+                    <span className="hub-muted">4-Bet</span>
+                    <b>{rate(preflop?.fourBet ?? null)}</b>
+                  </div>
                 </div>
               </section>
 
