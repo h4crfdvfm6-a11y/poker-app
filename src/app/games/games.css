@@ -1,0 +1,57 @@
+/* Game lists (Hand History and Game Data): the club page's look. */
+.gm-open {
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  color: var(--hub-text);
+  font-size: inherit;
+}
+.gm-filter button {
+  min-width: 2.7rem;
+  padding-inline: 0.3rem;
+}
+.hub-game .title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hub-tag.SNG { background: #b3541e; }
+.hub-tag.MTT { background: #a8801f; }
+.gm-more {
+  padding: 0.7rem;
+  border: 1px solid var(--hub-gold);
+  border-radius: 0.7rem;
+  background: none;
+  color: var(--hub-gold);
+  font-size: 0.95rem;
+}
+.gm-places {
+  display: grid;
+  gap: 0.35rem;
+}
+.gm-place {
+  display: grid;
+  grid-template-columns: 2.6rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: var(--hub-card);
+  font-size: 0.9rem;
+}
+.gm-place.me {
+  border-color: var(--hub-gold);
+}
+.gm-place > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-place > span:last-child {
+  display: grid;
+  text-align: right;
+}
+.gm-place small {
+  color: var(--hub-muted);
+  font-size: 0.75rem;
+}
