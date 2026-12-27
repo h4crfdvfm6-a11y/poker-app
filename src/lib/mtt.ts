@@ -397,9 +397,9 @@ export async function balanceTables(q: Q, t: TournamentRow, tableId: string): Pr
 }
 
 /** Admin: set (or clear, for automatic) the payout percentages before or during a tournament. */
-export async function setTournamentPayouts(tournamentId: string, input: unknown) {
+export async function setTournamentPayouts(tournamentId: string, input: unknown, q: Q = sql) {
   const pcts = readPayoutInput(input);
-  const rows = await sql(
+  const rows = await q(
     `update tournaments set payouts_json = $2
      where id = $1 and status in ('scheduled', 'running') and kind <> 'spin' returning id`,
     [tournamentId, JSON.stringify(pcts ?? [])],
