@@ -13,6 +13,7 @@ import { sql } from "@/lib/db";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
 import { latestBbjpHit } from "@/lib/bbjp-hits";
+import { reopenMissedRepeats } from "@/lib/sng-repeat";
 import { clubLevel, clubNotice, clubPlayerCount, clubPopup, seatedByTable } from "@/lib/club-home";
 
 export async function GET() {
@@ -33,9 +34,11 @@ export async function GET() {
   // a club the app owners paused shows no games
   const paused = clubId !== DEFAULT_CLUB_ID && (await clubIsPaused(clubId));
   const tables = paused ? [] : (await listPublicTables(clubId)).filter((t) => t.status === "open");
-  const tournaments = paused
-    ? []
-    : (await listTournaments(clubId)).filter((t) => ["scheduled", "running"].includes(t.status));
+  const openTournaments = async () =>
+    (await listTournaments(clubId)).filter((t) => ["scheduled", "running"].includes(t.status));
+  let tournaments = paused ? [] : await openTournaments();
+  // a repeating Sit & Go whose next one could not be opened when it started
+  if (await reopenMissedRepeats(tournaments)) tournaments = await openTournaments();
   const bbjp = await getBbjp(clubId);
   let me = null;
   let myTournamentIds: string[] = [];
