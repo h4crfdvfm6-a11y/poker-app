@@ -73,8 +73,9 @@ export function idleHumansAfterHand(state: RuntimeState | null | undefined): str
 
 /**
  * After a cash-table hand: sit out humans who never acted.
- * They keep the seat and the chips. sat_out_at is left unset so the
- * existing 15-minute voluntary sit-out cash-out does not start.
+ * They keep the seat and the chips. A new automatic sit-out clears
+ * sat_out_at so a vacated seat cannot reuse an old cash-out timer.
+ * If the player already chose to sit out, their existing timer stays.
  * Tournaments are unchanged (blinds keep posting; no sitting out).
  *
  * The table and its hand are locked while this runs (same order as leaveTable),
@@ -99,7 +100,8 @@ export async function sitOutIdleHumans(tableId: string, state?: RuntimeState | n
     for (const memberId of idleHumansAfterHand(hand)) {
       await q(
         `update table_seats
-         set sitting_out = true
+         set sitting_out = true,
+             sat_out_at = case when sitting_out then sat_out_at else null end
          where table_id = $1 and member_id = $2 and not is_bot and stack > 0`,
         [tableId, memberId],
       );

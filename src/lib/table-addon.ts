@@ -145,7 +145,10 @@ export async function applyPendingAddOns(tableId: string) {
         ],
       );
       await q(
-        "update table_seats set stack = stack + $3, sitting_out = false where table_id = $1 and member_id = $2",
+        `update table_seats
+         set stack = stack + $3,
+             sitting_out = sitting_out and stack > 0 and sat_out_at is null
+         where table_id = $1 and member_id = $2`,
         [tableId, row.member_id, add],
       );
       const current = state.seats?.find(

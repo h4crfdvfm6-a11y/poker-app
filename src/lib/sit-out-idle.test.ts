@@ -3,14 +3,15 @@ import test from "node:test";
 
 process.env.DATABASE_URL = "";
 
-void test("missed-hand sit-out for humans", { timeout: 120_000 }, async (t) => {
+void test("missed-hand sit-out for humans", { timeout: 180_000 }, async (t) => {
   const { sql, closeDatabase } = await import("./db");
   t.after(closeDatabase);
   const { ensureClubSeeded, DEFAULT_CLUB_ID } = await import("./club");
   const { sitAtTable, getTableView, playerAction, addBot, leaveTable } = await import("./table-play");
   const { sitDown } = await import("./sit-down");
   const { enforceActionTimeout } = await import("./action-timeout");
-  const { setSitOut } = await import("./seat-presence");
+  const { setSitOut, markSeen, processPendingLeaves } = await import("./seat-presence");
+  const { requestAddOn } = await import("./table-addon");
   const { idleHumansAfterHand, sitOutIdleHumans } = await import("./sit-out-idle");
   await ensureClubSeeded();
 
@@ -325,5 +326,82 @@ void test("missed-hand sit-out for humans", { timeout: 120_000 }, async (t) => {
       const seats = (JSON.parse(rt!.state_json) as { seats?: Array<{ memberId: string }> }).seats ?? [];
       assert.ok(!seats.some((s) => s.memberId === a), "the player who left is not put back into the hand");
     }
+  });
+
+  await t.test("a reused seat does not inherit an expired sit-out timer", async () => {
+    const table = await makeTable();
+    const a = await makePlayer("timer_a");
+    const opp = await makePlayer("timer_opp");
+    const b = await makePlayer("timer_b");
+    await sitAtTable(table, a, 0, 500);
+    await sitAtTable(table, opp, 1, 500);
+    await getTableView(table, a);
+    await finishHand(table, [a, opp]);
+    await setSitOut(table, a, true);
+    await sql(
+      `update table_seats set sat_out_at = now() - interval '16 minutes'
+       where table_id = $1 and member_id = $2`,
+      [table, a],
+    );
+    await processPendingLeaves(table);
+    assert.equal((await seatMember(table, 0)).member_id, null, "the expired sit-out cashes the first player out");
+    await sitAtTable(table, b, 0, 500);
+    await markSeen(table, b);
+    await markSeen(table, opp);
+    await skipShowdown(table);
+    await getTableView(table, b);
+    await finishHand(table, [b, opp], b);
+    const sat = await seatRow(table, b);
+    assert.equal(sat.sitting_out, true, "the new player is sat out after taking no action");
+    assert.equal(sat.sat_out_at, null, "the old timer is cleared");
+    const stackAfterSitOut = Number(sat.stack);
+    assert.ok(stackAfterSitOut > 0, "chips stay on the seat");
+    await markSeen(table, b);
+    await processPendingLeaves(table);
+    const still = await seatRow(table, b);
+    assert.equal(still.member_id, b, "the new player keeps the seat");
+    assert.equal(Number(still.stack), stackAfterSitOut);
+    assert.equal(still.sitting_out, true);
+  });
+
+  await t.test("automatic sit-out keeps an existing voluntary timer", async () => {
+    const table = await makeTable();
+    const a = await makePlayer("keep_a");
+    const b = await makePlayer("keep_b");
+    await sitAtTable(table, a, 0, 500);
+    await sitAtTable(table, b, 1, 500);
+    await getTableView(table, a);
+    const idleId = (await firstToAct(table)) ?? a;
+    await setSitOut(table, idleId, true);
+    const before = (await seatRow(table, idleId)).sat_out_at;
+    assert.ok(before, "voluntary sit-out starts the timer");
+    await finishHand(table, [a, b], idleId);
+    const after = await seatRow(table, idleId);
+    assert.equal(after.sitting_out, true);
+    assert.equal(after.sat_out_at, before, "the voluntary timer is kept");
+  });
+
+  await t.test("a queued top-up does not deal an idle player back in", async () => {
+    const table = await makeTable();
+    const a = await makePlayer("top_a");
+    const b = await makePlayer("top_b");
+    await sitAtTable(table, a, 0, 500);
+    await sitAtTable(table, b, 1, 500);
+    await getTableView(table, a);
+    const idleId = (await firstToAct(table)) ?? a;
+    await requestAddOn(table, idleId, 100);
+    await finishHand(table, [a, b], idleId);
+    const sat = await seatRow(table, idleId);
+    assert.equal(sat.sitting_out, true);
+    assert.equal(Number(sat.stack), 490, "the idle player posted the small blind");
+    await skipShowdown(table);
+    const next = await getTableView(table, idleId);
+    const after = await seatRow(table, idleId);
+    assert.equal(Number(after.stack), 590, "the queued chips are added");
+    assert.equal(after.sitting_out, true, "adding chips does not count as I'm back");
+    assert.equal(after.member_id, idleId, "the idle player keeps the seat");
+    const live = next.hand?.seats.find((s) => s.seat === next.meSeat);
+    assert.ok(!live || live.hole.length === 0, "the idle player is not dealt in");
+    assert.notEqual(next.hand?.handNo, 2, "heads-up play waits until the idle player comes back");
   });
 });
