@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 /**
- * Neon's address asks for sslmode=require, which the pg library already
+ * The database address asks for sslmode=require, which the pg library already
  * treats as verify-full but warns about on every start (255 warnings in the
  * logs). Name the mode it really uses: same security, no warning.
  */

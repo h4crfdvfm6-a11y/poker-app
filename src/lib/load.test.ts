@@ -1,6 +1,6 @@
 /**
  * Load test: many bot tables playing at once on a local database.
- * Skipped in normal builds. It runs when LOAD_TEST=1, or on Vercel when the
+ * Skipped in normal builds. It runs when LOAD_TEST=1, or in the hosted build when the
  * branch is called "claude/load-test" (the result is in that build's log).
  * Size: TABLES (default 23 → 207 bots), HANDS per table (default 25).
  *
