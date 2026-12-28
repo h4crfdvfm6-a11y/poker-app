@@ -9,6 +9,8 @@ import { getPlayerId, isAdmin } from "@/lib/session";
 import { timeBankCards } from "@/lib/time-bank";
 import { movedTableFor } from "@/lib/mtt";
 import { tournamentInfo } from "@/lib/tournament-info";
+import { runDueTournamentsNowAndThen } from "@/lib/tournament-autostart";
+import { after } from "next/server";
 
 export async function GET(
   _request: Request,
@@ -18,6 +20,8 @@ export async function GET(
   try {
     const playerId = await getPlayerId();
     const admin = await isAdmin();
+    // tournaments whose start time has come, without making this table wait
+    after(() => runDueTournamentsNowAndThen().catch(() => undefined));
     // the viewer is here; players who went to the lobby or away are taken off
     if (playerId) await markSeen(id, playerId).catch(() => undefined);
     // a player out of time (10 s / 15 s + a free Time Bank card) is checked or folded

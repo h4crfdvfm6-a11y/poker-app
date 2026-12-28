@@ -7,6 +7,7 @@ import {
   listTournaments,
 } from "@/lib/club";
 import { after } from "next/server";
+import { runDueTournaments } from "@/lib/tournament-autostart";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { sql } from "@/lib/db";
@@ -30,6 +31,8 @@ export async function GET() {
     : [];
   const clubId = mine?.club_id ?? DEFAULT_CLUB_ID;
   const overview = await getOverview(clubId);
+  // tournaments whose start time has come
+  await runDueTournaments().catch(() => undefined);
   // a club the app owners paused shows no games
   const paused = clubId !== DEFAULT_CLUB_ID && (await clubIsPaused(clubId));
   const tables = paused ? [] : (await listPublicTables(clubId)).filter((t) => t.status === "open");

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { START_GRACE_MINUTES, startLabel } from "@/lib/start-time";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { autoPayouts, effectivePayouts, parsePayouts, payoutLabel } from "@/lib/payouts";
@@ -28,6 +29,7 @@ type Tournament = {
   /** repeating Sit & Go: starts when full, then a new one opens */
   repeats?: boolean;
   bots_enabled?: boolean;
+  starts_at?: string | null;
   results?: Array<{ member_id: string; display_name: string; finish_place: number; prize: string }>;
 };
 
@@ -116,6 +118,8 @@ export function TournamentsPanel() {
     bounty: false,
     repeats: false,
     botsEnabled: false,
+    /** date and time as typed on this phone; empty = the admin presses Start */
+    startsAt: "",
   });
 
   const load = useCallback(async () => {
@@ -132,9 +136,17 @@ export function TournamentsPanel() {
 
   const seatCap = Math.min(9, maxSeatsFor(form.gameType as (typeof GAMES)[number]));
 
+  /** these two start when they are full */
+  const canSetStart = form.kind !== "spin" && !form.repeats;
+
   async function create(e: FormEvent) {
     e.preventDefault();
     setError("");
+    const startsAt = canSetStart && form.startsAt ? new Date(form.startsAt) : null;
+    if (startsAt && !(startsAt.getTime() > Date.now())) {
+      setError("The start time must be in the future");
+      return;
+    }
     setBusy(true);
     const res = await fetch("/api/admin/tournaments", {
       method: "POST",
@@ -142,6 +154,7 @@ export function TournamentsPanel() {
       body: JSON.stringify({
         kind: form.kind,
         title: form.title,
+        startsAt: startsAt?.toISOString() ?? null,
         gameType: form.gameType,
         buyIn: Number(form.buyIn),
         fee: Number(form.fee),
@@ -163,6 +176,7 @@ export function TournamentsPanel() {
     }
     setForm((s) => ({ ...s, title: "", botsEnabled: false }));
     await load();
+    setForm((s) => ({ ...s, startsAt: "" }));
   }
 
   async function stop(t: Tournament) {
@@ -265,6 +279,24 @@ export function TournamentsPanel() {
           {form.kind === "spin" ? null : field("maxPlayers", "Max players (2–200)")}
           {form.kind === "spin" ? null : field("blindMinutes", "Minutes per blind level")}
         </div>
+        {canSetStart ? (
+          <div>
+            <label className="label" htmlFor="starts-at">Start time (optional)</label>
+            <input
+              id="starts-at"
+              className="field"
+              type="datetime-local"
+              style={{ colorScheme: "dark", minWidth: 0 }}
+              value={form.startsAt}
+              onChange={(e) => setForm((s) => ({ ...s, startsAt: e.target.value }))}
+            />
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              Empty: you press Start. With a time, it starts by itself while anyone has the app open. If it
+              can&apos;t start within {START_GRACE_MINUTES} minutes, it is cancelled and everyone gets their buy-in
+              and fee back. You can still press Start earlier.
+            </p>
+          </div>
+        ) : null}
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"
@@ -354,6 +386,9 @@ export function TournamentsPanel() {
                   {Number(t.bounty_pct ?? 0) > 0 ? " · Bounty Hunters" : ""}
                   {t.repeats ? " · Repeats" : ""} · {gameTypeLabel((t.game_type || "NLH") as (typeof GAMES)[number])}
                 </p>
+                {t.starts_at && t.status === "scheduled" ? (
+                  <p className="text-sm text-[var(--gold)]">Starts by itself · {startLabel(t.starts_at)}</p>
+                ) : null}
                 {!spin ? (
                   <p className="text-sm text-[var(--muted)]">
                     Pays{" "}

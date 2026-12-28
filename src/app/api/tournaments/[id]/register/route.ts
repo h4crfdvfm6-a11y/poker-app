@@ -5,6 +5,7 @@ import {
 import { assertSameOrigin } from "@/lib/csrf";
 import { getPlayerId } from "@/lib/session";
 import { afterRepeatRegister } from "@/lib/sng-repeat";
+import { runDueTournaments } from "@/lib/tournament-autostart";
 
 export async function POST(
   request: Request,
@@ -27,6 +28,8 @@ export async function POST(
         : await registerForTournament(id, playerId);
     // repeating Sit & Go: starts when full, then the next one opens
     if (body.action !== "unregister") await afterRepeatRegister(id).catch(() => undefined);
+    // past its start time and only waiting for enough players: it starts now
+    await runDueTournaments().catch(() => undefined);
     return Response.json({ tournament });
   } catch (error) {
     return Response.json(
