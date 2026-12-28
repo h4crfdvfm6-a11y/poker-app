@@ -3,7 +3,7 @@
 Free-play poker club for friends and family, phone first (held upright). Play
 chips only: they can't be bought or cashed out, and nothing of value can be won.
 
-Live at https://sharkclub.uk (also https://shark-club-eight.vercel.app).
+Live at https://sharkclub.uk.
 
 ## What's in it
 
@@ -30,7 +30,7 @@ Environment variables:
 - `ADMIN_PIN`: club admin login
 - `SESSION_SECRET`: signs session cookies (set this in production)
 - `CLUB_INVITE`: club invite code
-- `DATABASE_URL`: Postgres (Neon) when published
+- `DATABASE_URL`: Postgres when published
 
 ## Build
 
@@ -39,4 +39,4 @@ migrations in `migrations/`. A change that breaks a test never goes live.
 
 ## Stack
 
-Next.js + TypeScript on Vercel, Neon Postgres.
+Next.js + TypeScript, Postgres.

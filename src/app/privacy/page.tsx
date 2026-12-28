@@ -22,8 +22,8 @@ export default function PrivacyPage() {
 
       <h2>Who can see it</h2>
       <p>
-        Players see your table name, looks and shown cards. Your club&apos;s admins see your chips and results. Vercel
-        and Neon store the data for us and must protect it.
+        Players see your table name, looks and shown cards. Your club&apos;s admins see your chips and results. Our
+        hosting and database providers store the data for us and must protect it.
       </p>
 
       <h2>Keeping and deleting it</h2>

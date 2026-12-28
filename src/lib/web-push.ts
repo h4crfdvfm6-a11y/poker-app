@@ -4,7 +4,7 @@ import { sql } from "./db";
 /**
  * Phone notifications for the owners (Web Push). The app makes its own signing
  * key (VAPID) the first time and keeps it in app_settings, so nothing has to be
- * set up in Vercel. Pushes carry no data: the phone shows a fixed message
+ * set up on the host. Pushes carry no data: the phone shows a fixed message
  * ("A player is asking for chips") from public/sw.js.
  */
 
