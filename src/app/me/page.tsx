@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { gameTag } from "@/lib/game-groups";
 import { gbp } from "@/lib/money";
+import { DeleteAccount } from "../delete-account/delete-account";
 import "../admin/hub.css";
 import "./me.css";
 
@@ -44,6 +45,7 @@ export default function MyDataPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [preflop, setPreflop] = useState<Preflop | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -70,7 +72,14 @@ export default function MyDataPage() {
         <h1>My Data</h1>
         <span />
       </header>
-      {needLogin ? (
+      {deleted ? (
+        <div className="hub-body" role="status">
+          <p>Your account is deleted. You have been logged out.</p>
+          <a href="/lobby" className="md-link">
+            Back to Shark Club <span>›</span>
+          </a>
+        </div>
+      ) : needLogin ? (
         <p className="hub-empty">Log in to see your numbers.</p>
       ) : (
         <div className="hub-body">
@@ -168,6 +177,7 @@ export default function MyDataPage() {
           <Link href="/hands" className="md-link">
             Hand History <span>›</span>
           </Link>
+          <DeleteAccount onDeleted={() => setDeleted(true)} />
         </div>
       )}
     </main>

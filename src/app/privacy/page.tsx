@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LegalPage, SUPPORT_EMAIL } from "../legal-page";
 
 export const metadata: Metadata = { title: "Privacy · Shark Club" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="24 December 2026">
+    <LegalPage title="Privacy" updated="28 December 2026">
       <p>This is the privacy policy for Shark Club – Poker Simulator.</p>
 
       <h2>What we collect</h2>
@@ -28,8 +29,10 @@ export default function PrivacyPage() {
 
       <h2>Keeping and deleting it</h2>
       <p>
-        We keep it while you have an account. To delete your account and data, email us your username. Chip records the
-        club needs are kept without your name.
+        We keep it while you have an account. To delete your account and data, open My Data and choose Delete my
+        account, or use the <Link href="/delete-account">delete account page</Link>. You can also email us your
+        username. Your username, password and table name are removed. Chip records the club needs are kept without
+        your name.
       </p>
 
       <h2>Your rights</h2>

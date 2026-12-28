@@ -1,0 +1,80 @@
+/* Delete my account, on My Data and on its own web page. */
+.da-open {
+  justify-self: center;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  background: none;
+  color: var(--hub-muted);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.da,
+.da-form {
+  display: grid;
+  gap: 0.7rem;
+}
+.da {
+  margin-top: 0.8rem;
+  font-size: 0.95rem;
+}
+.da h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--hub-gold);
+}
+.da p,
+.da ul {
+  margin: 0;
+}
+.da ul {
+  list-style: disc;
+  padding-left: 1.2rem;
+}
+.da a {
+  color: var(--hub-gold);
+}
+.da label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--hub-muted);
+  font-size: 0.85rem;
+}
+.da input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.6rem;
+  background: var(--hub-card2);
+  color: var(--hub-text);
+  font-size: 1rem;
+}
+.da button {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.7rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.da button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.da-delete {
+  background: var(--hub-red);
+  color: #1a0506;
+}
+.da-go {
+  background: var(--hub-gold);
+  color: #1b1405;
+}
+.da-cancel {
+  background: none;
+  color: var(--hub-text);
+}
+.da .da-error {
+  color: var(--hub-red);
+}
