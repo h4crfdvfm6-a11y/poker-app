@@ -97,7 +97,7 @@ async function isBetweenHands(tableId: string) {
  * Without this a bots-only table would stay frozen mid-hand (tables only move
  * when someone looks at them) and the player's chips would never come back.
  */
-async function playOutHand(tableId: string, maxMs = 10_000) {
+export async function playOutHand(tableId: string, maxMs = 10_000) {
   const { enforceActionTimeout } = await import("./action-timeout");
   const start = Date.now();
   while (Date.now() - start < maxMs) {

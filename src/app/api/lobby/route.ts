@@ -10,6 +10,7 @@ import { after } from "next/server";
 import { runDueTournaments } from "@/lib/tournament-autostart";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
+import { tidyStalledTables } from "@/lib/stalled-tables";
 import { sql } from "@/lib/db";
 import { shownNotices } from "@/lib/notice-store";
 import { loginNameFor } from "@/lib/accounts";
@@ -32,6 +33,8 @@ export async function GET() {
     ? await sql<{ club_id: string }>("select club_id from members where id = $1 and status <> 'removed'", [playerId])
     : [];
   const clubId = mine?.club_id ?? DEFAULT_CLUB_ID;
+  // Hands that stopped because everyone at the table closed the app are finished in the background.
+  tidyStalledTables(clubId, (task) => after(() => task().catch(() => undefined)));
   const overview = await getOverview(clubId);
   // tournaments whose start time has come
   await runDueTournaments().catch(() => undefined);
