@@ -105,6 +105,7 @@ export default function TablePage() {
   const loading = useRef(false);
   const lastOk = useRef(Date.now());
   const [connLost, setConnLost] = useState(false);
+  const [myTables, setMyTables] = useState<Array<{ id: string; title: string; yourTurn: boolean }>>([]);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -174,6 +175,14 @@ export default function TablePage() {
     void load();
     if (isDemo) return;
     const t = setInterval(() => void load(), 1200);
+    const tablesTick = setInterval(() => {
+      void fetch("/api/me/tables")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json?.tables) setMyTables(json.tables);
+        })
+        .catch(() => undefined);
+    }, 1500);
     const r = setInterval(() => {
       void fetch(`/api/table/${tableId}/react`)
         .then((res) => res.json())
@@ -192,6 +201,7 @@ export default function TablePage() {
     document.addEventListener("visibilitychange", onShow);
     return () => {
       clearInterval(t);
+      clearInterval(tablesTick);
       clearInterval(r);
       window.removeEventListener("online", now);
       document.removeEventListener("visibilitychange", onShow);
@@ -389,14 +399,7 @@ export default function TablePage() {
   }
 
   async function goToLobby() {
-    if (!isDemo && seated) {
-      const res = await netFetch(`/api/table/${tableId}/leave`, { method: "POST" }).catch(() => null);
-      if (res && !res.ok) {
-        const json = await res.json().catch(() => ({}));
-        setError(json.error || "Could not leave");
-        return;
-      }
-    }
+    // Seats stay. Leave is a separate choice, so another table can be opened.
     router.push("/lobby");
   }
 
@@ -824,6 +827,24 @@ export default function TablePage() {
             </button>
           ) : null}
         </div>
+        {myTables.length > 1 ? (
+          <div className="cs-table-switch" role="navigation" aria-label="Your tables">
+            {myTables.map((table) => (
+              <button
+                key={table.id}
+                type="button"
+                className={`cs-hud-btn${table.yourTurn && table.id !== tableId ? " turn" : ""}`}
+                aria-current={table.id === tableId ? "page" : undefined}
+                onClick={() => {
+                  if (table.id !== tableId) router.push(`/table/${table.id}`);
+                }}
+              >
+                {table.yourTurn && table.id !== tableId ? "Your turn · " : ""}
+                {table.title}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="cs-hud-group">
           <button type="button" className="cs-hud-btn" aria-label="Lobby" onClick={() => void goToLobby()}>
             ⌂ Lobby

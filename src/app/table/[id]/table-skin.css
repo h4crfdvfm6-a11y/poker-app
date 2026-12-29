@@ -48,6 +48,20 @@
   display: flex;
   gap: 7px;
 }
+.cs-table-switch {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+  z-index: 200;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  font-family: "Shark Chip", inherit;
+}
+.cs-table-switch .cs-hud-btn.turn {
+  box-shadow: 0 0 0 2px #ffd34d;
+}
 .cs-hud-btn {
   height: 40px;
   min-width: 40px;
