@@ -90,7 +90,11 @@ export default function JackpotPage() {
               <li>Cash tables with the BAD BEAT tag only.</li>
               <li>At least 4 players dealt in, and a pot of 10 big blinds or more.</li>
               <li>The hand goes to showdown, and a very strong hand loses.</li>
-              <li>Both the loser and the winner must use both their hole cards (Omaha: exactly two).</li>
+              <li>
+                Any losing hand can win it, not only the second best. If more than one is strong enough, the strongest
+                one counts. The jackpot is paid once per hand.
+              </li>
+              <li>Both that losing hand and the winning hand must use both their hole cards (Omaha: exactly two).</li>
               <li>
                 Hold&apos;em: the losing hand needed starts at AAAKK and gets easier as the jackpot grows. Omaha: Four of a
                 Kind or better.

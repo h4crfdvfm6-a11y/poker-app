@@ -579,13 +579,15 @@ function showdown(state: EngineState) {
     evaluated.length >= 2
   ) {
     const winner = evaluated[0]!;
-    const loser = evaluated[1]!;
-    if (
-      cmpHands(winner.score, loser.score, state.gameType) > 0 &&
-      meetsBbjpTrigger(loser.score, state.bbjpTrigger) &&
-      qualifiesBbjpHoleUse(loser.seat.hole, loser.cards, state.gameType) &&
-      qualifiesBbjpHoleUse(winner.seat.hole, winner.cards, state.gameType)
-    ) {
+    // Any losing hand can win it, not only the second best. Strongest first, so if
+    // several qualify the strongest one is the losing hand, and it is paid once.
+    const loser = evaluated.find(
+      (e) =>
+        cmpHands(winner.score, e.score, state.gameType) > 0 &&
+        meetsBbjpTrigger(e.score, state.bbjpTrigger) &&
+        qualifiesBbjpHoleUse(e.seat.hole, e.cards, state.gameType),
+    );
+    if (loser && qualifiesBbjpHoleUse(winner.seat.hole, winner.cards, state.gameType)) {
       // payout amounts applied by table-play using club pool; record shares
       result.bbjpHit = {
         loserSeat: loser.seat.seat,
