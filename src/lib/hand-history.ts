@@ -162,6 +162,7 @@ export type HandSummary = {
   net: number;
   cards: string[];
   board: string[];
+  boards?: string[][];
 };
 
 /**
@@ -187,9 +188,10 @@ export async function myHands(
     net: string;
     board: string | null;
     players_json: string | null;
+    history_json: string | null;
   }>(
     `select f.id, f.created_at, f.table_id, f.hand_no, f.title, f.game_type, f.sb, f.bb, f.pot,
-            m.net, r.board, r.players_json
+            m.net, r.board, r.players_json, r.history_json
      from member_fees m
      join hand_fees f on f.id = m.hand_fee_id
      left join hand_records r on r.hand_fee_id = f.id
@@ -221,6 +223,7 @@ export async function myHands(
       net: Number(r.net),
       cards: players.find((p) => p.memberId === memberId)?.cards ?? [],
       board: r.board ? r.board.split(",").filter(Boolean) : [],
+      boards: parseHistory(r.history_json).boards,
     };
   });
 }

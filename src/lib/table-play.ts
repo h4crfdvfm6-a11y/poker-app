@@ -42,6 +42,7 @@ import {
   isAllInOrFold,
   isGameType,
   isOfc,
+  isBombPot,
   isOmaha,
   isPotLimit,
   type GameType,
@@ -878,6 +879,20 @@ function maskState(state: RuntimeState | null, viewerMemberId: string | null) {
   };
 }
 
+async function bombHandsLeft(
+  table: { id: string; format: string; game_type: string },
+  handNo: number,
+) {
+  if (table.format === "tournament") return null;
+  const game = (isGameType(table.game_type) ? table.game_type : "NLH") as GameType;
+  if (isOfc(game) || isBombPot(game) || (game !== "NLH" && !isOmaha(game))) return null;
+  const opts = await readOptions("table", table.id, TABLE_OPTIONS).catch(() => null);
+  const every = Number(opts?.bombEvery) || 0;
+  if (every <= 0) return null;
+  const next = handNo % every === 0 ? 0 : every - (handNo % every);
+  return next;
+}
+
 export async function getTableView(
   tableId: string,
   viewerMemberId: string | null,
@@ -1080,6 +1095,7 @@ export async function getTableView(
       cucuruchoAnteBb: num(refreshed.cucurucho_ante_bb || 5),
       cucuruchoEveryHands: Number(refreshed.cucurucho_every_hands || 1),
     },
+    bombHandsLeft: await bombHandsLeft(refreshed, runtime.hand_no),
     squid: refreshed.squid_enabled
       ? await readSquid(tableId, Number(refreshed.squid_target || 3))
       : null,
@@ -1332,6 +1348,24 @@ async function beginNextHand(tableId: string) {
   const straddles = isTournament
     ? null
     : await straddleOptions(tableId).catch(() => null);
+  const tableOpts = isTournament
+    ? { bombEvery: 0, bombAnte: 0, doubleBoard: false }
+    : await readOptions("table", tableId, TABLE_OPTIONS).catch(() => ({
+        bombEvery: 0,
+        bombAnte: 0,
+        doubleBoard: false,
+      }));
+  const bombEvery = Number(tableOpts.bombEvery) || 0;
+  const savedAnte = Number(tableOpts.bombAnte) || 0;
+  // A bomb pot with no ante would be an ordinary hand. 0 means one big blind.
+  const bombAnte = savedAnte > 0 ? savedAnte : num(table.bb);
+  const bombNow =
+    !isTournament &&
+    !isOfc(gameType) &&
+    !isBombPot(gameType) &&
+    (gameType === "NLH" || isOmaha(gameType)) &&
+    bombEvery > 0 &&
+    handNo % bombEvery === 0;
   const dealt = startHand(
     seats
       .filter((s) => s.member_id)
@@ -1360,6 +1394,8 @@ async function beginNextHand(tableId: string) {
       runMore:
         !isTournament &&
         Boolean((await readOptions("table", tableId, TABLE_OPTIONS).catch(() => ({ runMore: false }))).runMore),
+      bombAnte: bombNow ? bombAnte : 0,
+      doubleBoard: bombNow && Boolean(tableOpts.doubleBoard),
     },
   );
   const state = straddles ? applyStraddles(dealt, straddles) : dealt;

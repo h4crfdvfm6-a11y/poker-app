@@ -60,6 +60,7 @@ export type TableView = {
     /** cash games: how often they chose to put chips in here, whole %. Null = too few hands */
     vpip?: number | null;
   }>;
+  bombHandsLeft?: number | null;
   hand: null | {
     handNo: number;
     street: string;

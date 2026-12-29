@@ -143,8 +143,11 @@ export type EngineState = {
     votes: Record<string, 1 | 2 | 3>;
     prefix: Card[];
   };
-  /** Every board of this hand, when it was run more than once. The first board is also `board`. */
+  /** Every board of this hand. The first board is also `board`. */
   boards?: Card[][];
+  doubleBoard?: boolean;
+  /** Cards set aside for the second board, dealt street by street. */
+  secondDeck?: Card[];
 };
 
 function contenders(state: EngineState) {
@@ -265,10 +268,36 @@ function collectBets(state: EngineState) {
   state.bettingOpen = true;
 }
 
+function dealStreet(deck: Card[], n: number, board: Card[]) {
+  if (n === 3 || n === 1) deck.pop(); // burn
+  for (let i = 0; i < n; i++) board.push(deck.pop()!);
+}
+
 function dealBoard(state: EngineState, n: number) {
-  if (n === 3) state.deck.pop(); // burn
-  if (n === 1) state.deck.pop();
-  for (let i = 0; i < n; i++) state.board.push(state.deck.pop()!);
+  dealStreet(state.deck, n, state.board);
+  if (!state.doubleBoard || !state.secondDeck) return;
+  const second = state.boards?.[1] ?? [];
+  dealStreet(state.secondDeck, n, second);
+  state.boards = [
+    state.board.map((c) => ({ ...c })),
+    second.map((c) => ({ ...c })),
+  ];
+  if (second.length === 5) pushLog(state, `Second board ${second.map(cardId).join(" ")}`);
+}
+
+/** Set the second board aside before any street, so a full table never runs short. */
+function reserveSecondBoard(state: EngineState) {
+  if (!state.doubleBoard) return;
+  // Each board needs a burn and five cards. PLO6 with six players leaves exactly 16.
+  if (state.deck.length < 16) {
+    state.doubleBoard = false;
+    pushLog(state, "Not enough cards for a second board. This hand uses one board.");
+    return;
+  }
+  const reserved: Card[] = [];
+  for (let i = 0; i < 8; i++) reserved.push(state.deck.pop()!);
+  state.secondDeck = reserved;
+  state.boards = [[], []];
 }
 
 function everyoneMatched(state: EngineState) {
@@ -318,6 +347,7 @@ function dealBoardOut(state: EngineState) {
 function runOutBoardToShowdown(state: EngineState) {
   if (
     state.runMore &&
+    !state.doubleBoard &&
     !state.runVote &&
     state.board.length < 5 &&
     bettingIsOverForRunMore(state) &&
@@ -763,8 +793,13 @@ export function startHand(
     squidAnte?: number;
     /** Cucurucho ante (>0 triggers ante → flop → pot-or-fold). */
     cucuruchoAnte?: number;
-    /** Cash tables only: offer to run the board more than once when everyone left is all-in. */
+    /** Cash tables only: offer to run the board more than once when betting is over. */
     runMore?: boolean;
+    /** Cash bomb pot on a normal Hold'em or Omaha table: ante, no preflop betting. */
+    bombAnte?: number;
+    /** Deal a second board on a bomb pot. Each board's best hand wins half the pot. */
+    doubleBoard?: boolean;
+
   },
 ): EngineState {
   const gameType: GameType = opts.gameType ?? "NLH";
@@ -832,6 +867,8 @@ export function startHand(
     }
   }
   state.dealtIn = active.map((s) => s.seat);
+  state.doubleBoard = Boolean(opts.doubleBoard);
+  reserveSecondBoard(state);
 
   const squidAnte = Math.max(0, opts.squidAnte || 0);
 
@@ -858,9 +895,12 @@ export function startHand(
     return state;
   }
 
-  if (isBombPot(gameType)) {
-    // Everyone antes 1 BB; no preflop betting — start on the flop.
-    const ante = opts.bb;
+  const bombAnte = Math.max(0, opts.bombAnte || 0);
+
+  if (isBombPot(gameType) || bombAnte > 0) {
+    // Everyone antes; no preflop betting — start on the flop.
+    // The existing bomb-pot game still antes 1 BB. A scheduled bomb pot uses the club's ante.
+    const ante = isBombPot(gameType) ? opts.bb : bombAnte;
     for (const s of active) {
       takeFromStack(s, ante);
       recordEvent(state, s, "ante", s.bet);

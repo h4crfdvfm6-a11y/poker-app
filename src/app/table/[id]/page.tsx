@@ -960,6 +960,11 @@ export default function TablePage() {
           <div className="cs-pot-box">
             TOTAL POT <b>{fmt(totalPot)}</b>
           </div>
+          {view.bombHandsLeft != null ? (
+            <div className="cs-info">
+              {view.bombHandsLeft === 0 ? "Bomb pot" : `Bomb pot in ${view.bombHandsLeft}`}
+            </div>
+          ) : null}
           <div className="cs-board">
             {(hand?.board ?? []).map((c, i) => (
               <PlayingCard
@@ -969,7 +974,7 @@ export default function TablePage() {
               />
             ))}
           </div>
-          {(hand?.boards ?? []).slice(1).map((board, i) => (
+          {(hand?.boards ?? []).slice(1).filter((board) => board.length).map((board, i) => (
             <div className="cs-board" key={`board-${i + 2}`}>
               {board.map((c, j) => (
                 <PlayingCard key={`${c}-${j}`} card={c} blink={false} />
