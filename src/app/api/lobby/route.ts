@@ -9,6 +9,7 @@ import {
 import { after } from "next/server";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
+import { tidyStalledTables } from "@/lib/stalled-tables";
 import { sql } from "@/lib/db";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
@@ -29,6 +30,8 @@ export async function GET() {
     ? await sql<{ club_id: string }>("select club_id from members where id = $1 and status <> 'removed'", [playerId])
     : [];
   const clubId = mine?.club_id ?? DEFAULT_CLUB_ID;
+  // Hands that stopped because everyone at the table closed the app are finished in the background.
+  tidyStalledTables(clubId, (task) => after(() => task().catch(() => undefined)));
   const overview = await getOverview(clubId);
   // a club the app owners paused shows no games
   const paused = clubId !== DEFAULT_CLUB_ID && (await clubIsPaused(clubId));
