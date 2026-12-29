@@ -56,6 +56,7 @@ type Table = {
   mississippi_enabled?: boolean;
   bots_enabled?: boolean;
   status: string;
+  options?: { runMore?: boolean };
 };
 
 type Bbjp = {
@@ -771,6 +772,19 @@ export default function AdminPage() {
                       }
                     >
                       Bots {t.bots_enabled === false ? "OFF" : "ON"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn !py-2 !text-sm ${t.options?.runMore ? "btn-gold" : "btn-ghost"}`}
+                      onClick={() =>
+                        void fetch("/api/admin/tables", {
+                          method: "PATCH",
+                          headers: { "content-type": "application/json" },
+                          body: JSON.stringify({ id: t.id, options: { runMore: !t.options?.runMore } }),
+                        }).then(() => refresh())
+                      }
+                    >
+                      Run more {t.options?.runMore ? "ON" : "OFF"}
                     </button>
                   </div>
                 ) : null}

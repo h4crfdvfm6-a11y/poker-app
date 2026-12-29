@@ -969,6 +969,13 @@ export default function TablePage() {
               />
             ))}
           </div>
+          {(hand?.boards ?? []).slice(1).map((board, i) => (
+            <div className="cs-board" key={`board-${i + 2}`}>
+              {board.map((c, j) => (
+                <PlayingCard key={`${c}-${j}`} card={c} blink={false} />
+              ))}
+            </div>
+          ))}
           {hand?.pot ? (
             <>
               <div className="cs-chips">
@@ -1388,7 +1395,19 @@ export default function TablePage() {
             </button>
           </div>
 
-          {busted && !canShow ? (
+          {hand?.runVote && seated && view?.meSeat != null && !hand.runVote.votes[String(view.meSeat)] ? (
+            <div className="cs-actions">
+              <button type="button" className="cs-action fold" disabled={busy} onClick={() => act("run_vote", 1)}>
+                ONCE
+              </button>
+              <button type="button" className="cs-action call" disabled={busy} onClick={() => act("run_vote", 2)}>
+                TWICE
+              </button>
+              <button type="button" className="cs-action raise" disabled={busy} onClick={() => act("run_vote", 3)}>
+                THREE
+              </button>
+            </div>
+          ) : busted && !canShow ? (
             <div className="cs-actions">
               <button
                 type="button"
