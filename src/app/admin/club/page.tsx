@@ -145,6 +145,9 @@ export default function ClubAdminPage() {
               </button>
             </div>
             {popupMsg ? <span style={{ fontSize: "0.85rem", color: "#3ccf7f" }}>{popupMsg}</span> : null}
+            <Link href="/admin/notices" className="hub-goldtxt" style={{ padding: "0.4rem 0", fontSize: "0.92rem" }}>
+              Club notices with dates ›
+            </Link>
           </section>
           <nav className="hub-menu">
             <Link href="/admin/members">

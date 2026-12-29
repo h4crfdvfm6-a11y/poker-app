@@ -1,0 +1,47 @@
+/* Club notices: one at a time on the board, swipe for the next. */
+.cn-strip {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.cn-strip::-webkit-scrollbar {
+  display: none;
+}
+.cn-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.cn-page p {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cn-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.4rem;
+}
+.cn-nav button {
+  width: 2.6rem;
+  height: 2.2rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--hub-gold);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.cn-nav button:disabled {
+  opacity: 0.35;
+}
+.cn-pop p {
+  max-height: 55vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}

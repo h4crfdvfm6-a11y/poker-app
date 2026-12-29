@@ -1,0 +1,67 @@
+/* Club notices, for the club's owner and managers. */
+.nt-form label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--hub-muted);
+  font-size: 0.9rem;
+}
+.nt-form input:not([type="checkbox"]),
+.nt-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.6rem;
+  background: var(--hub-card2);
+  color: var(--hub-text);
+  color-scheme: dark;
+  font-size: 16px;
+}
+.nt-form .nt-tick {
+  grid-template-columns: 1.4rem 1fr;
+  align-items: center;
+  color: var(--hub-text);
+}
+.nt-tick input {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.nt-card {
+  display: grid;
+  gap: 0.5rem;
+}
+.nt-card.showing {
+  border-color: var(--hub-gold);
+}
+.nt-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.nt-head b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nt-acts {
+  display: grid;
+  grid-template-columns: 2.8rem 2.8rem 1fr 1fr;
+  gap: 0.5rem;
+}
+.nt-acts button {
+  min-height: 2.4rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--hub-text);
+  font-size: 0.9rem;
+}
+.nt-acts button:disabled {
+  opacity: 0.35;
+}
+.nt-msg {
+  margin: 0;
+  color: #ffb4b6;
+  font-size: 0.9rem;
+}
