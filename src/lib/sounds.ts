@@ -1,7 +1,7 @@
 /**
- * Table sounds. The real recorded sounds from the original F.A Poker table
- * (poker chips, card deal, table knock — the app's own files in /banners) are played
- * through Web Audio; tiny beeps are only a fallback while they load.
+ * Table sounds. Poker chips and the card deal are the app's own files in /banners.
+ * The check knock is made by Shark Club, not a downloaded recording.
+ * Tiny beeps are only a fallback while the files load.
  */
 
 let ctx: AudioContext | null = null;
@@ -101,7 +101,7 @@ export function setSoundsMuted(muted: boolean) {
 
 /* ---------- recorded sounds from the original table ---------- */
 const SAMPLE_FILES = {
-  // the app's own copies (uploaded by the owner), no longer the prototype site
+  // the app's own copies. The knock is synthesised for Shark Club.
   chips: "/banners/poker-chips.mp3",
   deal: "/banners/card-deal.mp3",
   knock: "/banners/check-knock.mp3",

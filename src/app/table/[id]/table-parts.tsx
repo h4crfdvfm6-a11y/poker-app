@@ -179,22 +179,11 @@ export type TableView = {
   };
 };
 
-/**
- * Image assets for the table. The casino background still comes from the
- * prototype worker until it is copied into /public/table — then set
- * NEXT_PUBLIC_TABLE_ASSET_BASE=/table (or change the default below).
- */
-const TABLE_ASSET_BASE = (
-  process.env.NEXT_PUBLIC_TABLE_ASSET_BASE ||
-  "https://cold-wildflower-f465.cardsharksclublondon.workers.dev"
-).replace(/\/$/, "");
-
-const asset = (name: string) => `url("${TABLE_ASSET_BASE}/${name}")`;
-// Shark Club chips ship with the app, independent of the background asset host.
+// Shark Club chips ship with the app. Wide screens use the table photo already in /banners.
 export const chipAsset = (color: string) => `url("/table/chip-${color}.png")`;
 
 export const SKIN_VARS = {
-  "--cs-bg-landscape": asset("landscape-casino.jpg"),
+  "--cs-bg-landscape": 'url("/banners/casino-table.jpg")',
   "--cs-card-logo": 'url("/brand/logo.jpg")',
 } as CSSProperties;
 
