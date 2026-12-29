@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { sql } from "./db";
 
 const ADMIN_COOKIE = "fa_admin";
 const PLAYER_COOKIE = "fa_player";
@@ -110,6 +111,14 @@ export async function getPlayerId(): Promise<string | null> {
   const payload = verifyToken(jar.get(PLAYER_COOKIE)?.value);
   if (!payload || payload === "admin") return null;
   return payload;
+}
+
+/** The signed-in player, unless they were removed or deleted their account on another device. */
+export async function getActivePlayerId(): Promise<string | null> {
+  const playerId = await getPlayerId();
+  if (!playerId) return null;
+  const [m] = await sql<{ status: string }>("select status from members where id = $1", [playerId]);
+  return m && m.status !== "removed" ? playerId : null;
 }
 
 export async function clearPlayerSession() {

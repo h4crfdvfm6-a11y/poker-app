@@ -3,7 +3,7 @@ import {
   unregisterFromTournament,
 } from "@/lib/club";
 import { assertSameOrigin } from "@/lib/csrf";
-import { getPlayerId } from "@/lib/session";
+import { getActivePlayerId } from "@/lib/session";
 import { afterRepeatRegister } from "@/lib/sng-repeat";
 
 export async function POST(
@@ -13,7 +13,7 @@ export async function POST(
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
   const { id } = await ctx.params;
-  const playerId = await getPlayerId();
+  const playerId = await getActivePlayerId();
   if (!playerId) {
     return Response.json({ error: "Join the club lobby first" }, { status: 401 });
   }

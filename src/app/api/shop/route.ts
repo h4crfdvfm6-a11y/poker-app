@@ -5,10 +5,10 @@ import {
   listShopCatalog,
   purchaseShopItem,
 } from "@/lib/shop";
-import { getPlayerId } from "@/lib/session";
+import { getActivePlayerId } from "@/lib/session";
 
 export async function GET() {
-  const playerId = await getPlayerId();
+  const playerId = await getActivePlayerId();
   const catalog = await listShopCatalog();
   const me = playerId ? await getMemberCosmetics(playerId) : null;
   return Response.json({
@@ -21,7 +21,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
-  const playerId = await getPlayerId();
+  const playerId = await getActivePlayerId();
   if (!playerId) {
     return Response.json({ error: "Join the club first" }, { status: 401 });
   }

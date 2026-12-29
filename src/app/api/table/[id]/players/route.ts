@@ -1,12 +1,12 @@
 import { tableClubId } from "@/lib/club";
 import { assertSameOrigin } from "@/lib/csrf";
 import { REPORT_REASONS, makeReport, playersAtTable, seatMember } from "@/lib/safety";
-import { getPlayerId } from "@/lib/session";
+import { getActivePlayerId } from "@/lib/session";
 
 /** Table ☰ menu → Report a player: the real players here and the report reasons. */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const me = await getPlayerId();
+  const me = await getActivePlayerId();
   if (!me) return Response.json({ error: "Log in first" }, { status: 401 });
   const players = await playersAtTable(id, me);
   return Response.json({
@@ -20,7 +20,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
   const { id } = await ctx.params;
-  const me = await getPlayerId();
+  const me = await getActivePlayerId();
   if (!me) return Response.json({ error: "Log in first" }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as {
     action?: string;

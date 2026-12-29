@@ -1,12 +1,12 @@
 import { setAvatar } from "@/lib/avatars";
 import { assertSameOrigin } from "@/lib/csrf";
-import { getPlayerId } from "@/lib/session";
+import { getActivePlayerId } from "@/lib/session";
 
 /** Choose your avatar (from the table menu). */
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
   if (csrf) return csrf;
-  const playerId = await getPlayerId();
+  const playerId = await getActivePlayerId();
   if (!playerId) return Response.json({ error: "Join the club first" }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as { avatar?: string };
   try {

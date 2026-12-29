@@ -137,9 +137,11 @@ export async function markShown(tableId: string, handNo: number, seat: number) {
     const p = players.find((x) => x.seat === seat);
     if (!p || p.shown) return;
     p.shown = true;
-    await sql(`update hand_records set players_json = $2 where hand_fee_id = $1`, [
+    // only if nothing else (such as an account deletion) changed it meanwhile
+    await sql(`update hand_records set players_json = $2 where hand_fee_id = $1 and players_json = $3`, [
       row.id,
       JSON.stringify(players),
+      row.players_json,
     ]);
   } catch (error) {
     console.error("markShown", error);

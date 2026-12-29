@@ -1186,6 +1186,8 @@ export async function registerForTournament(tournamentId: string, memberId: stri
       [tournamentId, memberId],
     );
     if (existing.length) throw new Error("Already registered");
+    const [entrant] = await q<{ status: string }>("select status from members where id = $1 for update", [memberId]);
+    if (!entrant || entrant.status === "removed") throw new Error("You are no longer in this club");
     if (total > 0) {
       const paid = await q(
         `update members set chip_balance = chip_balance - $1

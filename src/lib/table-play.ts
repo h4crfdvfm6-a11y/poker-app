@@ -1423,11 +1423,12 @@ export async function sitAtTable(
       [tableId, memberId],
     );
     if (already.length) throw new Error("Already seated");
-    const [member] = await q<{ display_name: string; chip_balance: string; club_id: string }>(
-      "select display_name, chip_balance, club_id from members where id = $1 for update",
+    const [member] = await q<{ display_name: string; chip_balance: string; club_id: string; status: string }>(
+      "select display_name, chip_balance, club_id, status from members where id = $1 for update",
       [memberId],
     );
     if (!member) throw new Error("Player not found");
+    if (member.status === "removed") throw new Error("You are no longer in this club");
     if (member.club_id !== open!.club_id) throw new Error("This table belongs to another club");
     if (num(member.chip_balance) < buyIn) throw new Error("Not enough club chips");
     const claimed = await q(
