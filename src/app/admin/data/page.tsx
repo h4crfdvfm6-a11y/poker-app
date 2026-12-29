@@ -112,6 +112,11 @@ export default function ClubDataPage() {
               <b>{data ? gbp(data.fee) : "–"}</b>
             </div>
           </div>
+          {data && data.byDay.length > 0 ? (
+            <a className="hub-download" href={`/api/admin/club-data?days=${days}&end=${end}&format=csv`} download>
+              Download as spreadsheet (CSV)
+            </a>
+          ) : null}
           {data && data.byDay.length === 0 ? <p className="hub-empty">No games in these days.</p> : null}
           {data?.byDay.map((d) => (
             <section key={d.day} style={{ display: "grid", gap: "0.7rem" }}>
