@@ -71,6 +71,25 @@ void test("tournaments start by themselves at the set time, or are cancelled and
     await sql("update tournaments set status = 'cancelled' where id = any($1)", [[early.id, byHand.id]]);
   });
 
+  await t.test("a paused club's tournament doesn't start, and everyone is paid back", async () => {
+    const x = await make("Paused club", soon);
+    const before = [await chips(ann.id), await chips(bob.id)];
+    for (const p of [ann, bob]) await club.registerForTournament(x.id, p.id);
+    await move(x.id, -1);
+    await sql("update clubs set status = 'suspended' where id = $1", [club.DEFAULT_CLUB_ID]);
+    try {
+      assert.deepEqual(await runDueTournaments(), { started: 0, cancelled: 0 });
+      assert.equal(await status(x.id), "scheduled");
+      await move(x.id, -20);
+      assert.deepEqual(await runDueTournaments(), { started: 0, cancelled: 1 });
+    } finally {
+      await sql("update clubs set status = 'active' where id = $1", [club.DEFAULT_CLUB_ID]);
+    }
+    assert.equal(await status(x.id), "cancelled");
+    assert.deepEqual([await chips(ann.id), await chips(bob.id)], before);
+    await sql("delete from admin_audit where detail like 'Paused club%'");
+  });
+
   await t.test("at its time it starts once, with many phones looking together", async () => {
     const x = await make("On time", soon);
     for (const p of [ann, bob]) await club.registerForTournament(x.id, p.id);
