@@ -3,7 +3,7 @@ import { notMine, requireClubAdmin } from "@/lib/admin-auth";
 import { assertSameOrigin } from "@/lib/csrf";
 import { cancelScheduledTournament } from "@/lib/tournament-cancel";
 import { stopRunningTournament } from "@/lib/tournament-stop";
-import { setTournamentPayouts } from "@/lib/mtt";
+import { editTournament } from "@/lib/play-edits";
 
 /**
  * Cancel a tournament before it starts (everyone is refunded), or with
@@ -44,7 +44,10 @@ export async function DELETE(
   }
 }
 
-/** Change the payout percentages before or during a tournament (blank = automatic). */
+/**
+ * Change the payout percentages before or during a tournament (blank = automatic),
+ * or its extra options before it starts. Sent together, both are saved or neither.
+ */
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> },
@@ -56,11 +59,12 @@ export async function PATCH(
   const { id } = await context.params;
   const other = await notMine(ctx, "tournament", id);
   if (other) return other;
-  const body = (await request.json().catch(() => ({}))) as { payouts?: string | number[] | null };
+  const body = (await request.json().catch(() => ({}))) as {
+    payouts?: string | number[] | null;
+    options?: unknown;
+  };
   try {
-    const payouts = await setTournamentPayouts(id, body.payouts ?? null);
-    await logAdmin("Tournament payouts", `${id} · ${payouts ? `${payouts.join("/")}%` : "automatic"}`, ctx.clubId);
-    return Response.json({ payouts });
+    return Response.json(await editTournament(id, ctx.clubId, body));
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Failed" },

@@ -1,0 +1,106 @@
+/**
+ * Extra options for cash tables and tournaments: the list, and the checks.
+ *
+ * To add one, add a line to TABLE_OPTIONS or TOURNAMENT_OPTIONS. It then shows
+ * by itself in the "Extra options" part of the create form, is checked and saved
+ * by option-store.ts, and needs no database change. Read it on the server with
+ * readOptions(). Every switch is off until the club turns it on, and a number's
+ * default must mean "as it is today".
+ *
+ * This file is also used by the admin pages, so keep database code out of it.
+ */
+
+type Base = { key: string; label: string; help?: string };
+export type SwitchOption = Base & { type: "switch" };
+export type NumberOption = Base & {
+  type: "number";
+  /** used when nothing is saved: must leave the game as it is today */
+  default: number;
+  min: number;
+  max: number;
+  /** false = whole numbers only (the normal case) */
+  decimals?: boolean;
+};
+export type OptionDef = SwitchOption | NumberOption;
+export type OptionValue = boolean | number;
+export type OptionValues = Record<string, OptionValue>;
+export type OptionKind = "table" | "tournament";
+
+export const TABLE_OPTIONS: readonly OptionDef[] = [];
+export const TOURNAMENT_OPTIONS: readonly OptionDef[] = [];
+
+export function optionDefs(kind: OptionKind): readonly OptionDef[] {
+  return kind === "table" ? TABLE_OPTIONS : TOURNAMENT_OPTIONS;
+}
+
+function valid(def: OptionDef, value: unknown): value is OptionValue {
+  if (def.type === "switch") return typeof value === "boolean";
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= def.min &&
+    value <= def.max &&
+    (def.decimals === true || Number.isInteger(value))
+  );
+}
+
+function plainObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** Saved values made safe: anything missing or not allowed becomes the default. Never throws. */
+export function withDefaults(defs: readonly OptionDef[], saved: unknown): OptionValues {
+  const from = plainObject(saved) ?? {};
+  const out: OptionValues = {};
+  for (const def of defs) {
+    const value = Object.hasOwn(from, def.key) ? from[def.key] : undefined;
+    out[def.key] = valid(def, value) ? value : def.type === "switch" ? false : def.default;
+  }
+  return out;
+}
+
+/** Values sent by an admin: only the ones sent, and an error for anything unknown or not allowed. */
+export function checkOptions(defs: readonly OptionDef[], sent: unknown): OptionValues {
+  if (sent === undefined || sent === null) return {};
+  const from = plainObject(sent);
+  if (!from) throw new Error("Extra options are not valid");
+  const out: OptionValues = {};
+  for (const [key, value] of Object.entries(from)) {
+    const def = defs.find((d) => d.key === key);
+    if (!def) throw new Error("Unknown extra option");
+    if (!valid(def, value)) {
+      throw new Error(
+        def.type === "switch"
+          ? `${def.label}: must be on or off`
+          : `${def.label}: enter a ${def.decimals ? "" : "whole "}number from ${def.min} to ${def.max}`,
+      );
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+/** What the form holds while the admin is typing: only the options they touched. */
+export type OptionDraft = Record<string, boolean | string>;
+
+/** Form values ready to send. An empty number box means "leave it at the default". */
+export function draftToValues(defs: readonly OptionDef[], draft: OptionDraft): OptionValues {
+  const out: OptionValues = {};
+  for (const def of defs) {
+    const value = draft[def.key];
+    if (value === undefined) continue;
+    if (def.type === "switch") out[def.key] = value === true;
+    else if (String(value).trim() !== "") out[def.key] = Number(value);
+  }
+  return out;
+}
+
+/** For the admin log, e.g. "Rabbit hunt on · Ante 5". */
+export function describeOptions(defs: readonly OptionDef[], values: OptionValues): string {
+  return defs
+    .filter((d) => Object.hasOwn(values, d.key))
+    .map((d) => (d.type === "switch" ? `${d.label} ${values[d.key] ? "on" : "off"}` : `${d.label} ${values[d.key]}`))
+    .join(" · ");
+}

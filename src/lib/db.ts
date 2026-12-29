@@ -16,7 +16,7 @@ let local: Promise<PGlite> | undefined;
 /** Serialize all local PGlite work — one session cannot nest concurrent BEGIN/COMMIT. */
 let localGate: Promise<void> = Promise.resolve();
 
-type SqlFn = <T = Record<string, unknown>>(
+export type SqlFn = <T = Record<string, unknown>>(
   text: string,
   params?: unknown[],
 ) => Promise<T[]>;

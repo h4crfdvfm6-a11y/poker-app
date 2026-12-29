@@ -1,5 +1,18 @@
-import { sql } from "./db";
+import { sql, type SqlFn } from "./db";
 import { id } from "./ids";
+
+/**
+ * Write one line to the admin log inside a transaction. Throws when it can't be
+ * written, so a change that must be in the log is undone with it.
+ */
+export async function writeAdminLog(q: SqlFn, action: string, detail: string, clubId: string) {
+  await q(`insert into admin_audit (id, action, detail, club_id) values ($1, $2, $3, $4)`, [
+    id("aud"),
+    action,
+    detail.slice(0, 2000),
+    clubId,
+  ]);
+}
 
 /** Write one line to the admin log. Never throws: logging must not break the action. */
 export async function logAdmin(action: string, detail: unknown = "", clubId?: string) {
