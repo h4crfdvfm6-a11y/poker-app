@@ -45,18 +45,26 @@ test("the existing bomb pot game still antes one big blind", () => {
   assert.equal(state.seats.reduce((sum, s) => sum + s.contributed, 0), 4);
 });
 
+test("a bomb pot with a double board shows both flops at once", () => {
+  const state = startHand(seats(2, 40), { ...base, bombAnte: 4, doubleBoard: true });
+  assert.equal(state.street as string, "flop");
+  assert.equal(state.board.length, 3);
+  assert.equal(state.boards?.[1]?.length, 3);
+});
+
 test("a double board deals both boards street by street and splits the pot", () => {
   const state = startHand(seats(2, 40), { ...base, doubleBoard: true });
-  assert.equal(state.street, "preflop");
+  assert.equal(state.street as string, "preflop");
   assert.equal(state.boards?.[1]?.length, 0);
   let guard = 0;
   while (state.street !== "showdown" && guard++ < 20) {
     if (state.toAct == null) break;
-    if (state.street === "flop") {
+    const street: string = state.street;
+    if (street === "flop") {
       assert.equal(state.board.length, 3);
       assert.equal(state.boards?.[1]?.length, 3);
     }
-    if (state.street === "turn") {
+    if (street === "turn") {
       assert.equal(state.board.length, 4);
       assert.equal(state.boards?.[1]?.length, 4);
     }
