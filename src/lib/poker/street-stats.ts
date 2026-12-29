@@ -74,9 +74,13 @@ function stealChance(events: HistoryEvent[], memberId: string, button?: number) 
 
 function streetBet(events: HistoryEvent[], street: "flop" | "turn", memberId: string, raiser: string | null) {
   const onStreet = events.filter((e) => e.street === street && e.kind !== "refund");
+  const firstMine = onStreet.find((e) => e.memberId === memberId);
+  const betBefore = firstMine
+    ? onStreet.some((e) => e.n < firstMine.n && (e.kind === "bet" || e.kind === "raise"))
+    : true;
   const cbet = onStreet.find((e) => e.kind === "bet" || e.kind === "raise");
-  const madeCbet = Boolean(raiser === memberId && cbet && cbet.memberId === memberId);
-  const cbetChance = raiser === memberId && onStreet.some((e) => e.memberId === memberId);
+  const madeCbet = Boolean(raiser === memberId && firstMine && !betBefore && (firstMine.kind === "bet" || firstMine.kind === "raise"));
+  const cbetChance = Boolean(raiser === memberId && firstMine && !betBefore);
   let faced = false;
   let fold = false;
   let call = false;

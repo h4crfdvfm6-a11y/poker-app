@@ -55,6 +55,19 @@ test("a button raise after folds is an attempt to steal", () => {
   assert.equal(summary.steal, 100);
 });
 
+test("a continuation-bet chance needs the raiser to act before anyone else bets", () => {
+  const events = [
+    ev(0, "preflop", "sb", "blind"),
+    ev(1, "preflop", "bb", "blind"),
+    ev(2, "preflop", "sb", "raise"),
+    ev(3, "preflop", "bb", "call"),
+    ev(4, "flop", "bb", "bet"),
+    ev(5, "flop", "sb", "fold"),
+  ];
+  const summary = summarizeStreets(many(() => hand(events), 12), "sb");
+  assert.equal(summary.flopCbet, null);
+});
+
 test("the preflop raiser betting the flop is a continuation bet", () => {
   const events = [
     ev(0, "preflop", "sb", "blind"),

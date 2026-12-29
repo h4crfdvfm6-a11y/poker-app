@@ -464,24 +464,29 @@ export async function myStreetStats(memberId: string, days: number, gameType?: s
     };
   });
   const streets: StreetSummary = summarizeStreets(hands, memberId);
+  const preflop = summarizePreflop(hands, memberId);
   const sinceBest = new Date(Date.now() - 90 * 86_400_000).toISOString();
-  const notable = await sql<{
-    id: string;
-    created_at: Date | string;
-    net: string;
-    players_json: string | null;
-    game_type: string;
-  }>(
-    `select f.id::text as id, m.created_at, m.net, r.players_json, f.game_type
-     from member_fees m
-     join hand_fees f on f.id = m.hand_fee_id
-     left join hand_records r on r.hand_fee_id = m.hand_fee_id
-     where m.member_id = $1 and m.created_at >= $2::timestamptz
-       and ($3::text is null or f.game_type = $3)
-     order by m.net desc`,
-    [memberId, sinceBest, gameType || null],
-  );
-  const pack = (row: (typeof notable)[number]): NotableHand => {
+  const notableSql = (order: "desc" | "asc", sign: ">" | "<") =>
+    sql<{
+      id: string;
+      created_at: Date | string;
+      net: string;
+      players_json: string | null;
+      game_type: string;
+    }>(
+      `select f.id::text as id, m.created_at, m.net, r.players_json, f.game_type
+       from member_fees m
+       join hand_fees f on f.id = m.hand_fee_id
+       left join hand_records r on r.hand_fee_id = m.hand_fee_id
+       where m.member_id = $1 and m.created_at >= $2::timestamptz
+         and ($3::text is null or f.game_type = $3)
+         and m.net ${sign} 0
+       order by m.net ${order}
+       limit 3`,
+      [memberId, sinceBest, gameType || null],
+    );
+  const [bestRows, worstRows] = await Promise.all([notableSql("desc", ">"), notableSql("asc", "<")]);
+  const pack = (row: (typeof bestRows)[number]): NotableHand => {
     let cards: string[] = [];
     try {
       const players = JSON.parse(row.players_json || "[]") as Array<{ memberId: string; cards: string[] }>;
@@ -499,7 +504,8 @@ export async function myStreetStats(memberId: string, days: number, gameType?: s
   };
   return {
     streets,
-    best: notable.slice(0, 3).map(pack),
-    worst: notable.slice(-3).reverse().map(pack),
+    preflop,
+    best: bestRows.map(pack),
+    worst: worstRows.map(pack),
   };
 }

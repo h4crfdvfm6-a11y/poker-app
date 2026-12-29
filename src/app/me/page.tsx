@@ -222,6 +222,7 @@ export default function MyDataPage() {
 
               <section className="md-games">
                 <h3>Game</h3>
+                <p className="hub-muted md-note">This choice changes the hand-history numbers below, and the preflop numbers above.</p>
                 <select className="field" value={game} onChange={(e) => setGame(e.target.value)} aria-label="Game type">
                   <option value="">All games</option>
                   {(stats?.games ?? []).map((g) => (
@@ -237,9 +238,9 @@ export default function MyDataPage() {
                 <p className="hub-muted md-note">A dash means fewer than 10 chances.</p>
                 <div className="md-grid">
                   <div className="hub-card"><span className="hub-muted">Continuation bet</span><b>{rate(street?.streets.flopCbet ?? null)}</b><small className="hub-muted">You raised before the flop, then bet the flop.</small></div>
-                  <div className="hub-card"><span className="hub-muted">Fold to c-bet</span><b>{rate(street?.streets.flopFold ?? null)}</b></div>
-                  <div className="hub-card"><span className="hub-muted">Call c-bet</span><b>{rate(street?.streets.flopCall ?? null)}</b></div>
-                  <div className="hub-card"><span className="hub-muted">Raise c-bet</span><b>{rate(street?.streets.flopRaise ?? null)}</b></div>
+                  <div className="hub-card"><span className="hub-muted">Fold to c-bet</span><b>{rate(street?.streets.flopFold ?? null)}</b><small className="hub-muted">You folded when the preflop raiser bet the flop.</small></div>
+                  <div className="hub-card"><span className="hub-muted">Call c-bet</span><b>{rate(street?.streets.flopCall ?? null)}</b><small className="hub-muted">You called that flop bet.</small></div>
+                  <div className="hub-card"><span className="hub-muted">Raise c-bet</span><b>{rate(street?.streets.flopRaise ?? null)}</b><small className="hub-muted">You raised that flop bet.</small></div>
                 </div>
               </section>
 
@@ -247,9 +248,9 @@ export default function MyDataPage() {
                 <h3>Turn</h3>
                 <div className="md-grid">
                   <div className="hub-card"><span className="hub-muted">Continuation bet</span><b>{rate(street?.streets.turnCbet ?? null)}</b><small className="hub-muted">You were the last raiser, then bet the turn.</small></div>
-                  <div className="hub-card"><span className="hub-muted">Fold to c-bet</span><b>{rate(street?.streets.turnFold ?? null)}</b></div>
-                  <div className="hub-card"><span className="hub-muted">Call c-bet</span><b>{rate(street?.streets.turnCall ?? null)}</b></div>
-                  <div className="hub-card"><span className="hub-muted">Raise c-bet</span><b>{rate(street?.streets.turnRaise ?? null)}</b></div>
+                  <div className="hub-card"><span className="hub-muted">Fold to c-bet</span><b>{rate(street?.streets.turnFold ?? null)}</b><small className="hub-muted">You folded when the last raiser bet the turn.</small></div>
+                  <div className="hub-card"><span className="hub-muted">Call c-bet</span><b>{rate(street?.streets.turnCall ?? null)}</b><small className="hub-muted">You called that turn bet.</small></div>
+                  <div className="hub-card"><span className="hub-muted">Raise c-bet</span><b>{rate(street?.streets.turnRaise ?? null)}</b><small className="hub-muted">You raised that turn bet.</small></div>
                 </div>
               </section>
 
@@ -257,7 +258,7 @@ export default function MyDataPage() {
                 <h3>River</h3>
                 <div className="md-grid">
                   <div className="hub-card"><span className="hub-muted">Went to showdown</span><b>{rate(street?.streets.wtsd ?? null)}</b><small className="hub-muted">You saw the flop and were still in at the end.</small></div>
-                  <div className="hub-card"><span className="hub-muted">Won at showdown</span><b>{rate(street?.streets.wsd ?? null)}</b></div>
+                  <div className="hub-card"><span className="hub-muted">Won at showdown</span><b>{rate(street?.streets.wsd ?? null)}</b><small className="hub-muted">You won chips when the hand reached a showdown.</small></div>
                   <div className="hub-card"><span className="hub-muted">Total aggression</span><b>{street?.streets.aggression == null ? "—" : street.streets.aggression}</b><small className="hub-muted">Bets and raises after the flop, divided by calls.</small></div>
                 </div>
               </section>

@@ -252,7 +252,7 @@ export default function HandsPage() {
       {direct ? <Replay hand={direct} onBack={() => setDirect(null)} /> : null}
       {open ? <GameHands game={open} onBack={close} /> : null}
       {/* stays in place, so Back returns to the same spot and filter */}
-      <main className="hub" hidden={open != null}>
+      <main className="hub" hidden={open != null || direct != null}>
         <header className="hub-top">
           <Link href="/lobby" className="hub-back" aria-label="Back to the club">
             ‹
