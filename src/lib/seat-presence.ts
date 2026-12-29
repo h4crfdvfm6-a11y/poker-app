@@ -79,6 +79,22 @@ export async function mySeatedTables(memberId: string) {
   );
 }
 
+/** Keep the player's other tables moving while they look at one of them. */
+export async function keepOtherTablesMoving(memberId: string, exceptTableId: string) {
+  const tables = await mySeatedTables(memberId);
+  if (tables.length < 2) return;
+  const { enforceActionTimeout } = await import("./action-timeout");
+  const { getTableView } = await import("./table-play");
+  const { manageTestBots } = await import("./test-bots");
+  for (const table of tables) {
+    if (table.table_id === exceptTableId) continue;
+    await enforceActionTimeout(table.table_id).catch(() => undefined);
+    await processPendingLeaves(table.table_id).catch(() => undefined);
+    await manageTestBots(table.table_id, memberId).catch(() => undefined);
+    await getTableView(table.table_id, memberId, { advance: true }).catch(() => undefined);
+  }
+}
+
 /** The player is looking at this table right now. Other tables they sit at stay seen too. */
 export async function markSeen(tableId: string, memberId: string) {
   await ensurePresenceSchema();

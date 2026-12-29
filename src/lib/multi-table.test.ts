@@ -53,4 +53,46 @@ void test("a player can sit at more than one table without losing the first seat
   assert.equal((await mySeatedTables("mt_a")).length, MAX_TABLES);
   assert.equal(await tablesFull("mt_a", "mt_5"), true);
   assert.equal(await tablesFull("mt_a", "mt_1"), false);
+
+  const { sitAtTable, addBot, getTableView } = await import("./table-play");
+  const { keepOtherTablesMoving } = await import("./seat-presence");
+  await sql(
+    `insert into members (id, club_id, display_name, role, chip_balance) values ('mt_b', $1, 'Both', 'player', 2000)`,
+    [DEFAULT_CLUB_ID],
+  );
+  for (const id of ["mt_a1", "mt_b1"]) {
+    await sql(
+      `insert into cash_tables (id, club_id, title, format, sb, bb, seats, buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled)
+       values ($1, $2, $1, 'ring', 1, 2, 6, 100, 400, 0, 0, false)`,
+      [id, DEFAULT_CLUB_ID],
+    );
+    await sitAtTable(id, "mt_b", 0, 200);
+    await addBot(id, 1);
+  }
+  await getTableView("mt_a1", "mt_b", { advance: true });
+  let other = await getTableView("mt_b1", "mt_b", { advance: true });
+  if (other.hand?.toAct === other.meSeat) {
+    const call = other.hand.seats.find((s) => s.seat === other.meSeat);
+    await playAction(other, call);
+  }
+  async function playAction(view: typeof other, _seat: unknown) {
+    const toCall = (view.hand?.currentBet ?? 0) - (view.hand?.seats.find((s) => s.seat === view.meSeat)?.bet ?? 0);
+    const { playerAction } = await import("./table-play");
+    await playerAction("mt_b1", "mt_b", toCall > 0 ? "call" : "check");
+  }
+  const before = await sql<{ version: number; hand_no: number }>(
+    "select version, hand_no from table_runtime where table_id = 'mt_b1'",
+  );
+  let moved = false;
+  for (let i = 0; i < 20 && !moved; i++) {
+    await keepOtherTablesMoving("mt_b", "mt_a1");
+    const after = await sql<{ version: number; hand_no: number }>(
+      "select version, hand_no from table_runtime where table_id = 'mt_b1'",
+    );
+    moved =
+      Number(after[0]!.version) > Number(before[0]!.version) ||
+      Number(after[0]!.hand_no) > Number(before[0]!.hand_no);
+    if (!moved) await new Promise((r) => setTimeout(r, 250));
+  }
+  assert.ok(moved, "the table that is not being watched still moves");
 });

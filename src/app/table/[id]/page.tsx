@@ -141,6 +141,7 @@ export default function TablePage() {
       return;
     }
     setView(json);
+    if (Array.isArray(json.myTables)) setMyTables(json.myTables);
     if (!buyInFilled.current && json.table) {
       buyInFilled.current = true;
       setBuyIn(String(json.table.buyinMin));
@@ -175,14 +176,6 @@ export default function TablePage() {
     void load();
     if (isDemo) return;
     const t = setInterval(() => void load(), 1200);
-    const tablesTick = setInterval(() => {
-      void fetch("/api/me/tables")
-        .then((res) => (res.ok ? res.json() : null))
-        .then((json) => {
-          if (json?.tables) setMyTables(json.tables);
-        })
-        .catch(() => undefined);
-    }, 1500);
     const r = setInterval(() => {
       void fetch(`/api/table/${tableId}/react`)
         .then((res) => res.json())
@@ -201,7 +194,6 @@ export default function TablePage() {
     document.addEventListener("visibilitychange", onShow);
     return () => {
       clearInterval(t);
-      clearInterval(tablesTick);
       clearInterval(r);
       window.removeEventListener("online", now);
       document.removeEventListener("visibilitychange", onShow);

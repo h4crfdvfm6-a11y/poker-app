@@ -8,6 +8,7 @@ import {
 } from "@/lib/club";
 import { after } from "next/server";
 import { runDueTournaments } from "@/lib/tournament-autostart";
+import { mySeatedTables } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { tidyStalledTables } from "@/lib/stalled-tables";
 import { sql } from "@/lib/db";
@@ -21,8 +22,6 @@ import { clubLevel, clubNotice, clubPlayerCount, clubPopup, seatedByTable } from
 export async function GET() {
   const playerId = await getPlayerId();
   // A player can sit at more than one table, so opening the lobby does not take their seats.
-  // A leave they already asked for still finishes when that table is looked at.
-  const leaving = 0;
   // the lobby shows the player's own club (Shark Club for visitors)
   const [mine] = playerId
     ? await sql<{ club_id: string }>("select club_id from members where id = $1 and status <> 'removed'", [playerId])
@@ -92,6 +91,6 @@ export async function GET() {
     },
     me,
     myTournamentIds,
-    leaving,
+    myTables: playerId ? await mySeatedTables(playerId).catch(() => []) : [],
   });
 }
