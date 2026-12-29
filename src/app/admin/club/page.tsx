@@ -154,7 +154,10 @@ export default function ClubAdminPage() {
               <span className="ico">{CHIP_SIGN}</span>Counter<span className="go">›</span>
             </Link>
             <Link href="/admin/data">
-              <span className="ico">📊</span>Game Data<span className="go">›</span>
+              <span className="ico">📊</span>Club Data<span className="go">›</span>
+            </Link>
+            <Link href="/games">
+              <span className="ico">🏁</span>Game Data<span className="go">›</span>
             </Link>
             <Link href="/admin">
               <span className="ico">⚙️</span>Tables, chips, members, rake &amp; jackpot<span className="go">›</span>
