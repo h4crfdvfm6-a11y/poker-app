@@ -13,7 +13,7 @@ process.env.DATABASE_URL = "";
 void test("PLO Bounty Hunters tournament pays every bounty and the prize pool", { timeout: 10 * 60_000 }, async (t) => {
   const { sql, closeDatabase } = await import("./db");
   t.after(closeDatabase);
-  const { ensureClubSeeded, DEFAULT_CLUB_ID } = await import("./club");
+  const { ensureClubSeeded, DEFAULT_CLUB_ID, houseMemberId } = await import("./club");
   const { startTournament } = await import("./tournament");
   const { getTableView } = await import("./table-play");
   const { tournamentInfo } = await import("./tournament-info");
@@ -35,6 +35,10 @@ void test("PLO Bounty Hunters tournament pays every bounty and the prize pool", 
     );
     await sql("insert into tournament_entries (tournament_id, member_id) values ($1, $2)", [key, m]);
   }
+  const botFund = async () => {
+    const [row] = await sql<{ bot_float: string }>("select bot_float from club_rake where club_id = $1", [DEFAULT_CLUB_ID]);
+    return Number(row!.bot_float);
+  };
   await startTournament(key);
   await sql(
     `update table_seats set is_bot = true where member_id is not null
@@ -42,6 +46,7 @@ void test("PLO Bounty Hunters tournament pays every bounty and the prize pool", 
     [key],
   );
 
+  const fundBefore = await botFund();
   const [started] = await sql<{ prize_pool: string }>("select prize_pool from tournaments where id = $1", [key]);
   assert.equal(Number(started!.prize_pool), 450, "prize pool = half the buy-ins");
   const heads = await sql<{ bounty: string }>("select bounty from tournament_entries where tournament_id = $1", [key]);
@@ -93,4 +98,13 @@ void test("PLO Bounty Hunters tournament pays every bounty and the prize pool", 
   const won = rows.reduce((a, r) => a + Number(r.bounties_won), 0);
   // 9 × 50 = 450 in bounties, all paid, including remainder pennies from a split
   assert.equal(Math.round(won * 100) / 100, 450, `bounties paid ${won}`);
+  // every seat was played by a bot: prizes (450) and bounties (450) all go back to the bot fund
+  assert.equal(Math.round((await botFund()) * 100 - fundBefore * 100), 90_000, "nothing a bot wins disappears");
+  const [log] = await sql<{ total: string; players: number }>(
+    `select sum(amount) as total, count(*) filter (where member_id <> $2)::int as players
+     from chip_ledger where reason = $1`,
+    [`mtt_bounty:${key}`, houseMemberId(DEFAULT_CLUB_ID)],
+  );
+  assert.equal(Number(log!.total), 450, "the chip log matches the bounties");
+  assert.equal(log!.players, 0, "no player account is touched by a bot's bounty");
 });

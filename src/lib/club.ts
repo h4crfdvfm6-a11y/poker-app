@@ -219,8 +219,9 @@ export function houseMemberId(clubId = DEFAULT_CLUB_ID) {
   return clubId === DEFAULT_CLUB_ID ? HOUSE_MEMBER_ID : `mem_house_${clubId}`;
 }
 
-async function ensureHouseMember(clubId = DEFAULT_CLUB_ID) {
-  await sql(
+/** `q` runs it inside a transaction that is already open. */
+export async function ensureHouseMember(clubId = DEFAULT_CLUB_ID, q: typeof sql = sql) {
+  await q(
     `insert into members (id, club_id, display_name, role, chip_balance, status)
      values ($1, $2, 'Club House', 'system', 0, 'active')
      on conflict (id) do nothing`,

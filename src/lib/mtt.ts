@@ -1,3 +1,4 @@
+import { ensureHouseMember, houseMemberId } from "./club";
 import { sql } from "./db";
 import { id } from "./ids";
 import { effectivePayouts, readPayoutInput } from "./payouts";
@@ -163,7 +164,7 @@ export async function finishTournament(q: Q, t: TournamentRow) {
   return { tournamentId: t.id, winnerId, prizePool: left };
 }
 
-/** Pay a bounty amount in club chips (bots keep score only). `amount` null = their whole own bounty. */
+/** Pay a bounty amount in club chips (a bot's goes to the club's bot fund). `amount` null = their whole own bounty. */
 async function creditBounty(q: Q, t: TournamentRow, memberId: string, isBot: boolean, amount: number | null) {
   let pay = amount;
   if (pay == null) {
@@ -183,12 +184,20 @@ async function creditBounty(q: Q, t: TournamentRow, memberId: string, isBot: boo
     "update tournament_entries set bounties_won = bounties_won + $3 where tournament_id = $1 and member_id = $2",
     [t.id, memberId, pay],
   );
-  if (isBot) return;
-  await q("update members set chip_balance = chip_balance + $2 where id = $1", [memberId, pay]);
+  if (isBot) {
+    // Same as creditBotFloat, but inside this transaction: the fund and its line in the chip log.
+    await ensureHouseMember(t.club_id, q);
+    await q("update club_rake set bot_float = bot_float + $1, updated_at = now() where club_id = $2", [
+      pay,
+      t.club_id,
+    ]);
+  } else {
+    await q("update members set chip_balance = chip_balance + $2 where id = $1", [memberId, pay]);
+  }
   await q(
     `insert into chip_ledger (id, club_id, member_id, amount, reason, created_by)
      values ($1,$2,$3,$4,$5,'system')`,
-    [id("led"), t.club_id, memberId, pay, `mtt_bounty:${t.id}`],
+    [id("led"), t.club_id, isBot ? houseMemberId(t.club_id) : memberId, pay, `mtt_bounty:${t.id}`],
   );
 }
 
