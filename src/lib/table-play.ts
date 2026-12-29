@@ -44,6 +44,7 @@ import {
   isPotLimit,
   type GameType,
 } from "./poker/variants";
+import { tableVpip } from "./table-vpip";
 import { OMAHA_BBJP_TRIGGER } from "./poker/eval";
 import { getMemberCosmetics } from "./shop";
 import { countHandPlayed } from "./time-bank";
@@ -1027,6 +1028,15 @@ export async function getTableView(
       cosmetics = null;
     }
   }
+  // VPIP by each seat: cash games only, because tournament hands are not saved
+  const vpip =
+    refreshed.format === "tournament" || ofcHand
+      ? null
+      : await tableVpip(
+          tableId,
+          runtime.hand_no,
+          seats.flatMap((s) => (s.member_id ? [s.member_id] : [])),
+        ).catch(() => null);
 
   return {
     meMemberId: viewerMemberId,
@@ -1074,6 +1084,8 @@ export async function getTableView(
       isBot: s.is_bot,
       sittingOut: s.sitting_out,
       empty: !s.member_id,
+      // whole %, null until there are enough hands; left out where it doesn't apply
+      ...(vpip && s.member_id ? { vpip: vpip.get(s.member_id) ?? null } : {}),
     })),
     hand: masked,
     handStrength,
