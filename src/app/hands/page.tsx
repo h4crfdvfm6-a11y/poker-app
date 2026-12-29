@@ -236,8 +236,20 @@ function tournamentLines(g: MyGame): Array<[string, ReactNode]> {
 /** Hand History: your games, newest first. A cash game opens its hands. */
 export default function HandsPage() {
   const { open, show, close } = useOpen<MyGame>();
+  const [direct, setDirect] = useState<Detail | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("hand");
+    if (!id) return;
+    void fetch(`/api/me/hands/${id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.hand) setDirect(json.hand as Detail);
+      })
+      .catch(() => undefined);
+  }, []);
   return (
     <>
+      {direct ? <Replay hand={direct} onBack={() => setDirect(null)} /> : null}
       {open ? <GameHands game={open} onBack={close} /> : null}
       {/* stays in place, so Back returns to the same spot and filter */}
       <main className="hub" hidden={open != null}>
