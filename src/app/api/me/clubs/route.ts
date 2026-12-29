@@ -19,6 +19,7 @@ import { sql } from "@/lib/db";
 import { REPORT_REASONS, makeReport } from "@/lib/safety";
 import { leaveAllTablesQuick } from "@/lib/seat-presence";
 import { getPlayerId, setPlayerSession } from "@/lib/session";
+import { leaveClub } from "@/lib/leave-club";
 
 async function who() {
   const memberId = await getPlayerId();
@@ -44,6 +45,7 @@ export async function GET() {
  * { action: "join", code, displayName }     — ask to join a club by its club ID
  * { action: "apply", clubName, logo, note } — ask the app owners to open a club
  * { action: "report", memberId, reason, note } — report one of my clubs to the app owners
+ * { action: "leave", memberId }               — leave one of my clubs
  */
 export async function POST(request: Request) {
   const csrf = assertSameOrigin(request);
@@ -61,6 +63,16 @@ export async function POST(request: Request) {
     reason?: string;
   };
   try {
+    if (body.action === "leave") {
+      const target = String(body.memberId ?? "");
+      const mine = await myClubs(me.accountId);
+      if (!mine.some((c) => c.memberId === target)) {
+        return Response.json({ error: "You are not in that club" }, { status: 400 });
+      }
+      const left = await leaveClub(target, me.accountId);
+      if (target === me.memberId && left.nextMemberId) await setPlayerSession(left.nextMemberId);
+      return Response.json({ ok: true, chips: left.chips, nextMemberId: left.nextMemberId });
+    }
     if (body.action === "switch") {
       const next = await memberForSwitch(me.accountId, String(body.memberId ?? ""));
       // leaving a club = off its cash tables (chips go back to that club's balance)

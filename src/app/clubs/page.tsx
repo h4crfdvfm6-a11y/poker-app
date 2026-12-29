@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { BrandMark } from "../brand-mark";
 import { LobbyWater } from "../lobby-water";
-import { gbp } from "@/lib/money";
+import { chipWords, gbp } from "@/lib/money";
 
 type MyClub = {
   memberId: string;
@@ -212,6 +212,34 @@ export default function ClubsPage() {
                   <span className="brand text-[var(--gold)]">{gbp(c.chips)}</span>
                 </button>
               ))}
+              {data.clubs
+                .filter((c) => c.role !== "owner")
+                .map((c) => (
+                  <button
+                    key={`leave-${c.memberId}`}
+                    type="button"
+                    className="btn btn-ghost !py-2 !text-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      const chips = chipWords(c.chips);
+                      if (
+                        !window.confirm(
+                          `Leave ${c.name}? Your ${chips} in that club are taken out of play, the same as when the club removes a player. Your account and your other clubs stay. You can ask to join again later.`,
+                        )
+                      ) {
+                        return;
+                      }
+                      void post({ action: "leave", memberId: c.memberId })
+                        .then(() => {
+                          setNote(`You left ${c.name}.`);
+                          return load();
+                        })
+                        .catch((err: Error) => setError(err.message));
+                    }}
+                  >
+                    Leave {c.name}
+                  </button>
+                ))}
               <p className="text-xs text-[var(--muted)]">Each club has its own chips. Tap a club to play there.</p>
             </section>
 
