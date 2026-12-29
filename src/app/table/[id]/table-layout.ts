@@ -135,6 +135,7 @@ export function demoView(players: number, cards = 2) {
     stack: 5000,
     isBot: false,
     empty: false,
+    vpip: i === 2 ? null : [24, 31, 0, 18, 52, 100, 27, 9, 40][i],
   }));
   const handSeats = seats.map((s, i) => ({
     seat: s.seat,

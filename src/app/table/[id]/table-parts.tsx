@@ -57,6 +57,8 @@ export type TableView = {
     isBot: boolean;
     sittingOut?: boolean;
     empty: boolean;
+    /** cash games: how often they chose to put chips in here, whole %. Null = too few hands */
+    vpip?: number | null;
   }>;
   hand: null | {
     handNo: number;
@@ -393,6 +395,16 @@ export function SuitIcon({ suit }: { suit: string }) {
         </>
       )}
     </svg>
+  );
+}
+
+/** How often a player chose to put chips in at this table (VPIP), or a dash until there are enough hands. */
+export function VpipTag({ value }: { value: number | null | undefined }) {
+  if (value === undefined) return null;
+  return (
+    <span className="cs-vpip" role="img" aria-label={value == null ? "VPIP: not enough hands yet" : `VPIP ${value}%`}>
+      {value ?? "–"}
+    </span>
   );
 }
 
