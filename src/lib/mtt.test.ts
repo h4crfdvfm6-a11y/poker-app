@@ -17,6 +17,7 @@ void test("multi-table tournament plays down to one winner", { timeout: 10 * 60_
   const { getTableView } = await import("./table-play");
   const { setTournamentPayouts } = await import("./mtt");
   const { autoPayouts, readPayoutInput } = await import("./payouts");
+  const { tournamentInfo } = await import("./tournament-info");
   await ensureClubSeeded();
 
   // payout rules
@@ -124,7 +125,23 @@ void test("multi-table tournament plays down to one winner", { timeout: 10 * 60_
     const [tour] = await sql<{ prize_pool: string }>("select prize_pool from tournaments where id = $1", [key]);
     assert.equal(Number(tour!.prize_pool), 2000);
 
-    const run = await playToTheEnd(key);
+    // the final table look: only when one of the three tables is left
+    assert.equal((await tournamentInfo(key, null))!.finalTable, null);
+    const promised = new Map<number, number>();
+    let sawFinal = 0;
+    const run = await playToTheEnd(key, async () => {
+      const info = (await tournamentInfo(key, null))!;
+      const [now] = await sql<{ status: string }>("select status from tournaments where id = $1", [key]);
+      const last = now!.status === "running" && (await openTables(key)).length === 1;
+      assert.equal(Boolean(info.finalTable), last);
+      if (!info.finalTable) return;
+      sawFinal++;
+      assert.equal(info.finalTable.firstPrize, 800);
+      const [paid] = await sql<{ n: string }>("select coalesce(sum(prize), 0) as n from tournament_entries where tournament_id = $1", [key]);
+      assert.equal(info.finalTable.prizeLeft, 2000 - Number(paid!.n));
+      if (info.finalTable.nextPrize) promised.set(info.finalTable.nextPrize.place, info.finalTable.nextPrize.amount);
+    });
+    assert.ok(sawFinal > 0, "the final table was reached");
     assert.equal(run.maxTables, 3);
     const res = await results(key);
     assert.deepEqual(
@@ -137,6 +154,7 @@ void test("multi-table tournament plays down to one winner", { timeout: 10 * 60_
     for (let p = 6; p <= 20; p++) assert.equal(Number(res[p - 1]!.prize), 0, `place ${p}`);
     const paid = res.reduce((a, r) => a + Number(r.prize), 0);
     assert.equal(paid, 2000, "prizes add up to the prize pool");
+    for (const [p, amount] of promised) assert.equal(Number(res[p - 1]!.prize), amount, `place ${p} got what the table said`);
     const open = await openTables(key);
     assert.equal(open.length, 0, "every table closed");
     const [fin] = await sql<{ status: string; winner_member_id: string }>(
@@ -172,6 +190,7 @@ void test("multi-table tournament plays down to one winner", { timeout: 10 * 60_
     const tables = await openTables(key);
     assert.equal(tables.length, 1);
     assert.equal(tables[0]!.seats, 9);
+    assert.equal((await tournamentInfo(key, null))!.finalTable, null, "one table from the start is not a final table");
     await playToTheEnd(key);
     const res = await results(key);
     assert.deepEqual(

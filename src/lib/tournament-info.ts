@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { effectivePayouts } from "./payouts";
+import { blindsForLevel } from "./tournament";
 import { ensureRebuySchema } from "./tournament-rebuy";
 
 /**
@@ -24,7 +25,33 @@ export type TournamentInfo = {
   bounties: Record<string, number>;
   /** club chips you have won from knockouts so far */
   myBountiesWon: number;
+  /** set once a multi-table tournament is down to its last table */
+  finalTable: FinalTable | null;
 };
+
+export type FinalTable = {
+  /** null on the last blind level */
+  nextBlinds: { sb: number; bb: number } | null;
+  /** prize money not paid out yet */
+  prizeLeft: number;
+  firstPrize: number;
+  /** the next place that wins a prize (null when only 1st is left to pay) */
+  nextPrize: { place: number; amount: number } | null;
+};
+
+/** The prize lines for the final table, with the same rounding as the payouts (mtt.ts). */
+export function finalTablePrizes(pool: number, paid: number, percents: number[], playersLeft: number) {
+  const amounts = percents.map((p) => Math.floor(pool * p) / 100);
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  // the winner gets whatever the other places leave
+  const firstPrize = cents(pool - amounts.slice(1).reduce((a, b) => a + b, 0));
+  const place = Math.min(playersLeft, amounts.length);
+  return {
+    prizeLeft: Math.max(0, cents(pool - paid)),
+    firstPrize,
+    nextPrize: place > 1 ? { place, amount: amounts[place - 1]! } : null,
+  };
+}
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
 
@@ -46,9 +73,17 @@ export async function tournamentInfo(
     left_in: number;
     rebuys: number;
     bounty_pct: number | null;
+    blind_level: number;
+    prize_pool: string;
+    paid: string | null;
+    tables: number;
+    open_tables: number;
   }>(
     `select t.title, t.kind, t.status, t.starting_stack, t.blind_minutes, t.level_started_at,
-       t.paused_at, t.payouts_json, t.bounty_pct,
+       t.paused_at, t.payouts_json, t.bounty_pct, t.blind_level, t.prize_pool,
+       (select sum(e.prize) from tournament_entries e where e.tournament_id = t.id) as paid,
+       (select count(*)::int from cash_tables c where c.tournament_id = t.id) as tables,
+       (select count(*)::int from cash_tables c where c.tournament_id = t.id and c.status = 'open') as open_tables,
        (select count(*)::int from tournament_entries e where e.tournament_id = t.id) as entries,
        (select count(*)::int from tournament_entries e
           where e.tournament_id = t.id and e.finish_place is null) as left_in,
@@ -63,17 +98,28 @@ export async function tournamentInfo(
   // every chip in play came from a buy-in or a rebuy, so the average is exact
   const totalChips = (entries + num(t.rebuys)) * num(t.starting_stack);
   const averageStack = Math.round(totalChips / playersLeft);
-  const placesPaid = effectivePayouts({
+  const percents = effectivePayouts({
     kind: t.kind,
     payoutsJson: t.payouts_json,
     players: entries,
-  }).length;
+  });
+  const placesPaid = percents.length;
 
   const paused = Boolean(t.paused_at);
   let nextLevelInSec: number | null = null;
   if (t.status === "running" && !paused && t.level_started_at) {
     const ends = new Date(t.level_started_at).getTime() + Math.max(1, num(t.blind_minutes)) * 60_000;
     nextLevelInSec = Math.max(0, Math.round((ends - Date.now()) / 1000));
+  }
+
+  let finalTable: FinalTable | null = null;
+  if (t.status === "running" && num(t.tables) > 1 && num(t.open_tables) === 1) {
+    const level = Math.max(1, num(t.blind_level));
+    const next = blindsForLevel(level + 1);
+    finalTable = {
+      nextBlinds: next.bb > blindsForLevel(level).bb ? next : null,
+      ...finalTablePrizes(num(t.prize_pool), num(t.paid), percents, playersLeft),
+    };
   }
 
   let myRank: number | null = null;
@@ -119,5 +165,6 @@ export async function tournamentInfo(
     entries,
     averageStack,
     myRank,
+    finalTable,
   };
 }

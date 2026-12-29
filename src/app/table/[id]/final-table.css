@@ -1,0 +1,122 @@
+/*
+ * Final table of a multi-table tournament: the same table at the same angle on
+ * a dark stage, with a copper felt that is not in the menu, "FINAL TABLE" and
+ * the Shark Club logo. Nothing moves. It shows for everyone, whatever room and
+ * felt they picked; their own choice comes back at the next table.
+ */
+html:root main.cs-room.cs-final {
+  --room-floor: #070504;
+  --felt-a: #d2642a;
+  --felt-b: #a03d0f;
+  --felt-c: #3f1403;
+  --room-a: #3d1d0d;
+  --room-b: #170b06;
+  --room-c: #050403;
+  background: url("/banners/room-ship-charcoal.jpg") center top / cover no-repeat, #000;
+}
+/* plain rooms draw the table in ::after; here it is only the fade at the bottom */
+html:root main.cs-room.cs-final::after {
+  position: fixed;
+  inset: auto 0 0;
+  width: auto;
+  height: 9vh;
+  margin: 0;
+  clip-path: none;
+  background: linear-gradient(to bottom, transparent, var(--room-floor));
+}
+
+/* the same box as the "center top / cover" picture (1186 × 2125) */
+.cs-final-stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max(100%, calc(100lvh * 1186 / 2125));
+  height: auto;
+  transform: translateX(-50%);
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
+}
+.cs-final-stage .room-a { stop-color: var(--room-a); }
+.cs-final-stage .room-b { stop-color: var(--room-b); }
+.cs-final-stage .room-c { stop-color: var(--room-c); }
+.cs-final-stage .felt-a { stop-color: var(--felt-a); stop-opacity: 0.94; }
+.cs-final-stage .felt-b { stop-color: var(--felt-b); stop-opacity: 0.92; }
+.cs-final-stage .felt-c { stop-color: var(--felt-c); stop-opacity: 0.92; }
+.cs-final-stage .room { fill: url(#cs-final-room); }
+.cs-final-stage .rays { fill: #ffcf6b; opacity: 0.07; }
+.cs-final-stage .edge {
+  fill: none;
+  stroke: var(--room-c);
+  stroke-width: 10;
+  filter: blur(4px);
+}
+.cs-final-stage .felt { fill: url(#cs-final-felt); }
+.cs-final-stage .bet-line {
+  fill: none;
+  stroke: rgba(255, 240, 205, 0.34);
+  stroke-width: 3;
+}
+.cs-final-stage .trim {
+  fill: none;
+  stroke: #f3cf7a;
+  stroke-width: 5;
+}
+
+.cs-final-title {
+  position: absolute;
+  left: 50%;
+  top: calc(max(8px, env(safe-area-inset-top)) + 47px);
+  transform: translateX(-50%);
+  z-index: 9;
+  display: grid;
+  justify-items: center;
+  gap: clamp(1px, 0.7vh, 7px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.cs-final-title span {
+  font-family: "Shark Chip", var(--font-body), Inter, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(13px, 2.1vh, 18px);
+  line-height: 1.3;
+  letter-spacing: 0.34em;
+  margin-right: -0.34em;
+  color: #fff;
+}
+/* the logo picture has empty space round it: show just the logo */
+.cs-final-title .logo {
+  position: relative;
+  height: clamp(44px, 7.4vh, 72px);
+  aspect-ratio: 850 / 226;
+  overflow: hidden;
+}
+.cs-final-title img {
+  position: absolute;
+  width: 105.9%;
+  max-width: none;
+  left: -2.9%;
+  top: -33%;
+}
+
+/* one quiet, even block of text on the felt */
+main.cs-room.cs-final .cs-center > .cs-tourney-info {
+  font-size: clamp(10.5px, 3.1cqw, 13px);
+  line-height: 1.36;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+main.cs-room.cs-final .cs-center {
+  gap: 4px;
+}
+main.cs-room.cs-final .cs-center .cs-pot-box {
+  background: rgba(20, 11, 2, 0.62);
+  border: 0;
+  border-radius: 999px;
+  padding-inline: 1.7em;
+  box-shadow: none;
+}
