@@ -16,6 +16,7 @@ void test("an interrupted showdown recovers on the next poll and pays once", { t
   const { sitAtTable, getTableView } = await import("./table-play");
   const { recordHandFees } = await import("./club-fees");
   const { applyAction } = await import("./poker/engine");
+  const { markHumanActed, noteFacedDecision } = await import("./sit-out-idle");
   await ensureClubSeeded();
   await sql("update bbjp_settings set enabled = true where club_id = $1", [DEFAULT_CLUB_ID]);
 
@@ -97,6 +98,9 @@ void test("an interrupted showdown recovers on the next poll and pays once", { t
     while (state.street !== "showdown" && state.toAct != null && guard++ < 30) {
       const seat = state.seats.find((s: { seat: number }) => s.seat === state.toAct);
       const toCall = state.currentBet - seat.bet;
+      // Real table actions record who faced a decision and who tapped.
+      // Without that, idle sit-out treats these players as having taken no action.
+      noteFacedDecision(state);
       // Build a pot large enough for the jackpot fee, and leave both stacks alive.
       if (!raised && state.street === "preflop" && seat.stack > 30) {
         state = applyAction(state, seat.seat, "raise", 20);
@@ -104,6 +108,7 @@ void test("an interrupted showdown recovers on the next poll and pays once", { t
       } else {
         state = applyAction(state, seat.seat, toCall > 0 ? "call" : "check");
       }
+      if (seat.memberId) markHumanActed(state, seat.memberId);
     }
     assert.equal(state.street, "showdown");
     assert.ok(state.result, "the interrupted hand has a result");
