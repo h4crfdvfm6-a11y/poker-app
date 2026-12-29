@@ -1397,6 +1397,9 @@ export default function TablePage() {
 
           {hand?.runVote && seated && view?.meSeat != null && !hand.runVote.votes[String(view.meSeat)] ? (
             <div className="cs-actions">
+              <span className="cs-info" style={{ gridColumn: "1 / -1" }}>
+                {Math.max(0, Math.ceil((hand.runVote.deadline - now) / 1000))}s to choose
+              </span>
               <button type="button" className="cs-action fold" disabled={busy} onClick={() => act("run_vote", 1)}>
                 ONCE
               </button>

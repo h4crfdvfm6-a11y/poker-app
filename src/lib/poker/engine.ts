@@ -293,9 +293,10 @@ function cardsNeededToFinish(boardLen: number) {
   return 8;
 }
 
-function everyoneLeftIsAllIn(state: EngineState) {
+function bettingIsOverForRunMore(state: EngineState) {
   const live = contenders(state);
-  return live.length >= 2 && live.every((s) => s.allIn || s.stack <= 0);
+  // Betting is over when at most one player left still has chips behind.
+  return live.length >= 2 && live.filter((s) => s.stack > 0 && !s.allIn).length <= 1;
 }
 
 function dealBoardOut(state: EngineState) {
@@ -319,7 +320,7 @@ function runOutBoardToShowdown(state: EngineState) {
     state.runMore &&
     !state.runVote &&
     state.board.length < 5 &&
-    everyoneLeftIsAllIn(state) &&
+    bettingIsOverForRunMore(state) &&
     state.deck.length >= cardsNeededToFinish(state.board.length)
   ) {
     state.runVote = {
@@ -965,6 +966,8 @@ export type ActionType = "fold" | "check" | "call" | "bet" | "raise" | "allin";
  */
 export function foldSeatNow(state: EngineState, seatNo: number): EngineState {
   if (state.street === "waiting" || state.street === "showdown") return state;
+  // The run choice is open and the bets are already matched, so leaving does not fold the hand.
+  if (state.runVote) return state;
   const seat = state.seats.find((s) => s.seat === seatNo);
   // An all-in player has no decision left, so leaving does not fold their hand.
   if (!seat || seat.folded || seat.allIn || seat.sittingOut || !seat.hole.length) return state;
