@@ -282,7 +282,14 @@ function dealBoard(state: EngineState, n: number) {
     state.board.map((c) => ({ ...c })),
     second.map((c) => ({ ...c })),
   ];
-  if (second.length === 5) pushLog(state, `Second board ${second.map(cardId).join(" ")}`);
+}
+
+/** Log the second board after the street line, so Hand History files it on that street. */
+function logSecondBoard(state: EngineState) {
+  const second = state.boards?.[1];
+  if (!state.doubleBoard || !second?.length) return;
+  const line = `Second board ${second.map(cardId).join(" ")}`;
+  if (state.log.at(-1) !== line) pushLog(state, line);
 }
 
 /** Set the second board aside before any street, so a full table never runs short. */
@@ -468,6 +475,7 @@ function advanceStreet(state: EngineState) {
   state.acted = [];
   state.bettingOpen = true;
   pushLog(state, `${state.street.toUpperCase()} ${state.board.map(cardId).join(" ")}`);
+  logSecondBoard(state);
 }
 
 function finishUncontested(state: EngineState) {
@@ -603,6 +611,11 @@ function showdown(state: EngineState) {
   collectBets(state);
   state.street = "showdown";
   state.toAct = null;
+  // A run-out may deal the river without a RIVER line. Keep the finished second board in the log.
+  if ((state.boards?.[1]?.length ?? 0) === 5) {
+    const line = `Second board ${state.boards![1]!.map(cardId).join(" ")}`;
+    if (!state.log.includes(line)) pushLog(state, line);
+  }
   const boards = state.boards?.length ? state.boards : [state.board];
   const evaluatedByBoard = boards.map((board) => evaluateBoard(state, board));
   const evaluated = evaluatedByBoard[0]!;
@@ -887,6 +900,7 @@ export function startHand(
       state,
       `Hand #${opts.handNo} · CUCURUCHO ante ${cucuruchoAnte} · flop ${state.board.map(cardId).join(" ")}`,
     );
+    logSecondBoard(state);
     if (!state.seats.some(canAct)) {
       runOutBoardToShowdown(state);
       return state;
@@ -915,6 +929,7 @@ export function startHand(
       state,
       `Hand #${opts.handNo} · BOMB — ante ${ante}, flop ${state.board.map(cardId).join(" ")}`,
     );
+    logSecondBoard(state);
     takeSquidAnte(state, squidAnte);
     // Short stacks that shoved the ante: run out turn/river immediately.
     if (!state.seats.some(canAct)) {

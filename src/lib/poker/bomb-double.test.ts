@@ -77,6 +77,11 @@ test("a double board deals both boards street by street and splits the pot", () 
   assert.equal(state.boards![1]!.length, 5);
   assert.notDeepEqual(state.boards![0]!.map(cardId), state.boards![1]!.map(cardId));
   assert.equal(chips(state), 80);
+  const riverAt = state.log.findIndex((line) => line.startsWith("RIVER "));
+  const secondRiver = state.log.findIndex((line, i) => i > riverAt && line.startsWith("Second board "));
+  assert.ok(riverAt >= 0);
+  assert.ok(secondRiver > riverAt);
+  assert.equal(state.log[secondRiver]!.split(" ").length, 7);
 });
 
 test("a double-board hand is never offered a run more than once", () => {
