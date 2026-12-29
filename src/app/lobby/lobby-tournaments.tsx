@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { gameTypeLabel, type GameType } from "@/lib/poker/variants";
 import { effectivePayouts, payoutLabel } from "@/lib/payouts";
 import { gbp, plainChips } from "@/lib/money";
+import { START_GRACE_MINUTES, startCountdown, startLabel } from "@/lib/start-time";
 
 export type LobbyTournament = {
   id: string;
@@ -26,7 +27,33 @@ export type LobbyTournament = {
   bounty_pct?: number;
   /** repeating Sit & Go: starts when full, then a new one opens */
   repeats?: boolean;
+  /** starts by itself at this time; empty = the admin presses Start */
+  starts_at?: string | null;
+  bots_enabled?: boolean;
 };
+
+/** When it starts, in this phone's own time zone, with a countdown on the day. */
+function StartsAt({ at, needed }: { at: string; needed: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = startCountdown(at, now);
+  const due = Date.parse(at) <= now;
+  return (
+    <>
+      <p className="text-sm text-[var(--gold)]">
+        {due ? "Start time reached" : "Starts"} · {startLabel(at)}
+        {left ? <span className="tabular-nums"> · in {left}</span> : null}
+      </p>
+      <p className="text-xs text-[var(--muted)]">
+        Needs {needed} {needed === 1 ? "player" : "players"}. If it hasn&apos;t started {START_GRACE_MINUTES} minutes
+        after this time, it is cancelled and everyone gets their buy-in and fee back.
+      </p>
+    </>
+  );
+}
 
 function money(v: string | number) {
   return gbp(v);
@@ -100,10 +127,15 @@ export function LobbyTournaments({
                 Buy-in {money(t.buy_in)} + {money(t.fee)} · Stack {plainChips(t.starting_stack)}
                 {spin ? " · Prize: buy-in × random multiplier" : ` · Blinds up every ${t.blind_minutes} min`}
               </p>
+              {t.starts_at && !playing ? <StartsAt at={t.starts_at} needed={t.bots_enabled ? 1 : 2} /> : null}
               {isMine && !playing ? (
                 <p className="mt-1 text-sm text-[var(--gold)]">
                   You&apos;re registered.{" "}
-                  {spin ? "It starts when 3 players are in." : "It starts when the club starts it."}
+                  {spin
+                    ? "It starts when 3 players are in."
+                    : t.starts_at
+                      ? "Be here at the start time: it starts by itself."
+                      : "It starts when the club starts it."}
                 </p>
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2">

@@ -3,6 +3,7 @@ import { enforceActionTimeout } from "@/lib/action-timeout";
 import { processPendingLeaves } from "@/lib/seat-presence";
 import { getTableView } from "@/lib/table-play";
 import { manageTestBots } from "@/lib/test-bots";
+import { runDueTournaments } from "@/lib/tournament-autostart";
 
 /** Advance open tables when nobody has the page open. */
 export async function GET(request: Request) {
@@ -12,6 +13,7 @@ export async function GET(request: Request) {
   if (auth !== `Bearer ${secret}`) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
+  await runDueTournaments().catch(() => undefined);
   const tables = await sql<{ id: string }>(
     "select id from cash_tables where status = 'open'",
   );

@@ -1237,6 +1237,8 @@ export async function unregisterFromTournament(
 
   const refund = num(tournament.buy_in) + num(tournament.fee);
   await withTransaction(async (q) => {
+    // The start claims this row too: without the lock a player could be paid back and still be dealt in.
+    await q("select 1 from tournaments where id = $1 for update", [tournamentId]);
     const deleted = await q(
       `delete from tournament_entries te
        using tournaments t

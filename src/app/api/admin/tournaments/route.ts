@@ -1,3 +1,5 @@
+import { readStartTime } from "@/lib/start-time";
+import { runDueTournaments } from "@/lib/tournament-autostart";
 import { logAdmin } from "@/lib/admin-audit";
 import { requireClubAdmin } from "@/lib/admin-auth";
 import { createTournament, listTournaments } from "@/lib/club";
@@ -11,6 +13,7 @@ import { readPayoutInput } from "@/lib/payouts";
 export async function GET() {
   const ctx = await requireClubAdmin();
   if (ctx instanceof Response) return ctx;
+  await runDueTournaments().catch(() => undefined);
   const tournaments = await listTournaments(ctx.clubId);
   // finishing places and prizes so far (running and finished tournaments)
   const withResults = await Promise.all(
@@ -36,6 +39,7 @@ export async function POST(request: Request) {
     startingStack?: number;
     maxPlayers?: number;
     blindMinutes?: number;
+    /** with its time zone; empty = the admin presses Start */
     startsAt?: string | null;
     kind?: "mtt" | "spin";
     gameType?: string;
@@ -56,6 +60,15 @@ export async function POST(request: Request) {
       { error: "Open Face Chinese can't be played as a tournament" },
       { status: 400 },
     );
+  }
+  let startsAt: string | null;
+  try {
+    startsAt = readStartTime(body.startsAt);
+    if (startsAt && (body.kind === "spin" || body.repeats)) {
+      throw new Error("A Spin & Gold or a repeating Sit & Go starts when it is full, so it can't have a start time");
+    }
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 400 });
   }
   // one table up to 9 (fewer for PLO5/PLO6); more players play on several tables
   const seatCap = Math.min(9, maxSeatsFor(gameType));
@@ -80,7 +93,7 @@ export async function POST(request: Request) {
       startingStack: Number(body.startingStack ?? 10000),
       maxPlayers,
       blindMinutes: Number(body.blindMinutes ?? 10),
-      startsAt: body.startsAt ?? null,
+      startsAt,
       kind: body.kind === "spin" ? "spin" : "mtt",
       gameType,
       rebuyUntilLevel: Number(body.rebuyUntilLevel ?? 0),
@@ -95,7 +108,7 @@ export async function POST(request: Request) {
     });
     await logAdmin(
       "Create tournament",
-      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}${body.botsEnabled ? " · bots" : ""}`,
+      `${tournament.title} · buy-in ${tournament.buy_in} + ${tournament.fee}${payouts ? ` · payouts ${payouts.join("/")}%` : ""}${bountyPct ? ` · bounty ${bountyPct}%` : ""}${repeats ? " · repeats" : ""}${body.botsEnabled ? " · bots" : ""}${startsAt ? ` · starts ${startsAt.slice(0, 16).replace("T", " ")} UTC` : ""}`,
       ctx.clubId,
     );
     return Response.json({ tournament: { ...tournament, bounty_pct: bountyPct, repeats, bots_enabled: Boolean(body.botsEnabled) } });
