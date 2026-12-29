@@ -446,10 +446,15 @@ export async function deleteAccount(memberId: string, password: string) {
       "select club_id, display_name from club_join_requests where account_id = $1 order by id for update",
       [accountId],
     );
+    // FOR UPDATE would also block FOR KEY SHARE. Every chip_ledger insert takes
+    // FOR KEY SHARE on the club row (club_id references clubs), so nobody in the
+    // club could sit, leave or be paid until this deletion finished.
+    // FOR NO KEY UPDATE still stops two deletions, or a club row change, from
+    // racing, and lets those ledger inserts go through.
     await q(
       `select id from clubs where owner_account_id = $1
          or id in (select club_id from members where account_id = $1)
-       order by id for update`,
+       order by id for no key update`,
       [accountId],
     );
     await q("select id from members where account_id = $1 order by id for update", [accountId]);

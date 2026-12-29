@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 // Each test file runs in its own Node worker. Never use a deployment database.
 process.env.DATABASE_URL = "";
+
+void test("deleting an account does not lock the club against chip records", () => {
+  const src = readFileSync(new URL("./account-delete.ts", import.meta.url), "utf8");
+  const clubsLock = src.match(/select id from clubs[\s\S]*?order by id for [a-z ]+/)?.[0] ?? "";
+  // FOR UPDATE on the club row blocks FOR KEY SHARE, which every chip_ledger
+  // insert needs. The local test database is one connection, so it cannot show
+  // that wait. This checks the lock the deletion actually takes.
+  assert.match(clubsLock, /for no key update$/);
+  assert.doesNotMatch(clubsLock, /for update$/);
+});
 
 void test("names are taken out of hand and admin log lines", async () => {
   const { scrubAuditLine, scrubLogLine, DELETED_NAME: D } = await import("./account-delete");
