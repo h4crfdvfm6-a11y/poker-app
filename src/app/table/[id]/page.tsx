@@ -33,7 +33,7 @@ import { CHIP_SIGN, gbp, plainChips } from "@/lib/money";
 import { JackpotBurst } from "./jackpot-burst";
 import { ConnectionNotice, netFetch } from "./connection";
 import { TableMenu } from "./table-menu";
-import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView, VpipTag } from "./table-parts";
+import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView } from "./table-parts";
 
 export default function TablePage() {
   const params = useParams<{ id: string }>();
@@ -1138,7 +1138,6 @@ export default function TablePage() {
                 style={clockFor(seat.seat).style}
               >
                 {clockFor(seat.seat).badge}
-                <VpipTag value={seat.vpip} />
                 <div className="n">{seat.name}</div>
                 {seat.sittingOut ? (
                   // sitting out: same size box, the words replace the chip count
@@ -1228,7 +1227,6 @@ export default function TablePage() {
                   <div className="cs-avatar hero">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img className="cs-avatar-img" src={sized(src, 128)} alt="" />
-                    <VpipTag value={meSeatInfo?.vpip} />
                   </div>
                 ) : null;
               })()}
