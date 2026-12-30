@@ -134,28 +134,3 @@ main.cs-room .cs-corner-info .cs-bbjp-hand {
   font-size: 0.9rem;
   text-decoration: none;
 }
-
-/* VPIP (cash games): a small number on the top left corner of each player's name box,
-   across from the clock. Yours is on your picture. */
-main.cs-room .cs-vpip {
-  position: absolute;
-  left: -6px;
-  top: -8px;
-  min-width: 20px;
-  padding: 0 4px;
-  border-radius: 999px;
-  font-size: clamp(9px, 2.6cqw, 11px);
-  font-weight: 800;
-  line-height: 1.4;
-  text-align: center;
-  color: #d6f3ff;
-  background: #0b2b45;
-  border: 1px solid #4fb3d9;
-  pointer-events: none;
-  z-index: 5;
-}
-main.cs-room .cs-avatar > .cs-vpip {
-  left: -4px;
-  top: auto;
-  bottom: -3px;
-}
