@@ -3,6 +3,7 @@ import { serializeCards, type EngineState } from "./poker/engine";
 import { sortHoleIds } from "./poker/hand-order";
 import type { HistoryEvent, HistoryKind, StartStack } from "./poker/engine";
 import { summarizePreflop, type PreflopSummary } from "./poker/hand-stats";
+import { summarizeStreets, type StreetSummary } from "./poker/street-stats";
 
 /**
  * Hand history (ClubGG style). Every finished cash hand that is kept in
@@ -415,4 +416,96 @@ export async function myPreflopRates(memberId: string, days: number): Promise<Pr
   );
   const hands = rows.map((row) => parseHistoryForStats(row.history_json));
   return summarizePreflop(hands, memberId);
+}
+
+export type NotableHand = {
+  id: string;
+  at: string;
+  net: number;
+  cards: string[];
+  gameType: string;
+};
+
+/** Street numbers, a game filter, and the best and worst hands of the last three months. */
+export async function myStreetStats(memberId: string, days: number, gameType?: string) {
+  const since = days > 0 ? new Date(Date.now() - days * 86_400_000).toISOString() : null;
+  const rows = await sql<{
+    history_json: string | null;
+    players_json: string | null;
+    net: string;
+    button: number;
+  }>(
+    `select r.history_json, r.players_json, m.net, r.button
+     from member_fees m
+     join hand_fees f on f.id = m.hand_fee_id
+     join hand_records r on r.hand_fee_id = m.hand_fee_id
+     where m.member_id = $1
+       and ($2::timestamptz is null or m.created_at >= $2::timestamptz)
+       and ($3::text is null or f.game_type = $3)
+     order by m.hand_fee_id desc
+     limit $4`,
+    [memberId, since, gameType || null, PREFLOP_HAND_LIMIT],
+  );
+  const hands = rows.map((row) => {
+    const parsed = parseHistoryForStats(row.history_json);
+    let players: Array<{ memberId: string; folded: boolean }> = [];
+    try {
+      players = JSON.parse(row.players_json || "[]") as Array<{ memberId: string; folded: boolean }>;
+    } catch {
+      players = [];
+    }
+    const live = players.filter((p) => !p.folded);
+    const me = players.find((p) => p.memberId === memberId);
+    return {
+      ...parsed,
+      net: Number(row.net) || 0,
+      sawShowdown: Boolean(me && !me.folded && live.length > 1),
+      button: Number(row.button) || 0,
+    };
+  });
+  const streets: StreetSummary = summarizeStreets(hands, memberId);
+  const preflop = summarizePreflop(hands, memberId);
+  const sinceBest = new Date(Date.now() - 90 * 86_400_000).toISOString();
+  const notableSql = (order: "desc" | "asc", sign: ">" | "<") =>
+    sql<{
+      id: string;
+      created_at: Date | string;
+      net: string;
+      players_json: string | null;
+      game_type: string;
+    }>(
+      `select f.id::text as id, m.created_at, m.net, r.players_json, f.game_type
+       from member_fees m
+       join hand_fees f on f.id = m.hand_fee_id
+       left join hand_records r on r.hand_fee_id = m.hand_fee_id
+       where m.member_id = $1 and m.created_at >= $2::timestamptz
+         and ($3::text is null or f.game_type = $3)
+         and m.net ${sign} 0
+       order by m.net ${order}
+       limit 3`,
+      [memberId, sinceBest, gameType || null],
+    );
+  const [bestRows, worstRows] = await Promise.all([notableSql("desc", ">"), notableSql("asc", "<")]);
+  const pack = (row: (typeof bestRows)[number]): NotableHand => {
+    let cards: string[] = [];
+    try {
+      const players = JSON.parse(row.players_json || "[]") as Array<{ memberId: string; cards: string[] }>;
+      cards = players.find((p) => p.memberId === memberId)?.cards ?? [];
+    } catch {
+      cards = [];
+    }
+    return {
+      id: String(row.id),
+      at: new Date(row.created_at).toISOString(),
+      net: cents(Number(row.net) || 0),
+      cards,
+      gameType: row.game_type,
+    };
+  };
+  return {
+    streets,
+    preflop,
+    best: bestRows.map(pack),
+    worst: worstRows.map(pack),
+  };
 }
