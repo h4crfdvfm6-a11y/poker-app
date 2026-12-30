@@ -59,6 +59,15 @@
   overflow-x: auto;
   font-family: "Shark Chip", inherit;
 }
+.cs-table-switch .cs-hud-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .cs-table-switch .cs-hud-btn.turn {
   box-shadow: 0 0 0 2px #ffd34d;
 }

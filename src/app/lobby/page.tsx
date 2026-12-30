@@ -32,7 +32,7 @@ type LobbyTable = {
 };
 
 type LobbyData = {
-  myTables?: Array<{ table_id: string; title: string }>;
+  myTables?: Array<{ table_id: string; title: string; format?: string }>;
   canAdmin?: boolean;
   tournaments?: LobbyTournament[];
   myTournamentIds?: string[];
@@ -317,8 +317,8 @@ export default function LobbyPage() {
         {myTables.length ? (
           <section className="hub-card" style={{ display: "grid", gap: "0.4rem" }}>
             <b>
-              You still have a seat at {myTables.length} {myTables.length === 1 ? "table" : "tables"}. Hands keep
-              going while you are here.
+              You still have a seat at {myTables.length} {myTables.length === 1 ? "table" : "tables"}. You can miss
+              your turn while you are here.
             </b>
             {myTables.map((table) => (
               <div key={table.table_id} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
@@ -327,10 +327,12 @@ export default function LobbyPage() {
                   type="button"
                   className="btn btn-ghost !py-1 !text-sm"
                   onClick={() => {
+                    const tournament = table.format === "tournament";
+                    if (tournament && !confirm("Forfeit this tournament? Your tournament chips are not returned.")) return;
                     void fetch(`/api/table/${table.table_id}/leave`, { method: "POST" }).then(() => load());
                   }}
                 >
-                  Leave
+                  {table.format === "tournament" ? "Forfeit" : "Leave"}
                 </button>
               </div>
             ))}
