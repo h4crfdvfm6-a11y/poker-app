@@ -342,6 +342,15 @@ export default function TablePage() {
     return () => clearInterval(timer);
   }, [view?.rebuy?.offered]);
 
+  // nobody is to act during the run choice, so its countdown needs its own tick
+  const runDeadline = view?.hand?.runVote?.deadline ?? null;
+  useEffect(() => {
+    if (runDeadline == null) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [runDeadline]);
+
   const seated = view?.meSeat != null;
   const betweenHands =
     !view?.hand ||
