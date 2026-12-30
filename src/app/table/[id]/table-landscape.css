@@ -310,7 +310,7 @@
     transform: translateX(-50%);
     background:
       linear-gradient(to bottom, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.18)),
-      url("https://cold-wildflower-f465.cardsharksclublondon.workers.dev/casino-table.jpg") center top / cover no-repeat,
+      url("/banners/casino-table.jpg") center top / cover no-repeat,
       #000;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 60px rgba(0, 0, 0, 0.8);
   }
