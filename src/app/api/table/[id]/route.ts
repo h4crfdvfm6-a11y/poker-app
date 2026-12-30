@@ -1,7 +1,7 @@
 import { actionClock, enforceActionTimeout } from "@/lib/action-timeout";
 import { applyShownCards } from "@/lib/hand-shows";
 import { orderHands } from "@/lib/poker/hand-order";
-import { markSeen, processPendingLeaves, recentLeave } from "@/lib/seat-presence";
+import { keepOtherTablesMoving, markSeen, mySeatedTables, processPendingLeaves, recentLeave } from "@/lib/seat-presence";
 import { straddleView } from "@/lib/straddle-settings";
 import { getTableView } from "@/lib/table-play";
 import { manageTestBots, TEST_BOTS } from "@/lib/test-bots";
@@ -11,6 +11,7 @@ import { movedTableFor } from "@/lib/mtt";
 import { tournamentInfo } from "@/lib/tournament-info";
 import { runDueTournamentsNowAndThen } from "@/lib/tournament-autostart";
 import { after } from "next/server";
+import { sql } from "@/lib/db";
 
 export async function GET(
   _request: Request,
@@ -24,6 +25,7 @@ export async function GET(
     after(() => runDueTournamentsNowAndThen().catch(() => undefined));
     // the viewer is here; players who went to the lobby or away are taken off
     if (playerId) await markSeen(id, playerId).catch(() => undefined);
+    if (playerId) await keepOtherTablesMoving(playerId, id).catch(() => undefined);
     // a player out of time (10 s / 15 s + a free Time Bank card) is checked or folded
     await enforceActionTimeout(id).catch(() => undefined);
     await processPendingLeaves(id).catch(() => undefined);
@@ -52,8 +54,31 @@ export async function GET(
     const tourneyInfo = view.tournament
       ? await tournamentInfo(view.tournament.id, playerId).catch(() => null)
       : null;
+    const myTables = playerId
+      ? await Promise.all(
+          (await mySeatedTables(playerId).catch(() => [])).map(async (table) => {
+            const [rt] = await sql<{ state_json: string }>(
+              "select state_json from table_runtime where table_id = $1",
+              [table.table_id],
+            ).catch(() => []);
+            let yourTurn = false;
+            try {
+              const state = JSON.parse(rt?.state_json || "{}") as {
+                toAct?: number | null;
+                seats?: Array<{ seat: number; memberId?: string }>;
+              };
+              const seat = state.seats?.find((s) => s.memberId === playerId);
+              yourTurn = seat != null && state.toAct === seat.seat;
+            } catch {
+              yourTurn = false;
+            }
+            return { id: table.table_id, title: table.title, yourTurn };
+          }),
+        )
+      : [];
     return Response.json({
       leftReason: left ? `${left.reason}@${left.at}` : null,
+      myTables,
       ...view,
       // you can tap SIT at any time: during a hand you are dealt in from the next one
       botFill: true,

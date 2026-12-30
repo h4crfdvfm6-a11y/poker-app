@@ -1,4 +1,4 @@
-import { chipsOnOtherTable, ensurePresenceSchema, leaveAllTables, markSeen } from "@/lib/seat-presence";
+import { chipsOnOtherTable, ensurePresenceSchema, markSeen, tablesFull } from "@/lib/seat-presence";
 import { sitDown } from "@/lib/sit-down";
 import { manageTestBots, waitForBetweenHands } from "@/lib/test-bots";
 import { isRemoved } from "@/lib/admin-actions";
@@ -26,9 +26,9 @@ export async function POST(
     buyIn?: number;
   };
   try {
-    // one cash table at a time: leaving the others brings those chips back
-    // (done first: it can take a few seconds if a hand is running there)
-    await leaveAllTables(playerId, id).catch(() => undefined);
+    if (await tablesFull(playerId, id)) {
+      return Response.json({ error: "You can sit at 4 tables at most" }, { status: 400 });
+    }
     // the seat you tapped may have been taken by a bot meanwhile: use a free one
     let seatNo = Number(body.seat ?? 0);
     const seatsNow = () =>

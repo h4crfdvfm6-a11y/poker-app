@@ -61,15 +61,50 @@ export function ensurePresenceSchema() {
   return ready;
 }
 
-/** The player is looking at this table right now. */
+export const MAX_TABLES = 4;
+
+export async function tablesFull(memberId: string, tableId: string) {
+  const seated = await mySeatedTables(memberId);
+  return !seated.some((t) => t.table_id === tableId) && seated.length >= MAX_TABLES;
+}
+
+/** Tables this player is sitting at, cash or tournament. */
+export async function mySeatedTables(memberId: string) {
+  return sql<{ table_id: string; title: string; format: string }>(
+    `select s.table_id, t.title, coalesce(t.format, 'ring') as format
+     from table_seats s join cash_tables t on t.id = s.table_id
+     where s.member_id = $1 and not s.is_bot and t.status = 'open'
+     order by t.title`,
+    [memberId],
+  );
+}
+
+/** Keep the player's other tables moving while they look at one of them. */
+export async function keepOtherTablesMoving(memberId: string, exceptTableId: string) {
+  const tables = await mySeatedTables(memberId);
+  if (tables.length < 2) return;
+  const { enforceActionTimeout } = await import("./action-timeout");
+  const { getTableView } = await import("./table-play");
+  const { manageTestBots } = await import("./test-bots");
+  for (const table of tables) {
+    if (table.table_id === exceptTableId) continue;
+    await enforceActionTimeout(table.table_id).catch(() => undefined);
+    await processPendingLeaves(table.table_id).catch(() => undefined);
+    await manageTestBots(table.table_id, memberId).catch(() => undefined);
+    await getTableView(table.table_id, memberId, { advance: true }).catch(() => undefined);
+  }
+}
+
+/** The player is looking at this table right now. Other tables they sit at stay seen too. */
 export async function markSeen(tableId: string, memberId: string) {
   await ensurePresenceSchema();
   // A leave stays requested even if the player is still looking at the table.
   await sql(
     `update table_seats set last_seen_at = now()
-     where table_id = $1 and member_id = $2`,
-    [tableId, memberId],
+     where member_id = $1 and not is_bot`,
+    [memberId],
   );
+  void tableId;
 }
 
 /** Empty seats start clean, so the next player doesn't inherit a leave flag. */

@@ -105,6 +105,7 @@ export default function TablePage() {
   const loading = useRef(false);
   const lastOk = useRef(Date.now());
   const [connLost, setConnLost] = useState(false);
+  const [myTables, setMyTables] = useState<Array<{ id: string; title: string; yourTurn: boolean }>>([]);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -140,6 +141,7 @@ export default function TablePage() {
       return;
     }
     setView(json);
+    if (Array.isArray(json.myTables)) setMyTables(json.myTables);
     if (!buyInFilled.current && json.table) {
       buyInFilled.current = true;
       setBuyIn(String(json.table.buyinMin));
@@ -389,14 +391,7 @@ export default function TablePage() {
   }
 
   async function goToLobby() {
-    if (!isDemo && seated) {
-      const res = await netFetch(`/api/table/${tableId}/leave`, { method: "POST" }).catch(() => null);
-      if (res && !res.ok) {
-        const json = await res.json().catch(() => ({}));
-        setError(json.error || "Could not leave");
-        return;
-      }
-    }
+    // Seats stay. Leave is a separate choice, so another table can be opened.
     router.push("/lobby");
   }
 
@@ -824,6 +819,24 @@ export default function TablePage() {
             </button>
           ) : null}
         </div>
+        {myTables.length > 1 ? (
+          <div className="cs-table-switch" role="navigation" aria-label="Your tables">
+            {myTables.map((table) => (
+              <button
+                key={table.id}
+                type="button"
+                className={`cs-hud-btn${table.yourTurn && table.id !== tableId ? " turn" : ""}`}
+                aria-current={table.id === tableId ? "page" : undefined}
+                onClick={() => {
+                  if (table.id !== tableId) router.push(`/table/${table.id}`);
+                }}
+              >
+                {table.yourTurn && table.id !== tableId ? "Your turn · " : ""}
+                {table.title}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="cs-hud-group">
           <button type="button" className="cs-hud-btn" aria-label="Lobby" onClick={() => void goToLobby()}>
             ⌂ Lobby
