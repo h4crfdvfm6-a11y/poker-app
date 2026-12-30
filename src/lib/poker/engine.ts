@@ -135,6 +135,19 @@ export type EngineState = {
   squidCollected: number;
   /** Squid pot paid into a winner's stack this hand (avoid closeTable double-pay). */
   squidPaidOut: number;
+  /** Cash table option: all-in players may agree to run the rest of the board more than once. */
+  runMore?: boolean;
+  /** Waiting for every all-in player to choose how many times to run the board. */
+  runVote?: {
+    deadline: number;
+    votes: Record<string, 1 | 2 | 3>;
+    prefix: Card[];
+  };
+  /** Every board of this hand. The first board is also `board`. */
+  boards?: Card[][];
+  doubleBoard?: boolean;
+  /** Cards set aside for the second board, dealt street by street. */
+  secondDeck?: Card[];
 };
 
 function contenders(state: EngineState) {
@@ -255,10 +268,43 @@ function collectBets(state: EngineState) {
   state.bettingOpen = true;
 }
 
+function dealStreet(deck: Card[], n: number, board: Card[]) {
+  if (n === 3 || n === 1) deck.pop(); // burn
+  for (let i = 0; i < n; i++) board.push(deck.pop()!);
+}
+
 function dealBoard(state: EngineState, n: number) {
-  if (n === 3) state.deck.pop(); // burn
-  if (n === 1) state.deck.pop();
-  for (let i = 0; i < n; i++) state.board.push(state.deck.pop()!);
+  dealStreet(state.deck, n, state.board);
+  if (!state.doubleBoard || !state.secondDeck) return;
+  const second = state.boards?.[1] ?? [];
+  dealStreet(state.secondDeck, n, second);
+  state.boards = [
+    state.board.map((c) => ({ ...c })),
+    second.map((c) => ({ ...c })),
+  ];
+}
+
+/** Log the second board after the street line, so Hand History files it on that street. */
+function logSecondBoard(state: EngineState) {
+  const second = state.boards?.[1];
+  if (!state.doubleBoard || !second?.length) return;
+  const line = `Second board ${second.map(cardId).join(" ")}`;
+  if (state.log.at(-1) !== line) pushLog(state, line);
+}
+
+/** Set the second board aside before any street, so a full table never runs short. */
+function reserveSecondBoard(state: EngineState) {
+  if (!state.doubleBoard) return;
+  // Each board needs a burn and five cards. PLO6 with six players leaves exactly 16.
+  if (state.deck.length < 16) {
+    state.doubleBoard = false;
+    pushLog(state, "Not enough cards for a second board. This hand uses one board.");
+    return;
+  }
+  const reserved: Card[] = [];
+  for (let i = 0; i < 8; i++) reserved.push(state.deck.pop()!);
+  state.secondDeck = reserved;
+  state.boards = [[], []];
 }
 
 function everyoneMatched(state: EngineState) {
@@ -273,9 +319,24 @@ function onlyOneContender(state: EngineState) {
   return contenders(state).length <= 1;
 }
 
-/** Deal remaining board streets and go to showdown (all-in runout). */
-function runOutBoardToShowdown(state: EngineState) {
-  while (state.street !== "river" && state.street !== "showdown") {
+const RUN_VOTE_MS = 15_000;
+
+function cardsNeededToFinish(boardLen: number) {
+  if (boardLen >= 5) return 0;
+  if (boardLen === 0) return 8; // burn+flop, burn+turn, burn+river
+  if (boardLen === 3) return 4;
+  if (boardLen === 4) return 2;
+  return 8;
+}
+
+function bettingIsOverForRunMore(state: EngineState) {
+  const live = contenders(state);
+  // Betting is over when at most one player left still has chips behind.
+  return live.length >= 2 && live.filter((s) => s.stack > 0 && !s.allIn).length <= 1;
+}
+
+function dealBoardOut(state: EngineState) {
+  while (state.board.length < 5) {
     if (state.board.length === 0) {
       state.street = "flop";
       dealBoard(state, 3);
@@ -287,6 +348,86 @@ function runOutBoardToShowdown(state: EngineState) {
       dealBoard(state, 1);
     } else break;
   }
+}
+
+/** Deal remaining board streets and go to showdown (all-in runout). */
+function runOutBoardToShowdown(state: EngineState) {
+  if (
+    state.runMore &&
+    !state.doubleBoard &&
+    !state.runVote &&
+    state.board.length < 5 &&
+    bettingIsOverForRunMore(state) &&
+    state.deck.length >= cardsNeededToFinish(state.board.length)
+  ) {
+    state.runVote = {
+      deadline: Date.now() + RUN_VOTE_MS,
+      votes: {},
+      prefix: state.board.map((c) => ({ ...c })),
+    };
+    state.toAct = null;
+    pushLog(state, "All-in: choose to run the board once, twice or three times");
+    return;
+  }
+  dealBoardOut(state);
+  showdown(state);
+}
+
+function agreedRuns(state: EngineState): 1 | 2 | 3 | null {
+  const vote = state.runVote;
+  if (!vote) return null;
+  const live = contenders(state);
+  if (!live.every((s) => vote.votes[String(s.seat)])) return null;
+  const choices = live.map((s) => vote.votes[String(s.seat)]!);
+  if (choices.every((n) => n === 2)) return 2;
+  if (choices.every((n) => n === 3)) return 3;
+  return 1;
+}
+
+/** One all-in player chooses how many times to run the rest of the board. */
+export function voteRunMore(state: EngineState, seatNo: number, runs: number): EngineState {
+  if (!state.runVote) throw new Error("No run choice now");
+  if (runs !== 1 && runs !== 2 && runs !== 3) throw new Error("Choose once, twice or three times");
+  const seat = state.seats.find((s) => s.seat === seatNo);
+  if (!seat || seat.folded || !contenders(state).some((s) => s.seat === seatNo)) {
+    throw new Error("Only a player still in the hand can choose");
+  }
+  state.runVote.votes[String(seatNo)] = runs;
+  pushLog(state, `${seat.name} chooses to run ${runs === 1 ? "once" : runs === 2 ? "twice" : "three times"}`);
+  const agreed = agreedRuns(state);
+  if (agreed) finishRunVote(state, agreed);
+  return state;
+}
+
+/** Bots answer at once. A vote that runs out of time deals the board once. */
+export function settleRunVote(state: EngineState, now = Date.now()): EngineState {
+  if (!state.runVote || state.street === "showdown") return state;
+  for (const seat of contenders(state)) {
+    if (seat.isBot && !state.runVote.votes[String(seat.seat)]) {
+      state.runVote.votes[String(seat.seat)] = 2;
+      pushLog(state, `${seat.name} chooses to run twice`);
+    }
+  }
+  const agreed = agreedRuns(state);
+  if (agreed) finishRunVote(state, agreed);
+  else if (now >= state.runVote.deadline) finishRunVote(state, 1);
+  return state;
+}
+
+function finishRunVote(state: EngineState, runs: 1 | 2 | 3) {
+  const prefix = state.runVote?.prefix ?? state.board;
+  state.runVote = undefined;
+  const need = cardsNeededToFinish(prefix.length);
+  if (runs > 1 && state.deck.length < need * runs) runs = 1;
+  const boards: Card[][] = [];
+  for (let i = 0; i < runs; i++) {
+    state.board = prefix.map((c) => ({ ...c }));
+    dealBoardOut(state);
+    boards.push(state.board.map((c) => ({ ...c })));
+    pushLog(state, `Board ${i + 1}: ${state.board.map(cardId).join(" ")}`);
+  }
+  state.boards = boards.length > 1 ? boards : undefined;
+  state.board = boards[0] ?? state.board;
   showdown(state);
 }
 
@@ -334,6 +475,7 @@ function advanceStreet(state: EngineState) {
   state.acted = [];
   state.bettingOpen = true;
   pushLog(state, `${state.street.toUpperCase()} ${state.board.map(cardId).join(" ")}`);
+  logSecondBoard(state);
 }
 
 function finishUncontested(state: EngineState) {
@@ -453,18 +595,30 @@ function payWinners(
   }
 }
 
-function showdown(state: EngineState) {
-  collectBets(state);
-  state.street = "showdown";
-  state.toAct = null;
+function evaluateBoard(state: EngineState, board: Card[]) {
   const evaluated = contenders(state).map((s) => {
-    const best = bestHand(s.hole, state.board, state.gameType);
+    const best = bestHand(s.hole, board, state.gameType);
     const low = isHiLo(state.gameType)
-      ? bestOmahaLow(s.hole, state.board)
+      ? bestOmahaLow(s.hole, board)
       : { score: null as HandScore | null, cards: [] as typeof s.hole };
     return { seat: s, ...best, lowScore: low.score };
   });
   evaluated.sort((a, b) => cmpHands(b.score, a.score, state.gameType));
+  return evaluated;
+}
+
+function showdown(state: EngineState) {
+  collectBets(state);
+  state.street = "showdown";
+  state.toAct = null;
+  // A run-out may deal the river without a RIVER line. Keep the finished second board in the log.
+  if ((state.boards?.[1]?.length ?? 0) === 5) {
+    const line = `Second board ${state.boards![1]!.map(cardId).join(" ")}`;
+    if (!state.log.includes(line)) pushLog(state, line);
+  }
+  const boards = state.boards?.length ? state.boards : [state.board];
+  const evaluatedByBoard = boards.map((board) => evaluateBoard(state, board));
+  const evaluated = evaluatedByBoard[0]!;
 
   const winnersOut: HandResult["winners"] = [];
   let totalRake = 0;
@@ -480,7 +634,22 @@ function showdown(state: EngineState) {
 
   for (let potIndex = 0; potIndex < state.pots.length; potIndex++) {
     const pot = state.pots[potIndex]!;
-    const eligible = evaluated.filter((e) => pot.eligible.includes(e.seat.seat));
+    const feeShare =
+      potIndex === state.pots.length - 1 || potTotal <= 0
+        ? feeLeft
+        : Math.min(feeLeft, Math.round(((feeTotal * pot.amount) / potTotal) * 100) / 100);
+    feeLeft = Math.round((feeLeft - feeShare) * 100) / 100;
+    const net = Math.max(0, Math.round((pot.amount - feeShare) * 100) / 100);
+    const runs = boards.length;
+    const netCents = Math.round(net * 100);
+    const base = Math.floor(netCents / runs);
+    let extra = netCents - base * runs;
+
+    for (let run = 0; run < runs; run++) {
+    const runNet = (base + (extra > 0 ? 1 : 0)) / 100;
+    if (extra > 0) extra -= 1;
+    const evaluatedRun = evaluatedByBoard[run]!;
+    const eligible = evaluatedRun.filter((e) => pot.eligible.includes(e.seat.seat));
     if (!eligible.length) continue;
     let best: HandScore | null = null;
     for (const e of eligible) {
@@ -489,12 +658,7 @@ function showdown(state: EngineState) {
     const highWinners = eligible.filter(
       (e) => cmpHands(e.score, best!, state.gameType) === 0,
     );
-    const feeShare =
-      potIndex === state.pots.length - 1 || potTotal <= 0
-        ? feeLeft
-        : Math.min(feeLeft, Math.round(((feeTotal * pot.amount) / potTotal) * 100) / 100);
-    feeLeft = Math.round((feeLeft - feeShare) * 100) / 100;
-    const net = Math.max(0, Math.round((pot.amount - feeShare) * 100) / 100);
+    const net = runNet;
 
     if (isHiLo(state.gameType)) {
       const lowEligible = eligible.filter((e) => e.lowScore);
@@ -553,6 +717,7 @@ function showdown(state: EngineState) {
         net,
         winnersOut,
       );
+    }
     }
   }
 
@@ -641,6 +806,13 @@ export function startHand(
     squidAnte?: number;
     /** Cucurucho ante (>0 triggers ante → flop → pot-or-fold). */
     cucuruchoAnte?: number;
+    /** Cash tables only: offer to run the board more than once when betting is over. */
+    runMore?: boolean;
+    /** Cash bomb pot on a normal Hold'em or Omaha table: ante, no preflop betting. */
+    bombAnte?: number;
+    /** Deal a second board on a bomb pot. Each board's best hand wins half the pot. */
+    doubleBoard?: boolean;
+
   },
 ): EngineState {
   const gameType: GameType = opts.gameType ?? "NLH";
@@ -689,6 +861,7 @@ export function startHand(
     cucurucho: cucuruchoAnte > 0,
     squidCollected: 0,
     squidPaidOut: 0,
+    runMore: Boolean(opts.runMore),
     history: [],
     startStacks: seats.map((s) => ({ seat: s.seat, memberId: s.memberId, stack: s.stack })),
   };
@@ -707,6 +880,8 @@ export function startHand(
     }
   }
   state.dealtIn = active.map((s) => s.seat);
+  state.doubleBoard = Boolean(opts.doubleBoard);
+  reserveSecondBoard(state);
 
   const squidAnte = Math.max(0, opts.squidAnte || 0);
 
@@ -725,6 +900,7 @@ export function startHand(
       state,
       `Hand #${opts.handNo} · CUCURUCHO ante ${cucuruchoAnte} · flop ${state.board.map(cardId).join(" ")}`,
     );
+    logSecondBoard(state);
     if (!state.seats.some(canAct)) {
       runOutBoardToShowdown(state);
       return state;
@@ -733,9 +909,12 @@ export function startHand(
     return state;
   }
 
-  if (isBombPot(gameType)) {
-    // Everyone antes 1 BB; no preflop betting — start on the flop.
-    const ante = opts.bb;
+  const bombAnte = Math.max(0, opts.bombAnte || 0);
+
+  if (isBombPot(gameType) || bombAnte > 0) {
+    // Everyone antes; no preflop betting — start on the flop.
+    // The existing bomb-pot game still antes 1 BB. A scheduled bomb pot uses the club's ante.
+    const ante = isBombPot(gameType) ? opts.bb : bombAnte;
     for (const s of active) {
       takeFromStack(s, ante);
       recordEvent(state, s, "ante", s.bet);
@@ -750,6 +929,7 @@ export function startHand(
       state,
       `Hand #${opts.handNo} · BOMB — ante ${ante}, flop ${state.board.map(cardId).join(" ")}`,
     );
+    logSecondBoard(state);
     takeSquidAnte(state, squidAnte);
     // Short stacks that shoved the ante: run out turn/river immediately.
     if (!state.seats.some(canAct)) {
@@ -841,6 +1021,8 @@ export type ActionType = "fold" | "check" | "call" | "bet" | "raise" | "allin";
  */
 export function foldSeatNow(state: EngineState, seatNo: number): EngineState {
   if (state.street === "waiting" || state.street === "showdown") return state;
+  // The run choice is open and the bets are already matched, so leaving does not fold the hand.
+  if (state.runVote) return state;
   const seat = state.seats.find((s) => s.seat === seatNo);
   // An all-in player has no decision left, so leaving does not fold their hand.
   if (!seat || seat.folded || seat.allIn || seat.sittingOut || !seat.hole.length) return state;
@@ -958,7 +1140,7 @@ function applyActionCore(
   type: ActionType,
   amount = 0,
 ): EngineState {
-  if (state.street === "waiting" || state.street === "showdown") {
+  if (state.street === "waiting" || state.street === "showdown" || state.runVote) {
     throw new Error("No action now");
   }
   if (state.toAct !== seatNo) throw new Error("Not your turn");

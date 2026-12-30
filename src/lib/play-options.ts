@@ -26,7 +26,39 @@ export type OptionValue = boolean | number;
 export type OptionValues = Record<string, OptionValue>;
 export type OptionKind = "table" | "tournament";
 
-export const TABLE_OPTIONS: readonly OptionDef[] = [];
+export const TABLE_OPTIONS: readonly OptionDef[] = [
+  {
+    key: "runMore",
+    type: "switch",
+    label: "Run it more than once",
+    help: "When betting is over and cards are still to come, players can agree to deal the rest of the board two or three times. Off until the club turns it on.",
+  },
+  {
+    key: "bombEvery",
+    type: "number",
+    label: "Bomb pot every N hands",
+    help: "0 leaves the table as it is. Hold'em and Omaha cash tables only. If the ante is left at 0, the ante is one big blind.",
+    default: 0,
+    min: 0,
+    max: 100,
+  },
+  {
+    key: "bombAnte",
+    type: "number",
+    label: "Bomb pot ante",
+    help: "Chips each player puts in on a bomb pot. 0 means one big blind.",
+    default: 0,
+    min: 0,
+    max: 100000,
+    decimals: true,
+  },
+  {
+    key: "doubleBoard",
+    type: "switch",
+    label: "Double board on bomb pots",
+    help: "On a bomb pot only, both boards are dealt street by street. Each board's best hand wins half the pot.",
+  },
+];
 export const TOURNAMENT_OPTIONS: readonly OptionDef[] = [];
 
 export function optionDefs(kind: OptionKind): readonly OptionDef[] {

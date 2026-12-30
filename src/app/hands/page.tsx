@@ -21,6 +21,7 @@ type Summary = {
   net: number;
   cards: string[];
   board: string[];
+  boards?: string[][];
 };
 type Player = {
   seat: number;
@@ -32,7 +33,7 @@ type Player = {
   shown: boolean;
   me: boolean;
 };
-type Detail = Summary & { button: number; players: Player[]; log: string[] };
+type Detail = Summary & { button: number; players: Player[]; log: string[]; boards?: string[][] };
 
 const SUIT: Record<string, string> = { s: "♠", h: "♥", d: "♦", c: "♣" };
 
@@ -101,7 +102,18 @@ function Replay({ hand, onBack }: { hand: Detail; onBack: () => void }) {
 
         <section className="hh-board">
           <span className="hub-muted">Board</span>
-          {hand.board.length ? <Cards ids={hand.board} /> : <span className="hub-muted">No flop</span>}
+          {hand.boards?.some((board) => board.length) ? (
+            hand.boards.map((board, i) => (
+              <div key={i}>
+                <span className="hub-muted">Board {i + 1}</span>
+                <Cards ids={board} />
+              </div>
+            ))
+          ) : hand.board.length ? (
+            <Cards ids={hand.board} />
+          ) : (
+            <span className="hub-muted">No flop</span>
+          )}
         </section>
 
         <section className="hh-players">
@@ -206,7 +218,13 @@ function GameHands({ game, onBack }: { game: MyGame; onBack: () => void }) {
               </span>
               <span className="hh-mid">
                 <Cards ids={h.cards} />
-                <span className="hh-boardsm">{h.board.length ? <Cards ids={h.board} /> : null}</span>
+                <span className="hh-boardsm">
+                  {h.boards?.some((board) => board.length)
+                    ? h.boards.map((board, i) => (board.length ? <Cards key={i} ids={board} /> : null))
+                    : h.board.length
+                      ? <Cards ids={h.board} />
+                      : null}
+                </span>
                 <b className={tone(h.net)}>{signed(h.net)}</b>
               </span>
             </button>

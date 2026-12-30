@@ -344,6 +344,16 @@ export default function TablePage() {
     return () => clearInterval(timer);
   }, [view?.rebuy?.offered]);
 
+  // Nobody is to act during the run choice, so the turn clock is stopped.
+  // Keep the seconds moving until the choice closes.
+  const runChoiceOpen = Boolean(view?.hand?.runVote);
+  useEffect(() => {
+    if (!runChoiceOpen) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [runChoiceOpen]);
+
   const seated = view?.meSeat != null;
   const betweenHands =
     !view?.hand ||
@@ -973,6 +983,11 @@ export default function TablePage() {
           <div className="cs-pot-box">
             TOTAL POT <b>{fmt(totalPot)}</b>
           </div>
+          {view.bombHandsLeft != null ? (
+            <div className="cs-info">
+              {view.bombHandsLeft === 0 ? "Bomb pot" : `Bomb pot in ${view.bombHandsLeft}`}
+            </div>
+          ) : null}
           <div className="cs-board">
             {(hand?.board ?? []).map((c, i) => (
               <PlayingCard
@@ -982,6 +997,13 @@ export default function TablePage() {
               />
             ))}
           </div>
+          {(hand?.boards ?? []).slice(1).filter((board) => board.length).map((board, i) => (
+            <div className="cs-board" key={`board-${i + 2}`}>
+              {board.map((c, j) => (
+                <PlayingCard key={`${c}-${j}`} card={c} blink={false} />
+              ))}
+            </div>
+          ))}
           {hand?.pot ? (
             <>
               <div className="cs-chips">
@@ -1399,7 +1421,22 @@ export default function TablePage() {
             </button>
           </div>
 
-          {busted && !canShow ? (
+          {hand?.runVote && seated && view?.meSeat != null && !hand.runVote.votes[String(view.meSeat)] ? (
+            <div className="cs-actions">
+              <span className="cs-info" style={{ gridColumn: "1 / -1" }}>
+                {Math.max(0, Math.ceil((hand.runVote.deadline - now) / 1000))}s to choose
+              </span>
+              <button type="button" className="cs-action fold" disabled={busy} onClick={() => act("run_vote", 1)}>
+                ONCE
+              </button>
+              <button type="button" className="cs-action call" disabled={busy} onClick={() => act("run_vote", 2)}>
+                TWICE
+              </button>
+              <button type="button" className="cs-action raise" disabled={busy} onClick={() => act("run_vote", 3)}>
+                THREE
+              </button>
+            </div>
+          ) : busted && !canShow ? (
             <div className="cs-actions">
               <button
                 type="button"

@@ -39,6 +39,7 @@ export function historyPayload(state: EngineState): string {
     complete: Boolean(state.result),
     startStacks: state.startStacks ?? [],
     history: state.history ?? [],
+    boards: state.boards?.map((board) => serializeCards(board)),
   });
 }
 
@@ -162,6 +163,7 @@ export type HandSummary = {
   net: number;
   cards: string[];
   board: string[];
+  boards?: string[][];
 };
 
 /**
@@ -187,9 +189,10 @@ export async function myHands(
     net: string;
     board: string | null;
     players_json: string | null;
+    history_json: string | null;
   }>(
     `select f.id, f.created_at, f.table_id, f.hand_no, f.title, f.game_type, f.sb, f.bb, f.pot,
-            m.net, r.board, r.players_json
+            m.net, r.board, r.players_json, r.history_json
      from member_fees m
      join hand_fees f on f.id = m.hand_fee_id
      left join hand_records r on r.hand_fee_id = f.id
@@ -221,6 +224,7 @@ export async function myHands(
       net: Number(r.net),
       cards: players.find((p) => p.memberId === memberId)?.cards ?? [],
       board: r.board ? r.board.split(",").filter(Boolean) : [],
+      boards: parseHistory(r.history_json).boards,
     };
   });
 }
@@ -232,6 +236,7 @@ export type HandDetail = HandSummary & {
   /** Every action in order. Empty for hands saved before structured history. */
   history: HistoryStep[];
   startStacks: Array<{ seat: number; stack: number }>;
+  boards?: string[][];
 };
 
 type StoredHistory = {
@@ -239,6 +244,7 @@ type StoredHistory = {
   complete?: boolean;
   history?: HistoryEvent[];
   startStacks?: StartStack[];
+  boards?: string[][];
 };
 
 /** Reads the saved JSON. Unknown versions and bad JSON give nothing. */
@@ -260,10 +266,12 @@ function readStored(raw: string | null | undefined): StoredHistory | null {
 export function parseHistory(raw: string | null | undefined): {
   history: HistoryStep[];
   startStacks: Array<{ seat: number; stack: number }>;
+  boards?: string[][];
 } {
   const data = readStored(raw);
   if (!data) return { history: [], startStacks: [] };
   return {
+    boards: data.boards,
     history: (data.history ?? []).map((e) => ({
       n: e.n,
       street: e.street,

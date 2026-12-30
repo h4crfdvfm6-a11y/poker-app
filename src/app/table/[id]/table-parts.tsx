@@ -60,11 +60,14 @@ export type TableView = {
     /** cash games: how often they chose to put chips in here, whole %. Null = too few hands. For the player card, not shown on the table */
     vpip?: number | null;
   }>;
+  bombHandsLeft?: number | null;
   hand: null | {
     handNo: number;
     street: string;
     mode?: "holdem" | "ofc";
     board: string[];
+    boards?: string[][];
+    runVote?: { deadline: number; votes: Record<string, 1 | 2 | 3> } | null;
     button: number;
     toAct: number | null;
     pot: number;

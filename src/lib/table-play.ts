@@ -16,6 +16,8 @@ import {
 } from "./club";
 import {
   applyAction,
+  settleRunVote,
+  voteRunMore,
   foldSeatNow,
   stampHistory,
   nextButton,
@@ -40,6 +42,7 @@ import {
   isAllInOrFold,
   isGameType,
   isOfc,
+  isBombPot,
   isOmaha,
   isPotLimit,
   type GameType,
@@ -47,6 +50,8 @@ import {
 import { tableVpip } from "./table-vpip";
 import { OMAHA_BBJP_TRIGGER } from "./poker/eval";
 import { getMemberCosmetics } from "./shop";
+import { readOptions } from "./option-store";
+import { TABLE_OPTIONS } from "./play-options";
 import { countHandPlayed } from "./time-bank";
 import { applyPendingAddOns, pendingAddOn } from "./table-addon";
 import { isTournamentPaused } from "./admin-tools";
@@ -839,6 +844,10 @@ function maskState(state: RuntimeState | null, viewerMemberId: string | null) {
     street: state.street,
     mode: "holdem" as const,
     board: serializeCards(state.board),
+    boards: state.boards?.map((board) => serializeCards(board)),
+    runVote: state.runVote
+      ? { deadline: state.runVote.deadline, votes: state.runVote.votes }
+      : null,
     button: state.button,
     sb: state.sb,
     bb: state.bb,
@@ -876,6 +885,20 @@ function maskState(state: RuntimeState | null, viewerMemberId: string | null) {
       };
     }),
   };
+}
+
+async function bombHandsLeft(
+  table: { id: string; format: string; game_type: string },
+  handNo: number,
+) {
+  if (table.format === "tournament") return null;
+  const game = (isGameType(table.game_type) ? table.game_type : "NLH") as GameType;
+  if (isOfc(game) || isBombPot(game) || (game !== "NLH" && !isOmaha(game))) return null;
+  const opts = await readOptions("table", table.id, TABLE_OPTIONS).catch(() => null);
+  const every = Number(opts?.bombEvery) || 0;
+  if (every <= 0) return null;
+  const next = handNo % every === 0 ? 0 : every - (handNo % every);
+  return next;
 }
 
 export async function getTableView(
@@ -931,6 +954,17 @@ export async function getTableView(
     tournament?.status === "running"
   ) {
     tournament = (await maybeAdvanceTournamentBlinds(tableId)) ?? tournament;
+  }
+
+  // all-in run choice: bots answer at once, and a late vote deals the board once
+  if (
+    canAdvance &&
+    runtime.state &&
+    !isOfcState(runtime.state) &&
+    (runtime.state as EngineState).runVote &&
+    table.status === "open"
+  ) {
+    runtime = await advanceRunVote(tableId, runtime);
   }
 
   // auto-run bot actions
@@ -1073,6 +1107,7 @@ export async function getTableView(
       cucuruchoAnteBb: num(refreshed.cucurucho_ante_bb || 5),
       cucuruchoEveryHands: Number(refreshed.cucurucho_every_hands || 1),
     },
+    bombHandsLeft: await bombHandsLeft(refreshed, runtime.hand_no),
     squid: refreshed.squid_enabled
       ? await readSquid(tableId, Number(refreshed.squid_target || 3))
       : null,
@@ -1325,6 +1360,24 @@ async function beginNextHand(tableId: string) {
   const straddles = isTournament
     ? null
     : await straddleOptions(tableId).catch(() => null);
+  const tableOpts = isTournament
+    ? { bombEvery: 0, bombAnte: 0, doubleBoard: false }
+    : await readOptions("table", tableId, TABLE_OPTIONS).catch(() => ({
+        bombEvery: 0,
+        bombAnte: 0,
+        doubleBoard: false,
+      }));
+  const bombEvery = Number(tableOpts.bombEvery) || 0;
+  const savedAnte = Number(tableOpts.bombAnte) || 0;
+  // A bomb pot with no ante would be an ordinary hand. 0 means one big blind.
+  const bombAnte = savedAnte > 0 ? savedAnte : num(table.bb);
+  const bombNow =
+    !isTournament &&
+    !isOfc(gameType) &&
+    !isBombPot(gameType) &&
+    (gameType === "NLH" || isOmaha(gameType)) &&
+    bombEvery > 0 &&
+    handNo % bombEvery === 0;
   const dealt = startHand(
     seats
       .filter((s) => s.member_id)
@@ -1350,6 +1403,11 @@ async function beginNextHand(tableId: string) {
       gameType,
       squidAnte,
       cucuruchoAnte,
+      runMore:
+        !isTournament &&
+        Boolean((await readOptions("table", tableId, TABLE_OPTIONS).catch(() => ({ runMore: false }))).runMore),
+      bombAnte: bombNow ? bombAnte : 0,
+      doubleBoard: bombNow && Boolean(tableOpts.doubleBoard),
     },
   );
   const state = straddles ? applyStraddles(dealt, straddles) : dealt;
@@ -1719,6 +1777,60 @@ export async function playerOfcSet(
   }
   await syncStacksFromState(tableId, next, next.street === "showdown");
   await maybeRunBots(tableId, await readRuntime(tableId));
+  return getTableView(tableId, memberId);
+}
+
+async function advanceRunVote(
+  tableId: string,
+  runtime: Awaited<ReturnType<typeof readRuntime>>,
+) {
+  if (!runtime.state || isOfcState(runtime.state)) return runtime;
+  const next = settleRunVote(structuredClone(runtime.state) as EngineState);
+  if (JSON.stringify(next.runVote ?? null) === JSON.stringify((runtime.state as EngineState).runVote ?? null) && next.street === runtime.state.street) {
+    return runtime;
+  }
+  const table = await getTable(tableId, true);
+  const wrote = await writeRuntime(tableId, {
+    phase: next.street === "showdown" ? "showdown" : "hand",
+    state: next,
+    version: runtime.version + 1,
+    handNo: next.handNo,
+    button: next.button,
+  });
+  if (!wrote) return readRuntime(tableId);
+  if (next.street === "showdown") {
+    await bankSquidAnte(tableId, next, table);
+    await settleSquidShowdown(tableId, next, table);
+    await applyHandEconomy(tableId, next);
+    await markBustedPlayers(tableId);
+  }
+  await syncStacksFromState(tableId, next, next.street === "showdown");
+  return readRuntime(tableId);
+}
+
+export async function playerRunVote(tableId: string, memberId: string, runs: number) {
+  const runtime = await readRuntime(tableId);
+  if (!runtime.state || isOfcState(runtime.state)) throw new Error("No hand in progress");
+  const seat = runtime.state.seats.find((s) => s.memberId === memberId);
+  if (!seat) throw new Error("Not at this table");
+  const next = voteRunMore(structuredClone(runtime.state) as EngineState, seat.seat, runs);
+  settleRunVote(next);
+  const table = await getTable(tableId, true);
+  const wrote = await writeRuntime(tableId, {
+    phase: next.street === "showdown" ? "showdown" : "hand",
+    state: next,
+    version: runtime.version + 1,
+    handNo: next.handNo,
+    button: next.button,
+  });
+  if (!wrote) throw new Error("Table updated — try again");
+  if (next.street === "showdown") {
+    await bankSquidAnte(tableId, next, table);
+    await settleSquidShowdown(tableId, next, table);
+    await applyHandEconomy(tableId, next);
+    await markBustedPlayers(tableId);
+  }
+  await syncStacksFromState(tableId, next, next.street === "showdown");
   return getTableView(tableId, memberId);
 }
 
