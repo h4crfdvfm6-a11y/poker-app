@@ -755,6 +755,14 @@ function maskMemberId(
   return null;
 }
 
+/** An empty seat has no member. A visitor with no login is not that empty seat. */
+function isViewerSeat(
+  memberId: string | null | undefined,
+  viewerMemberId: string | null,
+) {
+  return Boolean(viewerMemberId && memberId === viewerMemberId);
+}
+
 function maskState(state: RuntimeState | null, viewerMemberId: string | null) {
   if (!state) return null;
   if (isOfcState(state)) {
@@ -794,7 +802,7 @@ function maskState(state: RuntimeState | null, viewerMemberId: string | null) {
       draft:
         state.toAct != null &&
         state.seats.some(
-          (s) => s.seat === state.toAct && s.memberId === viewerMemberId,
+          (s) => s.seat === state.toAct && isViewerSeat(s.memberId, viewerMemberId),
         )
           ? serializeOfcCards(state.draft)
           : state.draft.map(() => "xx"),
@@ -1002,20 +1010,24 @@ export async function getTableView(
   const refreshed = await getTable(tableId, true);
   seats = await getSeats(tableId);
   const bbjp = await getBbjp(refreshed.club_id);
-  const mySeat = runtime.state?.seats.find(
-    (s) => s.memberId === viewerMemberId,
+  const mySeat = runtime.state?.seats.find((s) =>
+    isViewerSeat(s.memberId, viewerMemberId),
   );
   const ofcHand = isOfcState(runtime.state);
   const legal =
     runtime.state && mySeat && refreshed.status === "open" && !ofcHand
       ? legalActions(runtime.state as EngineState, mySeat.seat)
       : { actions: [], sizing: null };
-  const myTableSeat = seats.find((s) => s.member_id === viewerMemberId);
+  const myTableSeat = seats.find((s) =>
+    isViewerSeat(s.member_id, viewerMemberId),
+  );
   const gameType = (
     isGameType(refreshed.game_type) ? refreshed.game_type : "NLH"
   ) as GameType;
   const masked = maskState(runtime.state, viewerMemberId);
-  const myLive = masked?.seats.find((s) => s.memberId === viewerMemberId);
+  const myLive = masked?.seats.find((s) =>
+    isViewerSeat(s.memberId, viewerMemberId),
+  );
   const handStrength =
     !ofcHand && myLive && myLive.hole.length && !myLive.hole.includes("xx")
       ? describeMadeHand(myLive.hole, masked?.board ?? [], gameType)
