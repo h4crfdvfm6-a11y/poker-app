@@ -1,5 +1,5 @@
 import { cashRates, tournamentRates } from "@/lib/my-rates";
-import { myPreflopRates, myStats } from "@/lib/hand-history";
+import { myStats, myStreetStats } from "@/lib/hand-history";
 import { getActivePlayerId } from "@/lib/session";
 
 /** Your cash-game numbers. ?days=7|30|0 (0 = all time). */
@@ -8,11 +8,19 @@ export async function GET(request: Request) {
   if (!playerId) return Response.json({ error: "Log in first" }, { status: 401 });
   const raw = Number(new URL(request.url).searchParams.get("days") ?? 7);
   const days = [7, 30, 0].includes(raw) ? raw : 7;
-  const [stats, preflop, cash, tournaments] = await Promise.all([
+  const game = new URL(request.url).searchParams.get("game") || "";
+  const [stats, cash, tournaments, streets] = await Promise.all([
     myStats(playerId, days),
-    myPreflopRates(playerId, days),
     cashRates(playerId, days),
     tournamentRates(playerId, days),
+    myStreetStats(playerId, days, game || undefined),
   ]);
-  return Response.json({ stats, preflop, rates: { cash, tournaments }, days });
+  return Response.json({
+    stats,
+    preflop: streets.preflop,
+    rates: { cash, tournaments },
+    streets,
+    days,
+    game,
+  });
 }
