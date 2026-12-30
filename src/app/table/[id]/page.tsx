@@ -342,6 +342,16 @@ export default function TablePage() {
     return () => clearInterval(timer);
   }, [view?.rebuy?.offered]);
 
+  // Nobody is to act during the run choice, so the turn clock is stopped.
+  // Keep the seconds moving until the choice closes.
+  const runChoiceOpen = Boolean(view?.hand?.runVote);
+  useEffect(() => {
+    if (!runChoiceOpen) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [runChoiceOpen]);
+
   const seated = view?.meSeat != null;
   const betweenHands =
     !view?.hand ||
