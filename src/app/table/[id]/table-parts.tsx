@@ -65,6 +65,8 @@ export type TableView = {
     street: string;
     mode?: "holdem" | "ofc";
     board: string[];
+    boards?: string[][];
+    runVote?: { deadline: number; votes: Record<string, 1 | 2 | 3> } | null;
     button: number;
     toAct: number | null;
     pot: number;

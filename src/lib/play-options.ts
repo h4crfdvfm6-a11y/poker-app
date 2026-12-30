@@ -26,7 +26,14 @@ export type OptionValue = boolean | number;
 export type OptionValues = Record<string, OptionValue>;
 export type OptionKind = "table" | "tournament";
 
-export const TABLE_OPTIONS: readonly OptionDef[] = [];
+export const TABLE_OPTIONS: readonly OptionDef[] = [
+  {
+    key: "runMore",
+    type: "switch",
+    label: "Run it more than once",
+    help: "When everyone left is all-in, they can agree to deal the rest of the board two or three times. Off until the club turns it on.",
+  },
+];
 export const TOURNAMENT_OPTIONS: readonly OptionDef[] = [];
 
 export function optionDefs(kind: OptionKind): readonly OptionDef[] {

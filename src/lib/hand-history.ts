@@ -38,6 +38,7 @@ export function historyPayload(state: EngineState): string {
     complete: Boolean(state.result),
     startStacks: state.startStacks ?? [],
     history: state.history ?? [],
+    boards: state.boards?.map((board) => serializeCards(board)),
   });
 }
 
@@ -231,6 +232,7 @@ export type HandDetail = HandSummary & {
   /** Every action in order. Empty for hands saved before structured history. */
   history: HistoryStep[];
   startStacks: Array<{ seat: number; stack: number }>;
+  boards?: string[][];
 };
 
 type StoredHistory = {
@@ -238,6 +240,7 @@ type StoredHistory = {
   complete?: boolean;
   history?: HistoryEvent[];
   startStacks?: StartStack[];
+  boards?: string[][];
 };
 
 /** Reads the saved JSON. Unknown versions and bad JSON give nothing. */
@@ -259,10 +262,12 @@ function readStored(raw: string | null | undefined): StoredHistory | null {
 export function parseHistory(raw: string | null | undefined): {
   history: HistoryStep[];
   startStacks: Array<{ seat: number; stack: number }>;
+  boards?: string[][];
 } {
   const data = readStored(raw);
   if (!data) return { history: [], startStacks: [] };
   return {
+    boards: data.boards,
     history: (data.history ?? []).map((e) => ({
       n: e.n,
       street: e.street,
