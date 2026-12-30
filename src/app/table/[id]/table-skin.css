@@ -59,6 +59,17 @@
   overflow-x: auto;
   font-family: "Shark Chip", inherit;
 }
+.cs-table-switch .cs-hud-btn {
+  /* all four fit on the screen, so "Your turn" is never scrolled out of sight */
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cs-table-switch .cs-hud-btn.turn {
   box-shadow: 0 0 0 2px #ffd34d;
 }
