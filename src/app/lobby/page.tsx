@@ -32,7 +32,7 @@ type LobbyTable = {
 };
 
 type LobbyData = {
-  leaving?: number;
+  myTables?: Array<{ table_id: string; title: string; format?: string }>;
   canAdmin?: boolean;
   tournaments?: LobbyTournament[];
   myTournamentIds?: string[];
@@ -195,13 +195,7 @@ export default function LobbyPage() {
     }
   }
 
-  // a table you just left was mid-hand: your chips come back when it ends
-  const leaving = data?.leaving ?? 0;
-  useEffect(() => {
-    if (!leaving) return;
-    const t = setTimeout(() => void load(), 3000);
-    return () => clearTimeout(t);
-  }, [leaving, data, load]);
+  const myTables = data?.myTables ?? [];
 
   // registered in a tournament: keep the list fresh so "Go to your table" appears when it starts
   const waitingForTournament = Boolean(data?.tournaments?.some((t) => data.myTournamentIds?.includes(t.id)));
@@ -319,6 +313,31 @@ export default function LobbyPage() {
             ) : null}
           </div>
         </section>
+
+        {myTables.length ? (
+          <section className="hub-card" style={{ display: "grid", gap: "0.4rem" }}>
+            <b>
+              You still have a seat at {myTables.length} {myTables.length === 1 ? "table" : "tables"}. You can miss
+              your turn while you are here.
+            </b>
+            {myTables.map((table) => (
+              <div key={table.table_id} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                <Link href={`/table/${table.table_id}`}>Back to {table.title}</Link>
+                <button
+                  type="button"
+                  className="btn btn-ghost !py-1 !text-sm"
+                  onClick={() => {
+                    const tournament = table.format === "tournament";
+                    if (tournament && !confirm("Forfeit this tournament? Your tournament chips are not returned.")) return;
+                    void fetch(`/api/table/${table.table_id}/leave`, { method: "POST" }).then(() => load());
+                  }}
+                >
+                  {table.format === "tournament" ? "Forfeit" : "Leave"}
+                </button>
+              </div>
+            ))}
+          </section>
+        ) : null}
 
         {club.paused ? (
           <p className="hub-card" style={{ color: "#ffb4b6", fontSize: "0.9rem" }}>
