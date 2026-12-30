@@ -43,6 +43,15 @@ function preflopRaiser(events: HistoryEvent[]) {
   return raiser;
 }
 
+/**
+ * Who can continuation-bet the turn: the preflop raiser, only if they bet the flop first
+ * and nobody else had the last raise there.
+ */
+function turnRaiser(events: HistoryEvent[], raiser: string | null) {
+  const bets = events.filter((e) => e.street === "flop" && (e.kind === "bet" || e.kind === "raise"));
+  return raiser && bets[0]?.memberId === raiser && bets.at(-1)!.memberId === raiser ? raiser : null;
+}
+
 function stealChance(events: HistoryEvent[], memberId: string, button?: number) {
   const blinds = events.filter((e) => e.kind === "blind");
   if (blinds.length < 2) return { chance: false, stole: false };
@@ -127,7 +136,12 @@ export function summarizeStreets(hands: StreetHand[], memberId: string): StreetS
     }
     const raiser = preflopRaiser(hand.events);
     for (const street of ["flop", "turn"] as const) {
-      const row = streetBet(hand.events, street, memberId, raiser);
+      const row = streetBet(
+        hand.events,
+        street,
+        memberId,
+        street === "turn" ? turnRaiser(hand.events, raiser) : raiser,
+      );
       if (row.cbetChance) {
         cbet[street][1] += 1;
         if (row.madeCbet) cbet[street][0] += 1;
@@ -139,22 +153,13 @@ export function summarizeStreets(hands: StreetHand[], memberId: string): StreetS
         if (row.raise) vs[street].raise += 1;
       }
     }
-    const saw = hand.events.some((e) => e.memberId === memberId && (e.street === "flop" || e.street === "turn" || e.street === "river"));
-    // A player who folded preflop never saw the flop. Postflop events are the signal we have.
-    if (saw || hand.events.some((e) => e.street === "flop")) {
-      const foldedPre = hand.events.some((e) => e.memberId === memberId && e.street === "preflop" && e.kind === "fold");
-      if (!foldedPre && hand.events.some((e) => e.street === "flop")) {
-        sawFlop += 1;
-        const foldedLater = hand.events.some(
-          (e) => e.memberId === memberId && e.kind === "fold" && e.street !== "preflop",
-        );
-        if (!foldedLater && hand.sawShowdown !== false) {
-          // Showdown: still in when the hand ended, and more than one player left.
-          if (hand.sawShowdown) {
-            showdown += 1;
-            if ((hand.net ?? 0) > 0) wonSd += 1;
-          }
-        }
+    // Everyone all-in before the flop leaves no flop actions, but the board was still dealt.
+    const foldedPre = hand.events.some((e) => e.memberId === memberId && e.street === "preflop" && e.kind === "fold");
+    if (!foldedPre && (hand.sawShowdown || hand.events.some((e) => e.street === "flop"))) {
+      sawFlop += 1;
+      if (hand.sawShowdown) {
+        showdown += 1;
+        if ((hand.net ?? 0) > 0) wonSd += 1;
       }
     }
     for (const e of hand.events) {

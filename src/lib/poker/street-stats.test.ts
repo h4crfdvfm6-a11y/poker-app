@@ -115,6 +115,55 @@ test("a multi-way pot counts a fold against the continuation bet", () => {
   assert.equal(summary.flopFold, 100);
 });
 
+const pre = [
+  ev(0, "preflop", "sb", "blind"),
+  ev(1, "preflop", "bb", "blind"),
+  ev(2, "preflop", "sb", "raise"),
+  ev(3, "preflop", "bb", "call"),
+];
+
+test("a turn continuation bet needs the flop continuation bet first", () => {
+  const checkedFlop = [
+    ...pre,
+    ev(4, "flop", "sb", "check"),
+    ev(5, "flop", "bb", "check"),
+    ev(6, "turn", "sb", "bet"),
+    ev(7, "turn", "bb", "fold"),
+  ];
+  assert.equal(summarizeStreets(many(() => hand(checkedFlop)), "sb").turnCbet, null);
+  assert.equal(summarizeStreets(many(() => hand(checkedFlop)), "bb").turnFold, null);
+  const betBoth = [
+    ...pre,
+    ev(4, "flop", "sb", "bet"),
+    ev(5, "flop", "bb", "call"),
+    ev(6, "turn", "sb", "bet"),
+    ev(7, "turn", "bb", "fold"),
+  ];
+  assert.equal(summarizeStreets(many(() => hand(betBoth)), "sb").turnCbet, 100);
+  assert.equal(summarizeStreets(many(() => hand(betBoth)), "bb").turnFold, 100);
+});
+
+test("no turn continuation bet when somebody else raised last on the flop", () => {
+  const events = [
+    ...pre,
+    ev(4, "flop", "sb", "bet"),
+    ev(5, "flop", "bb", "raise"),
+    ev(6, "flop", "sb", "call"),
+    ev(7, "turn", "sb", "bet"),
+    ev(8, "turn", "bb", "fold"),
+  ];
+  assert.equal(summarizeStreets(many(() => hand(events)), "sb").turnCbet, null);
+});
+
+test("an all-in before the flop counts as a showdown", () => {
+  const events = [...pre.slice(0, 2), { ...ev(2, "preflop", "sb", "raise"), allIn: true }, { ...ev(3, "preflop", "bb", "call"), allIn: true }];
+  const won = many(() => hand(events, { sawShowdown: true, net: 20 }), 6);
+  const lost = many(() => hand(events, { sawShowdown: true, net: -20 }), 6);
+  const summary = summarizeStreets([...won, ...lost], "sb");
+  assert.equal(summary.wtsd, 100);
+  assert.equal(summary.wsd, 50);
+});
+
 test("showdown, win at showdown, and aggression", () => {
   const events = [
     ev(0, "preflop", "sb", "blind"),
