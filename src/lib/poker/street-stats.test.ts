@@ -134,6 +134,46 @@ test("showdown, win at showdown, and aggression", () => {
   assert.equal(summary.aggression, 10);
 });
 
+test("a turn continuation bet needs the flop bet and the last raise there", () => {
+  const checked = [
+    ev(0, "preflop", "sb", "blind"),
+    ev(1, "preflop", "bb", "blind"),
+    ev(2, "preflop", "btn", "raise"),
+    ev(3, "preflop", "sb", "fold"),
+    ev(4, "preflop", "bb", "call"),
+    ev(5, "flop", "bb", "check"),
+    ev(6, "flop", "btn", "check"),
+    ev(7, "turn", "bb", "check"),
+    ev(8, "turn", "btn", "bet"),
+  ];
+  const raised = [
+    ev(0, "preflop", "sb", "blind"),
+    ev(1, "preflop", "bb", "blind"),
+    ev(2, "preflop", "btn", "raise"),
+    ev(3, "preflop", "sb", "fold"),
+    ev(4, "preflop", "bb", "call"),
+    ev(5, "flop", "bb", "check"),
+    ev(6, "flop", "btn", "bet"),
+    ev(7, "flop", "bb", "raise"),
+    ev(8, "flop", "btn", "call"),
+    ev(9, "turn", "bb", "bet"),
+  ];
+  assert.equal(summarizeStreets(many(() => hand(checked)), "btn").turnCbet, null);
+  assert.equal(summarizeStreets(many(() => hand(raised)), "btn").turnCbet, null);
+});
+
+test("an all-in before the flop still counts as a showdown", () => {
+  const events = [
+    ev(0, "preflop", "sb", "blind"),
+    ev(1, "preflop", "bb", "blind"),
+    ev(2, "preflop", "sb", "raise"),
+    ev(3, "preflop", "bb", "call"),
+  ];
+  const summary = summarizeStreets(many(() => hand(events, { sawShowdown: true, net: 4 })), "sb");
+  assert.equal(summary.wtsd, 100);
+  assert.equal(summary.wsd, 100);
+});
+
 test("hands saved before the full history are left out", () => {
   const summary = summarizeStreets([{ complete: false, events: [] }], "sb");
   assert.equal(summary.hands, 0);

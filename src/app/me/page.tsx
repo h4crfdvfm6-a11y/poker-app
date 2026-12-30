@@ -247,7 +247,7 @@ export default function MyDataPage() {
               <section className="md-games">
                 <h3>Turn</h3>
                 <div className="md-grid">
-                  <div className="hub-card"><span className="hub-muted">Continuation bet</span><b>{rate(street?.streets.turnCbet ?? null)}</b><small className="hub-muted">You were the last raiser, then bet the turn.</small></div>
+                  <div className="hub-card"><span className="hub-muted">Continuation bet</span><b>{rate(street?.streets.turnCbet ?? null)}</b><small className="hub-muted">You bet the flop, nobody raised after you, then you bet the turn.</small></div>
                   <div className="hub-card"><span className="hub-muted">Fold to c-bet</span><b>{rate(street?.streets.turnFold ?? null)}</b><small className="hub-muted">You folded when the last raiser bet the turn.</small></div>
                   <div className="hub-card"><span className="hub-muted">Call c-bet</span><b>{rate(street?.streets.turnCall ?? null)}</b><small className="hub-muted">You called that turn bet.</small></div>
                   <div className="hub-card"><span className="hub-muted">Raise c-bet</span><b>{rate(street?.streets.turnRaise ?? null)}</b><small className="hub-muted">You raised that turn bet.</small></div>

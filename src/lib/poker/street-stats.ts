@@ -43,6 +43,15 @@ function preflopRaiser(events: HistoryEvent[]) {
   return raiser;
 }
 
+function lastAggressor(events: HistoryEvent[], street: HistoryEvent["street"]) {
+  let raiser: string | null = null;
+  for (const e of events) {
+    if (e.street !== street) continue;
+    if (e.kind === "bet" || e.kind === "raise") raiser = e.memberId;
+  }
+  return raiser;
+}
+
 function stealChance(events: HistoryEvent[], memberId: string, button?: number) {
   const blinds = events.filter((e) => e.kind === "blind");
   if (blinds.length < 2) return { chance: false, stole: false };
@@ -125,36 +134,55 @@ export function summarizeStreets(hands: StreetHand[], memberId: string): StreetS
       stealOpp += 1;
       if (steal.stole) steals += 1;
     }
-    const raiser = preflopRaiser(hand.events);
-    for (const street of ["flop", "turn"] as const) {
-      const row = streetBet(hand.events, street, memberId, raiser);
-      if (row.cbetChance) {
-        cbet[street][1] += 1;
-        if (row.madeCbet) cbet[street][0] += 1;
+    const flopRaiser = preflopRaiser(hand.events);
+    const flop = streetBet(hand.events, "flop", memberId, flopRaiser);
+    if (flop.cbetChance) {
+      cbet.flop[1] += 1;
+      if (flop.madeCbet) cbet.flop[0] += 1;
+    }
+    if (flop.faced) {
+      vs.flop.n += 1;
+      if (flop.fold) vs.flop.fold += 1;
+      if (flop.call) vs.flop.call += 1;
+      if (flop.raise) vs.flop.raise += 1;
+    }
+    // A turn continuation bet needs this player to have bet the flop and still be the last raiser there.
+    const flopAggressor = lastAggressor(hand.events, "flop");
+    if (flop.madeCbet && flopAggressor === memberId) {
+      const turn = streetBet(hand.events, "turn", memberId, flopAggressor);
+      if (turn.cbetChance) {
+        cbet.turn[1] += 1;
+        if (turn.madeCbet) cbet.turn[0] += 1;
       }
-      if (row.faced) {
-        vs[street].n += 1;
-        if (row.fold) vs[street].fold += 1;
-        if (row.call) vs[street].call += 1;
-        if (row.raise) vs[street].raise += 1;
+      if (turn.faced) {
+        vs.turn.n += 1;
+        if (turn.fold) vs.turn.fold += 1;
+        if (turn.call) vs.turn.call += 1;
+        if (turn.raise) vs.turn.raise += 1;
+      }
+    } else {
+      const turn = streetBet(hand.events, "turn", memberId, flopAggressor);
+      if (turn.faced) {
+        vs.turn.n += 1;
+        if (turn.fold) vs.turn.fold += 1;
+        if (turn.call) vs.turn.call += 1;
+        if (turn.raise) vs.turn.raise += 1;
       }
     }
-    const saw = hand.events.some((e) => e.memberId === memberId && (e.street === "flop" || e.street === "turn" || e.street === "river"));
-    // A player who folded preflop never saw the flop. Postflop events are the signal we have.
-    if (saw || hand.events.some((e) => e.street === "flop")) {
-      const foldedPre = hand.events.some((e) => e.memberId === memberId && e.street === "preflop" && e.kind === "fold");
-      if (!foldedPre && hand.events.some((e) => e.street === "flop")) {
-        sawFlop += 1;
-        const foldedLater = hand.events.some(
-          (e) => e.memberId === memberId && e.kind === "fold" && e.street !== "preflop",
-        );
-        if (!foldedLater && hand.sawShowdown !== false) {
-          // Showdown: still in when the hand ended, and more than one player left.
-          if (hand.sawShowdown) {
-            showdown += 1;
-            if ((hand.net ?? 0) > 0) wonSd += 1;
-          }
-        }
+    const foldedPre = hand.events.some((e) => e.memberId === memberId && e.street === "preflop" && e.kind === "fold");
+    const foldedLater = hand.events.some(
+      (e) => e.memberId === memberId && e.kind === "fold" && e.street !== "preflop",
+    );
+    // All-in before the flop still reaches a showdown when the board is dealt out.
+    const sawTheFlop =
+      !foldedPre &&
+      (hand.events.some((e) => e.street === "flop" || e.street === "turn" || e.street === "river") ||
+        Boolean(hand.sawShowdown));
+    if (sawTheFlop) {
+      sawFlop += 1;
+      if (!foldedLater && hand.sawShowdown) {
+        showdown += 1;
+        if ((hand.net ?? 0) > 0) wonSd += 1;
       }
     }
     for (const e of hand.events) {
