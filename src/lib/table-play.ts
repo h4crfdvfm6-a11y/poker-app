@@ -21,9 +21,6 @@ import {
   foldSeatNow,
   stampHistory,
   nextButton,
-  potLimitMaxTo,
-  publicPot,
-  serializeCards,
   startHand,
   type ActionType,
   type EngineState,
@@ -31,7 +28,6 @@ import {
 import {
   applyOfcSet,
   decideOfcBot,
-  serializeOfcCards,
   startOfcHand,
   type OfcPlacement,
   type OfcState,
@@ -44,7 +40,6 @@ import {
   isOfc,
   isBombPot,
   isOmaha,
-  isPotLimit,
   type GameType,
 } from "./poker/variants";
 import { tableVpip } from "./table-vpip";
@@ -52,6 +47,10 @@ import { OMAHA_BBJP_TRIGGER } from "./poker/eval";
 import { getMemberCosmetics } from "./shop";
 import { readOptions } from "./option-store";
 import { TABLE_OPTIONS } from "./play-options";
+import { closeIfTimeUp, tableTimeUp } from "./table-length";
+import { tableRules } from "./table-rules";
+import { legalActions } from "./legal-actions";
+import { isViewerSeat, maskMemberId, maskState } from "./table-mask";
 import { countHandPlayed } from "./time-bank";
 import { applyPendingAddOns, pendingAddOn } from "./table-addon";
 import { isTournamentPaused } from "./admin-tools";
@@ -108,6 +107,7 @@ export type TableRow = {
   cucurucho_enabled?: boolean;
   cucurucho_ante_bb?: string | number;
   cucurucho_every_hands?: number;
+  created_at: string | Date;
 };
 
 export type SquidRuntime = {
@@ -751,142 +751,6 @@ async function settleHandMoney(
   await syncStacksFromState(tableId, state);
 }
 
-function maskMemberId(
-  memberId: string | null | undefined,
-  viewerMemberId: string | null,
-) {
-  if (!memberId) return null;
-  if (viewerMemberId && memberId === viewerMemberId) return memberId;
-  return null;
-}
-
-/** An empty seat has no member. A visitor with no login is not that empty seat. */
-function isViewerSeat(
-  memberId: string | null | undefined,
-  viewerMemberId: string | null,
-) {
-  return Boolean(viewerMemberId && memberId === viewerMemberId);
-}
-
-function maskState(state: RuntimeState | null, viewerMemberId: string | null) {
-  if (!state) return null;
-  if (isOfcState(state)) {
-    return {
-      handNo: state.handNo,
-      street: state.street,
-      mode: "ofc" as const,
-      board: [] as string[],
-      button: state.button,
-      sb: 0,
-      bb: state.unit,
-      toAct: state.toAct,
-      currentBet: 0,
-      minRaise: 0,
-      pot: 0,
-      pots: [] as Array<{ amount: number }>,
-      log: state.log.slice(-12),
-      result: state.result
-        ? {
-            rows: state.result.rows.map((r) => {
-              const seatNo =
-                state.seats.find((s) => s.memberId === r.memberId)?.seat ?? -1;
-              return {
-                seat: seatNo,
-                memberId: maskMemberId(r.memberId, viewerMemberId),
-                front: r.front,
-                middle: r.middle,
-                back: r.back,
-                fouled: r.fouled,
-                fantasyNext: r.fantasyNext,
-                delta: state.result!.deltas[r.memberId] || 0,
-              };
-            }),
-          }
-        : null,
-      cucurucho: false,
-      draft:
-        state.toAct != null &&
-        state.seats.some(
-          (s) => s.seat === state.toAct && isViewerSeat(s.memberId, viewerMemberId),
-        )
-          ? serializeOfcCards(state.draft)
-          : state.draft.map(() => "xx"),
-      unit: state.unit,
-      dealRound: state.dealRound,
-      seats: state.seats.map((s) => {
-        const isSelf = Boolean(viewerMemberId && s.memberId === viewerMemberId);
-        const show = isSelf || !s.inFantasy || state.street === "showdown";
-        const rows = {
-          front: show ? serializeOfcCards(s.front) : s.front.map(() => "xx"),
-          middle: show ? serializeOfcCards(s.middle) : s.middle.map(() => "xx"),
-          back: show ? serializeOfcCards(s.back) : s.back.map(() => "xx"),
-        };
-        return {
-          seat: s.seat,
-          memberId: maskMemberId(s.memberId, viewerMemberId),
-          name: s.name,
-          stack: s.stack,
-          bet: 0,
-          folded: false,
-          allIn: false,
-          sittingOut: false,
-          isBot: s.isBot,
-          hole: [...rows.front, ...rows.middle, ...rows.back],
-          ofc: rows,
-          fouled: s.fouled,
-          fantasyNext: s.fantasyNext,
-        };
-      }),
-    };
-  }
-  return {
-    handNo: state.handNo,
-    street: state.street,
-    mode: "holdem" as const,
-    board: serializeCards(state.board),
-    boards: state.boards?.map((board) => serializeCards(board)),
-    runVote: state.runVote
-      ? { deadline: state.runVote.deadline, votes: state.runVote.votes }
-      : null,
-    button: state.button,
-    sb: state.sb,
-    bb: state.bb,
-    toAct: state.toAct,
-    currentBet: state.currentBet,
-    minRaise: state.minRaise,
-    pot: publicPot(state),
-    pots: state.pots,
-    log: state.log.slice(-12),
-    result: state.result,
-    cucurucho: Boolean(state.cucurucho),
-    seats: state.seats.map((s) => {
-      const isSelf = Boolean(viewerMemberId && s.memberId === viewerMemberId);
-      const showdownShow =
-        state.street === "showdown" &&
-        !s.folded &&
-        s.hole.length > 0 &&
-        Boolean(state.result);
-      const show = isSelf || showdownShow;
-      return {
-        seat: s.seat,
-        memberId: maskMemberId(s.memberId, viewerMemberId),
-        name: s.name,
-        stack: s.stack,
-        bet: s.bet,
-        folded: s.folded,
-        allIn: s.allIn,
-        sittingOut: s.sittingOut,
-        isBot: s.isBot,
-        hole: show
-          ? serializeCards(s.hole)
-          : s.hole.length
-            ? Array.from({ length: s.hole.length }, () => "xx")
-            : [],
-      };
-    }),
-  };
-}
-
 async function bombHandsLeft(
   table: { id: string; format: string; game_type: string },
   handNo: number,
@@ -1008,8 +872,17 @@ export async function getTableView(
     seats = await getSeats(tableId);
   }
 
+  // a cash table that has reached its end closes between hands and pays everyone back
+  const closedNow =
+    canAdvance &&
+    table.status === "open" &&
+    table.format !== "tournament" &&
+    runtime.phase !== "hand" &&
+    (await closeIfTimeUp(tableId));
+  if (closedNow) runtime = await readRuntime(tableId);
+
   // auto-start next hand after short showdown pause
-  if (canAdvance && table.status === "open") {
+  if (canAdvance && table.status === "open" && !closedNow) {
     if (
       runtime.state &&
       runtime.state.street === "showdown" &&
@@ -1107,6 +980,11 @@ export async function getTableView(
       cucuruchoAnteBb: num(refreshed.cucurucho_ante_bb || 5),
       cucuruchoEveryHands: Number(refreshed.cucurucho_every_hands || 1),
     },
+    /** thinking time, ante and end time, shown before sitting down */
+    rules:
+      refreshed.format === "tournament"
+        ? null
+        : tableRules(await readOptions("table", tableId).catch(() => null), refreshed),
     bombHandsLeft: await bombHandsLeft(refreshed, runtime.hand_no),
     squid: refreshed.squid_enabled
       ? await readSquid(tableId, Number(refreshed.squid_target || 3))
@@ -1177,6 +1055,7 @@ async function maybeRunBots(
   runtime: Awaited<ReturnType<typeof readRuntime>>,
 ) {
   let current = runtime;
+  let clubMs: number | null = null;
   for (let guard = 0; guard < 24; guard++) {
     const state = current.state;
     if (!state || state.toAct == null || state.street === "showdown") break;
@@ -1186,9 +1065,12 @@ async function maybeRunBots(
     // since the table last changed. Nobody sleeps on the server; a later poll
     // (every ~1 s) acts when the time is up, and all polls agree on the time.
     const key = `${tableId}:${state.handNo}:${actor.seat}:${current.version}`;
-    const thinkMs = isOfcState(state)
+    clubMs ??= (Number((await readOptions("table", tableId).catch(() => null))?.thinkSeconds) || 0) * 1000;
+    const usualMs = isOfcState(state)
       ? ofcBotDecisionMs(key)
       : botDecisionMs(state as EngineState, actor.seat, key);
+    // a table with a short thinking time: bots keep to it too
+    const thinkMs = clubMs > 0 ? Math.min(usualMs, clubMs - 1500) : usualMs;
     if (current.idleMs < thinkMs) break;
     if (isOfcState(current.state)) {
       noteFacedDecision(current.state);
@@ -1279,6 +1161,10 @@ async function beginNextHand(tableId: string) {
     return;
   }
 
+  // Asked after the table was read: closing changes its version, so a deal
+  // prepared just before the end can't be saved once the table is closing.
+  if (table.format !== "tournament" && (await tableTimeUp(tableId))) return;
+
   const gameType = (
     isGameType(table.game_type) ? table.game_type : "NLH"
   ) as GameType;
@@ -1361,11 +1247,12 @@ async function beginNextHand(tableId: string) {
     ? null
     : await straddleOptions(tableId).catch(() => null);
   const tableOpts = isTournament
-    ? { bombEvery: 0, bombAnte: 0, doubleBoard: false }
+    ? { bombEvery: 0, bombAnte: 0, doubleBoard: false, ante: 0 }
     : await readOptions("table", tableId, TABLE_OPTIONS).catch(() => ({
         bombEvery: 0,
         bombAnte: 0,
         doubleBoard: false,
+        ante: 0,
       }));
   const bombEvery = Number(tableOpts.bombEvery) || 0;
   const savedAnte = Number(tableOpts.bombAnte) || 0;
@@ -1401,6 +1288,7 @@ async function beginNextHand(tableId: string) {
       bbjpTrigger: isOmaha(gameType) ? OMAHA_BBJP_TRIGGER : bbjp.trigger_hand,
       bbjpRakeShare: bbjp.rake_share_pct,
       gameType,
+      ante: Number(tableOpts.ante) || 0,
       squidAnte,
       cucuruchoAnte,
       runMore:
@@ -1464,6 +1352,7 @@ export async function sitAtTable(
       `Buy-in must be ${num(table.buyin_min)}–${num(table.buyin_max)}`,
     );
   }
+  if (await tableTimeUp(tableId)) throw new Error("This table has reached its end time");
   const runtime = await readRuntime(tableId);
   // Between hands only (waiting/showdown). member_id-scoped sync prevents
   // inheriting another player's post-award stack on the same seat_no.
@@ -1914,140 +1803,6 @@ export async function foldLeavingPlayer(tableId: string, memberId: string) {
   }
 }
 
-export type LegalAction = {
-  type: ActionType;
-  label: string;
-  amount?: number;
-};
-
-export type SizingInfo = {
-  kind: "bet" | "raise";
-  min: number;
-  max: number;
-  presets: number[];
-};
-
-export function legalActions(
-  state: EngineState,
-  seatNo: number,
-): {
-  actions: LegalAction[];
-  sizing: SizingInfo | null;
-} {
-  const seat = state.seats.find((s) => s.seat === seatNo);
-  if (!seat || state.toAct !== seatNo) return { actions: [], sizing: null };
-  const toCall = Math.max(0, state.currentBet - seat.bet);
-
-  if (isAllInOrFold(state.gameType)) {
-    const stackMax = seat.bet + seat.stack;
-    return {
-      actions: [
-        { type: "fold", label: "Fold" },
-        { type: "allin", label: `All-in ${stackMax}`, amount: stackMax },
-      ],
-      sizing: null,
-    };
-  }
-
-  if (state.cucurucho) {
-    const stackMax = seat.bet + seat.stack;
-    if (toCall > 0) {
-      const pay = Math.min(toCall, seat.stack);
-      return {
-        actions: [
-          { type: "fold", label: "Fold" },
-          {
-            type: pay >= toCall ? "call" : "allin",
-            label: pay >= toCall ? `Call pot ${pay}` : `All-in ${pay}`,
-            amount: pay >= toCall ? seat.bet + pay : stackMax,
-          },
-        ],
-        sizing: null,
-      };
-    }
-    const potBet = Math.max(state.bb, publicPot(state));
-    const need = Math.min(seat.stack, potBet);
-    return {
-      actions: [
-        { type: "fold", label: "Fold" },
-        {
-          type: need < potBet ? "allin" : "bet",
-          label: need < potBet ? `All-in ${need}` : `Pot ${need}`,
-          amount: need < potBet ? stackMax : seat.bet + need,
-        },
-      ],
-      sizing: null,
-    };
-  }
-
-  const actions: LegalAction[] = [{ type: "fold", label: "Fold" }];
-  if (toCall === 0) actions.push({ type: "check", label: "Check" });
-  else {
-    actions.push({
-      type: "call",
-      label: toCall >= seat.stack ? `All-in ${seat.stack}` : `Call ${toCall}`,
-      amount: Math.min(toCall, seat.stack),
-    });
-  }
-
-  let sizing: SizingInfo | null = null;
-  const stackMax = seat.bet + seat.stack;
-  const maxTo = isPotLimit(state.gameType)
-    ? Math.min(stackMax, potLimitMaxTo(state, seatNo))
-    : stackMax;
-  const raiseClosed = state.bettingOpen === false && state.acted.includes(seatNo);
-  if (seat.stack > toCall && !raiseClosed) {
-    if (state.currentBet === 0) {
-      const min = Math.min(maxTo, seat.bet + state.bb);
-      if (min <= maxTo) {
-        sizing = {
-          kind: "bet",
-          min,
-          max: maxTo,
-          presets: uniquePresets(min, maxTo, state.bb, publicPot(state)),
-        };
-        actions.push({ type: "bet", label: `Bet ${min}`, amount: min });
-      }
-    } else {
-      const minTo = state.currentBet + state.minRaise;
-      if (minTo <= maxTo) {
-        sizing = {
-          kind: "raise",
-          min: minTo,
-          max: maxTo,
-          presets: uniquePresets(minTo, maxTo, state.bb, publicPot(state)),
-        };
-        actions.push({
-          type: "raise",
-          label: `Raise to ${minTo}`,
-          amount: minTo,
-        });
-      }
-    }
-    // All-in always allowed for remaining stack (may exceed pot-limit).
-    actions.push({
-      type: "allin",
-      label: `All-in ${stackMax}`,
-      amount: stackMax,
-    });
-  }
-  return { actions, sizing };
-}
-
-function uniquePresets(min: number, max: number, bb: number, pot: number) {
-  const candidates = [
-    min,
-    Math.round(pot * 0.5),
-    Math.round(pot * 0.75),
-    pot,
-    Math.round(pot * 1.5),
-    min + bb * 2,
-    min + bb * 4,
-    max,
-  ]
-    .map((n) => Math.max(min, Math.min(max, Math.round(n))))
-    .filter((n) => n >= min && n <= max);
-  return [...new Set(candidates)].sort((a, b) => a - b).slice(0, 6);
-}
+export { legalActions, type LegalAction, type SizingInfo } from "./legal-actions";
 
 void cardId;
