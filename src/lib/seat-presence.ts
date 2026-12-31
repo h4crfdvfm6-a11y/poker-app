@@ -10,10 +10,10 @@ import { foldLeavingPlayer, getTableView, leaveTable } from "./table-play";
 // generous: a phone that switches app or locks for a minute shouldn't lose its seat
 const AWAY_SECONDS = 180;
 
-export type LeaveReason = "lobby" | "away" | "sitout";
+export type LeaveReason = "lobby" | "away" | "sitout" | "ended";
 
 /** Why a player was taken off a table, so their screen can tell them. */
-async function recordLeave(tableId: string, memberId: string, reason: LeaveReason) {
+export async function recordLeave(tableId: string, memberId: string, reason: LeaveReason) {
   await sql(
     `create table if not exists seat_leaves (
        table_id text not null, member_id text not null, reason text not null,

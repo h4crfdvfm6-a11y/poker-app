@@ -1,5 +1,6 @@
 "use client";
 
+import type { TableRules } from "@/lib/table-rules";
 import { type CSSProperties, useState } from "react";
 import { CARD_BACK_STYLES } from "@/lib/cosmetics";
 import { LOGO_NAME_SRC } from "../../brand-mark";
@@ -61,6 +62,7 @@ export type TableView = {
     vpip?: number | null;
   }>;
   bombHandsLeft?: number | null;
+  rules?: TableRules | null;
   hand: null | {
     handNo: number;
     street: string;

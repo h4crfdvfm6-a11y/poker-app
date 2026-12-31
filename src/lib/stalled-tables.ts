@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { ensurePresenceSchema, playOutHand, processPendingLeaves } from "./seat-presence";
+import { closeEndedTables } from "./table-length";
 
 /**
  * A table only moves when somebody's phone asks for it. If every player closes the
@@ -72,6 +73,7 @@ export function tidyStalledTables(clubId: string, later: (task: () => Promise<un
   later(async () => {
     try {
       await finishStalledTables(clubId);
+      await closeEndedTables(clubId);
     } finally {
       busy.delete(clubId);
     }

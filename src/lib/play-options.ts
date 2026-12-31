@@ -20,6 +20,8 @@ export type NumberOption = Base & {
   max: number;
   /** false = whole numbers only (the normal case) */
   decimals?: boolean;
+  /** the smallest number allowed apart from the default, e.g. "0 for no limit, or 5 to 60" */
+  least?: number;
 };
 export type OptionDef = SwitchOption | NumberOption;
 export type OptionValue = boolean | number;
@@ -27,6 +29,43 @@ export type OptionValues = Record<string, OptionValue>;
 export type OptionKind = "table" | "tournament";
 
 export const TABLE_OPTIONS: readonly OptionDef[] = [
+  {
+    key: "thinkSeconds",
+    type: "number",
+    label: "Thinking time (seconds)",
+    help: "Time for each decision, before and after the flop. 0 keeps the normal times: 10 seconds before the flop, 15 after. Time Bank cards still add 10 seconds.",
+    default: 0,
+    min: 0,
+    max: 60,
+    least: 5,
+  },
+  {
+    key: "ante",
+    type: "number",
+    label: "Ante",
+    help: "Chips every player puts in before each hand, on top of the blinds. 0 means no ante. Not used in Open Face, or on bomb pots, which have their own ante.",
+    default: 0,
+    min: 0,
+    max: 100000,
+    decimals: true,
+  },
+  {
+    key: "tableHours",
+    type: "number",
+    label: "Table length (hours)",
+    help: "Counted from when the table opens. 0 means no limit, 0.5 is half an hour. When the time is up the hand is finished, every player gets their chips back and the table closes.",
+    default: 0,
+    min: 0,
+    max: 168,
+    decimals: true,
+    least: 0.25,
+  },
+  {
+    key: "autoExtend",
+    type: "switch",
+    label: "Keep the table open while people are playing",
+    help: "Only used with a table length. When the time is up, the table stays open for as long as two or more players are seated. Bots don't count.",
+  },
   {
     key: "runMore",
     type: "switch",
@@ -72,6 +111,7 @@ function valid(def: OptionDef, value: unknown): value is OptionValue {
     Number.isFinite(value) &&
     value >= def.min &&
     value <= def.max &&
+    (def.least === undefined || value === def.default || value >= def.least) &&
     (def.decimals === true || Number.isInteger(value))
   );
 }
@@ -106,7 +146,7 @@ export function checkOptions(defs: readonly OptionDef[], sent: unknown): OptionV
       throw new Error(
         def.type === "switch"
           ? `${def.label}: must be on or off`
-          : `${def.label}: enter a ${def.decimals ? "" : "whole "}number from ${def.min} to ${def.max}`,
+          : `${def.label}: enter ${def.least === undefined ? "" : `${def.default}, or `}a ${def.decimals ? "" : "whole "}number from ${def.least ?? def.min} to ${def.max}`,
       );
     }
     out[key] = value;

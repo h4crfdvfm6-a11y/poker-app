@@ -12,6 +12,8 @@ import { mySeatedTables } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { tidyStalledTables } from "@/lib/stalled-tables";
 import { sql } from "@/lib/db";
+import { readManyOptions } from "@/lib/option-store";
+import { tableRules } from "@/lib/table-rules";
 import { shownNotices } from "@/lib/notice-store";
 import { loginNameFor } from "@/lib/accounts";
 import { clubIsPaused } from "@/lib/safety";
@@ -56,6 +58,7 @@ export async function GET() {
     myTournamentIds = await listMyTournamentIds(playerId);
   }
   const seated = await seatedByTable(tables.map((t) => t.id));
+  const options = await readManyOptions("table", tables.map((t) => t.id)).catch(() => null);
   const role = String((me as { role?: string } | null)?.role ?? "");
   const canAdmin =
     (clubId === DEFAULT_CLUB_ID && (await isAdmin())) || role === "owner" || role === "manager";
@@ -77,7 +80,11 @@ export async function GET() {
       hasLogo: clubId !== DEFAULT_CLUB_ID && (await sql("select 1 from clubs where id = $1 and logo is not null", [clubId])).length > 0,
       // Invite is typed by the player — do not publish it on the anonymous lobby.
     },
-    tables: tables.map((t) => ({ ...t, seated: seated[t.id] ?? 0 })),
+    tables: tables.map((t) => ({
+      ...t,
+      seated: seated[t.id] ?? 0,
+      rules: tableRules(options?.get(t.id), t),
+    })),
     tournaments,
     bbjp: {
       balance: bbjp.balance,
