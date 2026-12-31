@@ -8,7 +8,7 @@ Written from public descriptions of what club poker apps do (links at the end) a
 
 ## The most important findings
 
-1. **The check sound has a licence problem.** `check-knock.mp3` says inside the file that it is for non-commercial use only. Replace it before the app stores.
+1. **Fixed: the check sound had a licence problem.** The old recording was for non-commercial use only. Since 31 December 2026 the knock is a new one that is free to use.
 2. **Wide screens load a picture from an older outside address.** If that address stops, the background is lost. Phones held upright are not affected.
 3. **The RAISE TO button can be too small for its words** on a short phone. Check on a real phone.
 4. **There are two designs.** The club pages are navy and gold. The Admin tools and Shop still use an older bright blue look.
@@ -148,7 +148,7 @@ Two places in the code point to an older outside address: `table-landscape.css` 
 
 | File | What we know | Status |
 | --- | --- | --- |
-| `check-knock.mp3` | Uploaded 19 November 2026. The file says: © 2011 salamisound, Sebastian Karpp, "for non commercial use only" | **Replace** before any store version, or get written permission |
+| Check knock, in `src/lib/check-knock.ts` | Chosen by the owner, 31 December 2026. Mixed from "Impact Sounds" by Kenney (www.kenney.nl). Licence CC0 | Fine, also in store apps. No credit needed |
 | `card-deal.mp3`, `poker-chips.mp3` | Uploaded 19 November 2026. No maker or licence inside | **Unknown** |
 | Short beeps | Made by our own code in `src/lib/sounds.ts` | Ours |
 
