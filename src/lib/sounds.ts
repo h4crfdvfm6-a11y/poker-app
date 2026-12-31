@@ -1,8 +1,10 @@
 /**
  * Table sounds. Poker chips and the card deal are the app's own files in /banners.
- * The check knock is made by Shark Club, not a downloaded recording.
+ * The check knock is in check-knock.ts.
  * Tiny beeps are only a fallback while the files load.
  */
+
+import { checkKnock } from "./check-knock";
 
 let ctx: AudioContext | null = null;
 
@@ -101,12 +103,11 @@ export function setSoundsMuted(muted: boolean) {
 
 /* ---------- recorded sounds from the original table ---------- */
 const SAMPLE_FILES = {
-  // the app's own copies. The knock is synthesised for Shark Club.
+  // the app's own copies
   chips: "/banners/poker-chips.mp3",
   deal: "/banners/card-deal.mp3",
-  knock: "/banners/check-knock.mp3",
 } as const;
-type Sample = keyof typeof SAMPLE_FILES;
+type Sample = keyof typeof SAMPLE_FILES | "knock";
 const buffers: Partial<Record<Sample, AudioBuffer>> = {};
 let loading = false;
 
@@ -115,11 +116,17 @@ function loadSamples() {
   const a = audio();
   if (!a) return;
   loading = true;
-  (Object.keys(SAMPLE_FILES) as Sample[]).forEach((k) => {
-    fetch(SAMPLE_FILES[k])
-      .then((r) =>
-        r.ok ? r.arrayBuffer() : Promise.reject(new Error("missing")),
-      )
+  const file = (path: string) =>
+    fetch(path).then((r) =>
+      r.ok ? r.arrayBuffer() : Promise.reject(new Error("missing")),
+    );
+  const sounds: Record<Sample, () => Promise<ArrayBuffer>> = {
+    chips: () => file(SAMPLE_FILES.chips),
+    deal: () => file(SAMPLE_FILES.deal),
+    knock: async () => checkKnock(),
+  };
+  (Object.keys(sounds) as Sample[]).forEach((k) => {
+    sounds[k]()
       .then(
         (data) =>
           new Promise<AudioBuffer>((resolve, reject) =>
