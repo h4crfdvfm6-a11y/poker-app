@@ -29,10 +29,10 @@ import {
   seatPoint,
 } from "./table-layout";
 import { CHIP_SIGN, gbp, plainChips } from "@/lib/money";
-import { ruleWords } from "@/lib/table-rules";
 
 import { JackpotBurst } from "./jackpot-burst";
 import { ConnectionNotice, netFetch } from "./connection";
+import { ruleWords } from "@/lib/table-rules";
 import { TableMenu } from "./table-menu";
 import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView } from "./table-parts";
 
