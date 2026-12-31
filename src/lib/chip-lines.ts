@@ -16,7 +16,7 @@ export function handLine(line: string): string {
       .replace(new RegExp(`^(BBJP paid )${NUM}`), put)
       .replace(new RegExp(`(, )${NUM}(?= to .* · ladder reset$)`), put);
   }
-  if (line.startsWith("Squid ante ")) return line.replace(new RegExp(`(ante |\\+)${NUM}`, "g"), put);
+  if (/^(Squid ante|Ante) \d/.test(line)) return line.replace(new RegExp(`([Aa]nte |\\+)${NUM}`, "g"), put);
   if (line.startsWith("Hand #")) {
     return line.replace(new RegExp(`(· (?:CUCURUCHO|BOMB —) ante )${NUM}`), put);
   }
