@@ -120,7 +120,7 @@ void test("at the table", { timeout: 180_000 }, async (t) => {
     await sitAtTable(table, a, 0, 1000);
     await addBot(table, 1);
     let bots = 0;
-    for (let i = 0; i < 40 && bots < 5; i++) {
+    for (let i = 0; i < 200 && bots < 5; i++) {
       const view = await getTableView(table, a, { advance: true });
       const actor = view.hand?.seats.find((s) => s.seat === view.hand?.toAct);
       if (view.hand?.street === "showdown") await resultSeen(table);
@@ -129,7 +129,10 @@ void test("at the table", { timeout: 180_000 }, async (t) => {
         await thinkingFor(table, 3.6);
         assert.notEqual((await getTableView(table, a, { advance: true })).version, before, "the bot has acted");
         bots += 1;
-      } else if (actor) await playerAction(table, a, view.actions.some((x) => x.type === "check") ? "check" : "call");
+      } else if (actor) {
+        // never calls a bet, so nobody runs out of chips before the bot has acted often enough
+        await playerAction(table, a, view.actions.some((x) => x.type === "check") ? "check" : "fold");
+      }
     }
     assert.ok(bots >= 5, `${bots} bot decisions seen`);
   });
