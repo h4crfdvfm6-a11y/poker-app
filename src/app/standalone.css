@@ -50,4 +50,50 @@
   html .cs-status-bar {
     display: none;
   }
+
+  /* Table, empty band at the bottom: iOS opens the app one status bar too short
+     and only makes it fill the phone when the page itself is a full screen tall.
+     Everything on the table is fixed, so the page had no height of its own. */
+  html:has(.cs-room),
+  html:has(.cs-room) body {
+    height: 100vh;
+  }
+}
+
+/* iPhone app from the Home Screen: iOS 26 blurs the picture behind the clock and
+   about 45px below it. No setting turns that off and keeps the picture, so the
+   buttons at the top of the table sit just under the blur. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (orientation: portrait) {
+    html .cs-room {
+      --cs-top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+    }
+    html .cs-room .cs-hud {
+      top: var(--cs-top);
+    }
+    html .cs-room .cs-corner-info {
+      top: calc(var(--cs-top) + 46px);
+    }
+    html .cs-room .cs-toast {
+      top: calc(var(--cs-top) + 50px);
+    }
+    html .cs-room .cs-rebuy-offer {
+      top: calc(var(--cs-top) + 58px);
+    }
+    html .cs-room .cs-ofc-board {
+      inset-block-start: max(15dvh, calc(var(--cs-top) + 46px));
+    }
+    html .cs-conn,
+    html .jb-card {
+      top: calc(6.3rem + env(safe-area-inset-top));
+    }
+    /* a second row of buttons, one for each table you play */
+    html .cs-room:has(.cs-table-switch) .cs-table {
+      top: 104px;
+      height: calc(100dvh - 276px);
+    }
+    html .cs-room:has(.cs-table-switch) .cs-corner-info {
+      top: calc(var(--cs-top) + 90px);
+    }
+  }
 }
