@@ -101,6 +101,13 @@ export async function GET(
       if (where?.tournament) {
         return Response.json({ error: "This table has closed" }, { status: 409 });
       }
+      // a cash table that reached its end time
+      if (playerId && (await recentLeave(id, playerId))?.reason === "ended") {
+        return Response.json(
+          { error: "This table has reached its end time. Your chips are back in your club balance." },
+          { status: 409 },
+        );
+      }
     }
     return Response.json({ error: message }, { status: 400 });
   }

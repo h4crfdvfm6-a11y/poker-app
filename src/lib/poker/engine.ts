@@ -802,6 +802,8 @@ export function startHand(
     /** % of the rake that goes to the Bad Beat Jackpot */
     bbjpRakeShare?: number;
     gameType?: GameType;
+    /** Cash table ante: every player in the hand puts this in the pot, on top of the blinds. */
+    ante?: number;
     /** Optional Squid ante taken after blinds / bomb ante. */
     squidAnte?: number;
     /** Cucurucho ante (>0 triggers ante → flop → pot-or-fold). */
@@ -960,10 +962,11 @@ export function startHand(
   state.currentBet = Math.max(sbPlayer.bet, bbPlayer.bet);
   state.minRaise = opts.bb;
 
+  takeAnte(state, Math.max(0, opts.ante || 0));
   takeSquidAnte(state, squidAnte);
 
   if (!state.seats.some(canAct)) {
-    // Everyone all-in after blinds + squid — run it out.
+    // Everyone all-in after blinds + antes — run it out.
     advanceStreet(state);
     return state;
   }
@@ -975,6 +978,27 @@ export function startHand(
     `Hand #${opts.handNo} · ${gameType} — SB ${sbPlayer.name}, BB ${bbPlayer.name}`,
   );
   return state;
+}
+
+/**
+ * The table's ante. It goes in the main pot but is not part of anyone's bet, so
+ * the price to call stays the same. Taken after the blinds, so a short stack
+ * posts its blind first. Side pots come from everything each player has put in.
+ */
+function takeAnte(state: EngineState, ante: number) {
+  if (ante <= 0) return;
+  let collected = 0;
+  for (const s of state.seats) {
+    if (!s.hole.length || s.stack <= 0) continue;
+    const bet = s.bet;
+    const pay = takeFromStack(s, ante);
+    s.bet = bet;
+    collected = cents(collected + pay);
+    recordEvent(state, s, "ante", pay);
+  }
+  // In the middle from the start, so the pot on screen and pot-limit bets include it.
+  state.pots = [{ amount: collected, eligible: contenders(state).map((s) => s.seat) }];
+  pushLog(state, `Ante ${ante} · pot +${collected}`);
 }
 
 /** Squid ante after blinds/bomb so short stacks still post into the main pot. */

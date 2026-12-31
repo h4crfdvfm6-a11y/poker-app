@@ -33,6 +33,7 @@ import { potBetTo, potView } from "@/lib/pot-view";
 
 import { JackpotBurst } from "./jackpot-burst";
 import { ConnectionNotice, netFetch } from "./connection";
+import { ruleWords } from "@/lib/table-rules";
 import { TableMenu } from "./table-menu";
 import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView } from "./table-parts";
 
@@ -167,7 +168,9 @@ export default function TablePage() {
           ? "You were taken off the table because the app was closed or in the background for 3 minutes. Your chips are back in your club balance."
           : why === "sitout"
             ? "You were taken off the table after sitting out for too long. Your chips are back in your club balance."
-            : "You left this table (you went to the lobby or another table). Your chips are back in your club balance.",
+            : why === "ended"
+              ? "This table has reached its end time. Your chips are back in your club balance."
+              : "You left this table (you went to the lobby or another table). Your chips are back in your club balance.",
       );
     }
   }, [tableId, isDemo]);
@@ -1341,6 +1344,9 @@ export default function TablePage() {
                 ? `Tap SIT on an empty seat (buy-in ${fmt(view.table.buyinMin)}–${fmt(view.table.buyinMax)})`
                 : "Hand in progress — you can sit when it ends."}
           </div>
+          {!isTournament && ruleWords(view.rules).length ? (
+            <div className="cs-wait">{ruleWords(view.rules).join(" · ")}</div>
+          ) : null}
         </div>
       ) : meSittingOut && !me?.hole?.length && !busted ? (
         <div className="cs-controls idle">

@@ -11,7 +11,8 @@ import { RequestsPanel } from "./requests-panel";
 import { ScreenCheck } from "./screen-check";
 import { ExtraOptions } from "./extra-options";
 import { gbp } from "@/lib/money";
-import { draftToValues, TABLE_OPTIONS, type OptionDraft } from "@/lib/play-options";
+import { draftToValues, TABLE_OPTIONS, type OptionDraft, type OptionValues } from "@/lib/play-options";
+import { ruleWords, tableRules } from "@/lib/table-rules";
 
 type Overview = {
   club: { name: string; invite_code: string };
@@ -56,7 +57,8 @@ type Table = {
   mississippi_enabled?: boolean;
   bots_enabled?: boolean;
   status: string;
-  options?: { runMore?: boolean };
+  created_at: string;
+  options?: OptionValues;
 };
 
 type Bbjp = {
@@ -743,6 +745,9 @@ export default function AdminPage() {
                     : ""}
                   {t.straddle_enabled ? " · Straddles" : ""}
                   {t.mississippi_enabled ? " · Mississippi" : ""}
+                  {t.status === "open"
+                    ? ruleWords(tableRules(t.options, t)).map((w) => ` · ${w}`)
+                    : ""}
                 </p>
                 {t.format !== "tournament" && t.status === "open" ? (
                   <div className="mt-3 flex flex-wrap gap-2">

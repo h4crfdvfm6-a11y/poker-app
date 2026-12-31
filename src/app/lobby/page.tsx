@@ -7,6 +7,7 @@ import { LoginOrJoin, SetupLogin, logOut } from "./login-box";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gameGroup, gameTag } from "@/lib/game-groups";
 import { CHIP_SIGN, gbp } from "@/lib/money";
+import { ruleWords, type TableRules } from "@/lib/table-rules";
 import "../admin/hub.css";
 import type { ShownNotice } from "@/lib/notices";
 import { NoticeBoard, NoticePopups } from "./club-notices";
@@ -29,6 +30,7 @@ type LobbyTable = {
   cucurucho_ante_bb?: string | number;
   buyin_min: string | number;
   buyin_max: string | number;
+  rules?: TableRules;
 };
 
 type LobbyData = {
@@ -575,6 +577,7 @@ export default function LobbyPage() {
                 t.bbjp_enabled ? "BAD BEAT" : "",
                 t.squid_enabled ? `SQUID ${t.squid_target || 3}` : "",
                 t.cucurucho_enabled ? `CUCURUCHO ${t.cucurucho_ante_bb || 5}BB` : "",
+                ...ruleWords(t.rules).map((w) => w.toUpperCase()),
                 // the rake is for the owners/managers to see, not the players
                 canAdmin && Number(t.rake_percent) > 0 ? `FEE ${Number(t.rake_percent)}%` : "",
               ].filter(Boolean);

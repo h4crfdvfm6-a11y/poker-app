@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { tourneyOf } from "./mtt";
+import { readOptions } from "./option-store";
 import type { EngineState } from "./poker/engine";
 import { wantsToLeave } from "./seat-presence";
 import { decideOfcBot, type OfcState } from "./poker/ofc";
@@ -8,12 +9,14 @@ import { TIME_BANK_CARD_MS, useTimeBankCard } from "./time-bank";
 
 /**
  * GG-style time to act: 10 s pre-flop, 15 s on the flop, turn and river,
- * 12 s on Spin & Gold. When it runs out, one free Time Bank card (+10 s) is
+ * 12 s on Spin & Gold. A club can set its own time for a cash table
+ * ("Thinking time" in play-options.ts). When it runs out, one free Time Bank card (+10 s) is
  * used automatically if the player has one; after that the player is checked
  * if that's free, otherwise folded. Timing out never takes anyone off the seat.
  */
-export function baseActionMs(street: string, spin: boolean) {
+export function baseActionMs(street: string, spin: boolean, clubSeconds = 0) {
   if (spin) return 12_000;
+  if (clubSeconds > 0) return clubSeconds * 1000;
   return street === "preflop" ? 10_000 : 15_000;
 }
 
@@ -49,12 +52,14 @@ async function readClock(tableId: string): Promise<Clock | null> {
   if (!row || !row.state_json || row.state_json === "{}") return null;
   const state = JSON.parse(row.state_json) as EngineState & { dealRound?: unknown };
   if (state.toAct == null || state.street === "showdown" || state.street === "waiting") return null;
+  // only cash tables have saved table options; a tournament table gets the normal times
+  const options = await readOptions("table", tableId).catch(() => null);
   const key = `${state.handNo}:${state.toAct}:${row.since}`;
   return {
     state,
     idleMs: Number(row.idle_ms ?? 0),
     key,
-    baseMs: baseActionMs(state.street, row.kind === "spin"),
+    baseMs: baseActionMs(state.street, row.kind === "spin", Number(options?.thinkSeconds) || 0),
     bankMs: row.bank_key === key ? Number(row.bank_ms ?? 0) : 0,
   };
 }
