@@ -1,4 +1,4 @@
-import { sql, withTransaction } from "./db";
+import { sql, withTransaction, type SqlFn } from "./db";
 import { applyStraddles } from "./poker/straddle";
 import { straddleOptions } from "./straddle-settings";
 import { id } from "./ids";
@@ -1541,7 +1541,11 @@ function betweenHands(street: string | undefined | null) {
   return !street || street === "waiting" || street === "showdown";
 }
 
-export async function leaveTable(tableId: string, memberId: string) {
+export async function leaveTable(
+  tableId: string,
+  memberId: string,
+  stillPending?: (q: SqlFn) => Promise<boolean>,
+) {
   let runtime = await readRuntime(tableId);
   // Allow leave on showdown (between-hand pause) as well as waiting — continuous
   // tables never linger on waiting when ≥2 stacks remain.
@@ -1594,6 +1598,9 @@ export async function leaveTable(tableId: string, memberId: string) {
     if (live && live.street === "showdown" && live.handNo !== handNoAtLeave) {
       throw new Error("Wait for the hand to finish");
     }
+    // A phone can reconnect while cleanup waits for the table lock. Recheck
+    // automatic leaves with the seat locked until this transaction completes.
+    if (stillPending && !(await stillPending(q))) throw new Error("Leave no longer pending");
     // Capture pre-clear stack/is_bot — RETURNING * after SET would always be 0/false.
     const cleared = await q<{ stack: string | number; is_bot: boolean; seat_no: number }>(
       `with old as (
