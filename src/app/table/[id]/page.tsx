@@ -29,6 +29,7 @@ import {
   seatPoint,
 } from "./table-layout";
 import { CHIP_SIGN, gbp, plainChips } from "@/lib/money";
+import { potBetTo, potView } from "@/lib/pot-view";
 
 import { JackpotBurst } from "./jackpot-burst";
 import { ConnectionNotice, netFetch } from "./connection";
@@ -704,8 +705,7 @@ export default function TablePage() {
   const meSeatInfo = view.seats.find((s) => s.seat === view.meSeat);
   // sitting out (cash tables): you're dealt in again from the next hand after "I'm back"
   const meSittingOut = Boolean(meSeatInfo?.sittingOut);
-  const betsOnTable = handSeats.reduce((sum, s) => sum + (s.bet || 0), 0);
-  const totalPot = (hand?.pot ?? 0) + betsOnTable;
+  const pot = potView(hand?.pot ?? 0, handSeats.map((s) => s.bet));
   const myTurn =
     seated && hand?.toAct === view.meSeat && view.actions.length > 0;
   // you're in this hand, it isn't your turn yet, and betting is still going on
@@ -751,9 +751,7 @@ export default function TablePage() {
   const toCall = Math.max(0, (hand?.currentBet ?? 0) - (me?.bet ?? 0));
   const presetValue = (frac: number) => {
     if (!sizing) return 0;
-    const target = Math.round(
-      (hand?.currentBet ?? 0) + frac * (totalPot + toCall),
-    );
+    const target = potBetTo(frac, pot.total, hand?.currentBet ?? 0, me?.bet ?? 0);
     return Math.min(sizing.max, Math.max(sizing.min, target));
   };
   const canSize = Boolean(sizing && myTurn && !busy);
@@ -981,7 +979,7 @@ export default function TablePage() {
         {/* centre column: pot, board, chips, info — stacked so nothing overlaps */}
         <div className="cs-center">
           <div className="cs-pot-box">
-            TOTAL POT <b>{fmt(totalPot)}</b>
+            TOTAL POT <b>{fmt(pot.total)}</b>
           </div>
           {view.bombHandsLeft != null ? (
             <div className="cs-info">
@@ -1004,10 +1002,10 @@ export default function TablePage() {
               ))}
             </div>
           ))}
-          {hand?.pot ? (
+          {pot.middle ? (
             <>
               <div className="cs-chips">
-                {potStacks(hand.pot, view.table.bb).map((st, i) => (
+                {potStacks(pot.middle, view.table.bb).map((st, i) => (
                   <div
                     key={i}
                     className="cs-vstack"
@@ -1023,7 +1021,7 @@ export default function TablePage() {
                   </div>
                 ))}
               </div>
-              <div className="cs-chip-count">{fmt(hand.pot)}</div>
+              <div className="cs-chip-count">{fmt(pot.middle)}</div>
             </>
           ) : null}
           {isTournament && view.tourneyInfo ? (
