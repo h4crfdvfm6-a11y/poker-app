@@ -18,6 +18,8 @@ import { cancelScheduledTournament } from "./tournament-cancel";
  * the tournament in the database first, so many phones at once do it only once.
  */
 export async function runDueTournaments() {
+  // Apply the batch limit only to games we can start or refund. Older games
+  // still waiting for players must not take all 20 places on every poll.
   const due = await sql<{
     id: string;
     club_id: string;
@@ -27,14 +29,22 @@ export async function runDueTournaments() {
     needed: number;
     club_open: boolean;
   }>(
-    `select t.id, t.club_id, t.title,
-            (t.starts_at <= now() - make_interval(mins => $1::int)) as late,
-            (select count(*)::int from tournament_entries e where e.tournament_id = t.id) as players,
-            (case when t.bots_enabled then 1 else 2 end) as needed,
-            coalesce((select c.status = 'active' from clubs c where c.id = t.club_id), false) as club_open
-     from tournaments t
-     where t.status = 'scheduled' and t.starts_at <= now()
-     order by t.starts_at limit 20`,
+    `with due as (
+       select t.id, t.club_id, t.title, t.starts_at,
+              (t.starts_at <= now() - make_interval(mins => $1::int)) as late,
+              entries.players,
+              (case when t.bots_enabled then 1 else 2 end) as needed,
+              coalesce(c.status = 'active', false) as club_open
+       from tournaments t
+       left join clubs c on c.id = t.club_id
+       cross join lateral (
+         select count(*)::int as players from tournament_entries e where e.tournament_id = t.id
+       ) entries
+       where t.status = 'scheduled' and t.starts_at <= now()
+     )
+     select id, club_id, title, late, players, needed, club_open from due
+     where late or (club_open and players >= needed)
+     order by starts_at, id limit 20`,
     [START_GRACE_MINUTES],
   );
   const out = { started: 0, cancelled: 0 };

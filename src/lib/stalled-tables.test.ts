@@ -12,7 +12,7 @@ void test("a hand nobody is watching", { timeout: 180_000 }, async (t) => {
   t.after(closeDatabase);
   const { ensureClubSeeded, DEFAULT_CLUB_ID } = await import("./club");
   const { getTableView, sitAtTable, addBot } = await import("./table-play");
-  const { markSeen } = await import("./seat-presence");
+  const { markSeen, processPendingLeaves, setSitOut } = await import("./seat-presence");
   const { dueForLook, finishStalledTables, stalledTables, tidyStalledTables } = await import("./stalled-tables");
   await ensureClubSeeded();
 
@@ -110,6 +110,28 @@ void test("a hand nobody is watching", { timeout: 180_000 }, async (t) => {
     assert.deepEqual(await stalledTables("club_other"), [], "another club's lobby");
     await sql("update cash_tables set format = 'tournament' where id = $1", [table]);
     assert.deepEqual(await stalledTables(DEFAULT_CLUB_ID), [], "tournaments wait for their players");
+  });
+
+  await t.test("a return after the absence check but before cash-out keeps the seat", async () => {
+    const table = await makeTable();
+    const a = await makePlayer();
+    await sitAtTable(table, a, 0, 1000);
+    await ago(table, 600);
+    // PGlite queues the presence update after the initial scan, before the leave transaction.
+    await Promise.all([processPendingLeaves(table), markSeen(table, a)]);
+    assert.equal(await people(table), 1);
+    assert.equal(await balance(a), 4000);
+
+    await setSitOut(table, a, true);
+    await sql("update table_seats set sat_out_at = now() - interval '20 minutes' where table_id = $1", [table]);
+    await Promise.all([processPendingLeaves(table), setSitOut(table, a, false)]);
+    assert.equal(await people(table), 1);
+    assert.equal(await balance(a), 4000);
+
+    await ago(table, 600);
+    await processPendingLeaves(table);
+    assert.equal(await people(table), 0);
+    assert.equal(await balance(a), 5000);
   });
 
   await t.test("the lobby looks at most every 30 seconds and never waits for it", async () => {

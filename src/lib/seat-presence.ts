@@ -1,4 +1,4 @@
-import { sql } from "./db";
+import { sql, type SqlFn } from "./db";
 import { foldLeavingPlayer, getTableView, leaveTable } from "./table-play";
 
 /**
@@ -273,19 +273,13 @@ export async function setSitOut(tableId: string, memberId: string, out: boolean)
   if (!rows.length) throw new Error("You can only sit out at a cash table you're seated at");
 }
 
-/** On every table poll: take off players who asked to leave, went away or sat out too long. */
-export async function processPendingLeaves(tableId: string) {
-  await ensurePresenceSchema();
-  const rows = await sql<{
-    member_id: string;
-    leave_requested: boolean;
-    sitting_out: boolean;
-    away: boolean;
-    tournament: boolean;
-  }>(
-    `select s.member_id, s.leave_requested, s.sitting_out,
-            coalesce(s.last_seen_at < now() - interval '${AWAY_SECONDS} seconds', false) as away,
-            coalesce(t.format, 'ring') = 'tournament' as tournament
+/** Use the same rules for the initial scan and the locked check at cash-out. */
+function pendingLeaves(q: SqlFn, tableId: string, memberId?: string) {
+  return q<{ member_id: string; reason: LeaveReason }>(
+    `select s.member_id,
+            case when s.leave_requested then 'lobby'
+                 when s.last_seen_at < now() - interval '${AWAY_SECONDS} seconds' then 'away'
+                 else 'sitout' end as reason
      from table_seats s
      join cash_tables t on t.id = s.table_id
      where s.table_id = $1 and s.member_id is not null and not s.is_bot
@@ -299,21 +293,30 @@ export async function processPendingLeaves(tableId: string) {
                    case when t.game_type like 'AOF%' then ${SIT_OUT_MINUTES_AOF} else ${SIT_OUT_MINUTES} end))
            )
          )
-       )`,
-    [tableId],
+       )
+       ${memberId === undefined ? "" : "and s.member_id = $2 for update of s"}`,
+    memberId === undefined ? [tableId] : [tableId, memberId],
   );
+}
+
+/** On every table poll: take off players who asked to leave, went away or sat out too long. */
+export async function processPendingLeaves(tableId: string) {
+  await ensurePresenceSchema();
+  const rows = await pendingLeaves(sql, tableId);
   let left = false;
   for (const r of rows) {
-    if (r.leave_requested) {
+    if (r.reason === "lobby") {
       await foldLeavingPlayer(tableId, r.member_id).catch(() => undefined);
     }
     try {
-      await leaveTable(tableId, r.member_id); // only works between hands
+      await leaveTable(tableId, r.member_id, async (q) => {
+        const [current] = await pendingLeaves(q, tableId, r.member_id);
+        return current?.reason === r.reason;
+      });
       left = true;
-      const reason: LeaveReason = r.leave_requested ? "lobby" : r.away ? "away" : "sitout";
-      await recordLeave(tableId, r.member_id, reason).catch(() => undefined);
+      await recordLeave(tableId, r.member_id, r.reason).catch(() => undefined);
     } catch {
-      // hand still running — try again on the next poll
+      // The hand is still running or the player returned. Scan again on the next poll.
     }
   }
   if (left) await resetEmptySeats(tableId);

@@ -151,4 +151,16 @@ void test("tournaments start by themselves at the set time, or are cancelled and
     assert.deepEqual(await runDueTournaments(), { started: 1, cancelled: 0 });
     assert.equal(Number((await club.getTournament(x.id)).entries), 6);
   });
+
+  await t.test("twenty earlier games waiting for players do not block a ready game", async () => {
+    for (let i = 0; i < 20; i++) {
+      const waiting = await make(`Waiting ${i}`, soon);
+      await move(waiting.id, -3);
+    }
+    const ready = await make("Ready", soon);
+    for (const p of [ann, bob]) await club.registerForTournament(ready.id, p.id);
+    await move(ready.id, -1);
+    assert.deepEqual(await runDueTournaments(), { started: 1, cancelled: 0 });
+    assert.equal(await status(ready.id), "running");
+  });
 });
