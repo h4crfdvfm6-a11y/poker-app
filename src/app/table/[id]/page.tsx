@@ -435,7 +435,8 @@ export default function TablePage() {
     const res = await netFetch(`/api/table/${tableId}/action`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ type, amount }),
+      // the turn on screen, so a late tap can't land on a later one
+      body: JSON.stringify({ type, amount, decision: view?.decision ?? undefined }),
     });
     const json = await res.json();
     setBusy(false);
