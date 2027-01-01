@@ -8,6 +8,7 @@ import { getTableView } from "@/lib/table-play";
 import { manageTestBots, TEST_BOTS } from "@/lib/test-bots";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { timeBankCards } from "@/lib/time-bank";
+import { waitsFor } from "@/lib/mini-table";
 import { movedTableFor } from "@/lib/mtt";
 import { tournamentInfo } from "@/lib/tournament-info";
 import { runDueTournamentsNowAndThen } from "@/lib/tournament-autostart";
@@ -68,12 +69,7 @@ export async function GET(
             ).catch(() => []);
             let yourTurn = false;
             try {
-              const state = JSON.parse(rt?.state_json || "{}") as {
-                toAct?: number | null;
-                seats?: Array<{ seat: number; memberId?: string }>;
-              };
-              const seat = state.seats?.find((s) => s.memberId === playerId);
-              yourTurn = seat != null && state.toAct === seat.seat;
+              yourTurn = waitsFor(JSON.parse(rt?.state_json || "{}"), playerId);
             } catch {
               yourTurn = false;
             }

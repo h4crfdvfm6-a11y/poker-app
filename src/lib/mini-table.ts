@@ -22,6 +22,23 @@ export type MiniView = {
   };
 };
 
+/**
+ * Does a saved hand wait for this player: their turn, or their choice of how many
+ * times to run the board? Votes are kept by seat number. For the table buttons
+ * and for moving the lobby window to the table that needs you.
+ */
+export function waitsFor(state: unknown, memberId: string): boolean {
+  const hand = (state ?? {}) as {
+    toAct?: number | null;
+    runVote?: { votes: Record<string, number> } | null;
+    seats?: Array<{ seat: number; memberId?: string; folded?: boolean; hole?: unknown[] }>;
+  };
+  const me = hand.seats?.find((s) => s.memberId === memberId);
+  if (!me) return false;
+  if (hand.runVote) return !me.folded && Boolean(me.hole?.length) && !hand.runVote.votes[String(me.seat)];
+  return hand.toAct === me.seat;
+}
+
 export type MiniButton =
   | { kind: "act"; type: "fold" | "check" | "call"; label: "Fold" | "Check" | "Call"; amount?: number }
   | { kind: "back"; label: "I'm back" }
@@ -59,7 +76,7 @@ export function miniTable(view: MiniView): Mini {
 
   // all-in players choosing how many times to deal the rest: answered at the full table
   const vote = running ? hand?.runVote : null;
-  if (vote && me && !me.folded && !(String(me.memberId) in vote.votes)) {
+  if (vote && me && dealtIn && !me.folded && !vote.votes[String(me.seat)]) {
     return { ...base, status: "Your choice", myTurn: true, buttons: [open] };
   }
   if (running && view.meSeat != null && hand?.toAct === view.meSeat && (openFace || view.actions.length)) {
