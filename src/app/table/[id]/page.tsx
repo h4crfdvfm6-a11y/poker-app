@@ -21,7 +21,7 @@ import { AVATAR_GLYPH } from "@/lib/cosmetics";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
 import "./table-skin.css";
 import "./table-inputs.css";
-import { LobbyAsk } from "./lobby-ask";
+import { LeaveAsk } from "./leave-ask";
 import {
   betPoint,
   dealerPoint,
@@ -110,7 +110,7 @@ export default function TablePage() {
   const [connLost, setConnLost] = useState(false);
   const [myTables, setMyTables] = useState<Array<{ id: string; title: string; yourTurn: boolean }>>([]);
 
-  const [askLeave, setAskLeave] = useState<null | "lobby" | "leave">(null);
+  const [askLeave, setAskLeave] = useState(false);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -367,7 +367,7 @@ export default function TablePage() {
     view.hand.street === "waiting" ||
     view.hand.street === "showdown";
   const canLeave = seated;
-  const lobbyAsks = seated && !isDemo && view?.tournament?.status !== "finished";
+  const leaveAsks = seated && !isDemo && view?.tournament?.status !== "finished";
   const canSit = !seated && (betweenHands || Boolean(view?.botFill));
 
   async function sit(seat: number) {
@@ -409,9 +409,8 @@ export default function TablePage() {
   }
 
   async function goToLobby() {
-    // seated: ask first, so nobody forgets a seat or gives one up by accident
-    if (lobbyAsks) setAskLeave("lobby");
-    else router.push("/lobby");
+    // Seats stay, and the lobby shows this table in a small window. Leave is a separate choice.
+    router.push("/lobby");
   }
 
   async function act(type: string, amount?: number) {
@@ -1644,7 +1643,7 @@ export default function TablePage() {
           setMuted={setMuted}
           setAddAmt={setAddAmt}
           addChips={addChips}
-          leave={() => (lobbyAsks ? setAskLeave("leave") : leave())}
+          leave={() => (leaveAsks ? setAskLeave(true) : leave())}
           toLobby={goToLobby}
           react={react}
           rebuy={rebuy}
@@ -1654,8 +1653,8 @@ export default function TablePage() {
           testSound={testSound}
         />
       ) : null}
-      {askLeave && lobbyAsks ? (
-        <LobbyAsk
+      {askLeave && leaveAsks ? (
+        <LeaveAsk
           seat={{
             tournament: isTournament,
             handRunning: !betweenHands,
@@ -1665,12 +1664,11 @@ export default function TablePage() {
             stack: myStackNow,
           }}
           busy={busy}
-          keep={askLeave === "lobby" ? () => router.push("/lobby") : null}
           leave={() => {
-            setAskLeave(null);
+            setAskLeave(false);
             void leave();
           }}
-          stay={() => setAskLeave(null)}
+          stay={() => setAskLeave(false)}
         />
       ) : null}
     </main>
