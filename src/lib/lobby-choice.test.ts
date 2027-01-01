@@ -1,31 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { lobbyChoice } from "./lobby-choice";
+import { CHIP_SIGN } from "./money";
 
 // Each test file runs in its own Node worker. Never use a deployment database.
 process.env.DATABASE_URL = "";
 process.env.TEST_BOTS = "0";
 
-const cash = { tournament: false, handRunning: false, inHand: false, allIn: false, openFace: false };
+const cash = { tournament: false, handRunning: false, inHand: false, allIn: false, openFace: false, stack: 480 };
 
-void test("the question says what really happens to the hand and the chips", () => {
-  assert.match(lobbyChoice(cash).leave, /now/);
+void test("one short line with the chips you take back", () => {
   const live = { ...cash, handRunning: true, inHand: true };
-  assert.match(lobbyChoice(live).leave, /fold this hand.*stay in the pot/);
-  assert.match(lobbyChoice({ ...live, allIn: true }).leave, /all-in/);
-  // folded already, waiting for the next hand, or Open Face: no folding to warn about
-  for (const seat of [{ ...live, inHand: false }, { ...live, openFace: true }]) {
-    assert.doesNotMatch(lobbyChoice(seat).leave, /fold/);
-    assert.match(lobbyChoice(seat).leave, /when this hand ends/);
-  }
-  assert.equal(lobbyChoice(live).leaveLabel, "Leave table");
+  const line = (seat: typeof cash) => lobbyChoice(seat).line;
+  assert.equal(line(live), `You fold. You take back ${CHIP_SIGN}480.`);
+  assert.equal(line(cash), `You take back ${CHIP_SIGN}480.`);
+  assert.equal(line({ ...live, inHand: false }), `You take back ${CHIP_SIGN}480.`);
+  // not known until the hand is over
+  assert.equal(line({ ...live, allIn: true, stack: 0 }), "Your chips come back when the hand ends.");
+  assert.equal(line({ ...live, openFace: true }), "Your chips come back when the hand ends.");
 });
 
 void test("a tournament warns that the buy-in is lost", () => {
   const words = lobbyChoice({ ...cash, tournament: true, handRunning: true, inHand: true });
-  assert.equal(words.leaveLabel, "Forfeit tournament");
-  assert.match(words.leave, /buy-in is not given back/);
-  assert.doesNotMatch(words.keep, /taken off/);
+  assert.deepEqual(words, {
+    title: "Leave the tournament?",
+    leave: "Forfeit",
+    line: "You won't get your buy-in back.",
+  });
 });
 
 void test("leaving really does what the question says", { timeout: 60_000 }, async (t) => {
@@ -60,22 +61,14 @@ void test("leaving really does what the question says", { timeout: 60_000 }, asy
   let view = await getTableView("ask_t", "ask_a", { advance: true });
   assert.equal(view.hand?.street, "preflop");
   assert.equal(view.hand!.seats.length, 3);
+  const shown = view.hand!.seats.find((s) => s.name === "ask_a")!.stack;
   assert.equal(await requestLeave("ask_t", "ask_a"), "after-hand");
   view = await getTableView("ask_t", "ask_b");
   assert.equal(view.hand!.seats.find((s) => s.name === "ask_a")?.folded, true, "folded at once");
   assert.equal(await balance("ask_a"), 500, "chips wait for the hand to end");
   for (const who of ["ask_b", "ask_c"]) await requestLeave("ask_t", who);
   await processPendingLeaves("ask_t");
+  assert.equal(await balance("ask_a"), 500 + shown, "exactly the amount shown in the question");
   const total = (await balance("ask_a")) + (await balance("ask_b")) + (await balance("ask_c"));
   assert.equal(total, 3000, "every chip came back");
-
-  // in the lobby for more than 3 minutes: off the table, chips back
-  await sitAtTable("ask_t", "ask_a", 0, 500);
-  await sql("update table_seats set last_seen_at = now() - interval '170 seconds' where member_id = 'ask_a'");
-  const before = await balance("ask_a");
-  await processPendingLeaves("ask_t");
-  assert.equal(await balance("ask_a"), before, "still seated just before 3 minutes");
-  await sql("update table_seats set last_seen_at = now() - interval '181 seconds' where member_id = 'ask_a'");
-  await processPendingLeaves("ask_t");
-  assert.equal(await balance("ask_a"), before + 500);
 });

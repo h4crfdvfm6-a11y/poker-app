@@ -3,19 +3,21 @@
 import { useEffect, useRef } from "react";
 import { lobbyChoice, type LobbySeat } from "@/lib/lobby-choice";
 
-/** Tapping Lobby while seated: keep the seat, leave the table, or stay here. */
+/**
+ * "Leave the table?" for a seated player. From Lobby the other button keeps the
+ * seat and goes to the lobby. From Leave table it is Cancel. ✕ or a tap outside stays.
+ */
 export function LobbyAsk({
   seat,
-  myTurn,
   busy,
   keep,
   leave,
   stay,
 }: {
   seat: LobbySeat;
-  myTurn: boolean;
   busy: boolean;
-  keep: () => void;
+  /** go to the lobby with the seat kept; null = only Cancel */
+  keep: (() => void) | null;
   leave: () => void;
   stay: () => void;
 }) {
@@ -37,25 +39,23 @@ export function LobbyAsk({
           if (e.key === "Escape") stay();
         }}
       >
-        <div id="lobby-ask-title" className="text-base font-extrabold">
-          Going to the lobby?
-        </div>
-        {myTurn ? <div style={{ color: "#f6c74a", fontWeight: 700 }}>It is your turn now.</div> : null}
-        <div>
-          <button type="button" className="cs-sheet-btn w-full font-bold" onClick={keep}>
-            Keep my seat
+        <div className="flex items-center justify-between">
+          <div id="lobby-ask-title" className="text-base font-extrabold">
+            {words.title}
+          </div>
+          <button type="button" className="cs-sheet-btn" aria-label="Stay at the table" onClick={stay}>
+            ✕
           </button>
-          <p style={{ color: "#9ea8b8", marginTop: 5 }}>{words.keep}</p>
         </div>
-        <div>
-          <button type="button" className="cs-sheet-btn danger w-full font-bold" disabled={busy} onClick={leave}>
-            {words.leaveLabel}
+        <div style={{ fontSize: 15 }}>{words.line}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <button type="button" className="cs-sheet-btn font-bold" onClick={keep ?? stay}>
+            {keep ? "Keep my seat" : "Cancel"}
           </button>
-          <p style={{ color: "#9ea8b8", marginTop: 5 }}>{words.leave}</p>
+          <button type="button" className="cs-sheet-btn danger font-bold" disabled={busy} onClick={leave}>
+            {words.leave}
+          </button>
         </div>
-        <button type="button" className="cs-sheet-btn w-full font-bold" onClick={stay}>
-          Stay here
-        </button>
       </div>
     </>
   );

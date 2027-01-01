@@ -110,7 +110,7 @@ export default function TablePage() {
   const [connLost, setConnLost] = useState(false);
   const [myTables, setMyTables] = useState<Array<{ id: string; title: string; yourTurn: boolean }>>([]);
 
-  const [askLobby, setAskLobby] = useState(false);
+  const [askLeave, setAskLeave] = useState<null | "lobby" | "leave">(null);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -410,7 +410,7 @@ export default function TablePage() {
 
   async function goToLobby() {
     // seated: ask first, so nobody forgets a seat or gives one up by accident
-    if (lobbyAsks) setAskLobby(true);
+    if (lobbyAsks) setAskLeave("lobby");
     else router.push("/lobby");
   }
 
@@ -1644,7 +1644,7 @@ export default function TablePage() {
           setMuted={setMuted}
           setAddAmt={setAddAmt}
           addChips={addChips}
-          leave={leave}
+          leave={() => (lobbyAsks ? setAskLeave("leave") : leave())}
           toLobby={goToLobby}
           react={react}
           rebuy={rebuy}
@@ -1654,7 +1654,7 @@ export default function TablePage() {
           testSound={testSound}
         />
       ) : null}
-      {askLobby && lobbyAsks ? (
+      {askLeave && lobbyAsks ? (
         <LobbyAsk
           seat={{
             tournament: isTournament,
@@ -1662,15 +1662,15 @@ export default function TablePage() {
             inHand: Boolean(me && !me.folded),
             allIn: Boolean(me?.allIn),
             openFace: hand?.mode === "ofc",
+            stack: myStackNow,
           }}
-          myTurn={myTurn}
           busy={busy}
-          keep={() => router.push("/lobby")}
+          keep={askLeave === "lobby" ? () => router.push("/lobby") : null}
           leave={() => {
-            setAskLobby(false);
+            setAskLeave(null);
             void leave();
           }}
-          stay={() => setAskLobby(false)}
+          stay={() => setAskLeave(null)}
         />
       ) : null}
     </main>
