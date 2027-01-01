@@ -12,6 +12,7 @@ import { tournamentInfo } from "@/lib/tournament-info";
 import { runDueTournamentsNowAndThen } from "@/lib/tournament-autostart";
 import { after } from "next/server";
 import { sql } from "@/lib/db";
+import { rabbitOffer } from "@/lib/rabbit-hunt";
 
 export async function GET(
   _request: Request,
@@ -80,6 +81,7 @@ export async function GET(
       leftReason: left ? `${left.reason}@${left.at}` : null,
       myTables,
       ...view,
+      rabbit: await rabbitOffer(id, playerId).catch(() => null),
       // you can tap SIT at any time: during a hand you are dealt in from the next one
       botFill: true,
       actionMsLeft: clock?.msLeft ?? null,

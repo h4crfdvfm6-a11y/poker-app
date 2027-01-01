@@ -11,6 +11,7 @@ import { gbp } from "@/lib/money";
    view type, look constants, the OFC board, playing cards and seat emoji. */
 
 export type TableView = {
+  rabbit?: { handNo: number } | null;
   meMemberId: string | null;
   meSeat: number | null;
   table: {
