@@ -113,6 +113,8 @@ export type EngineState = {
   streetCommitted: number;
   acted: number[];
   lastAggressor: number | null;
+  /** Seats that straddled this hand (see straddle.ts), for the label on the table. */
+  straddles?: number[];
   /** False after a short all-in: players who already acted may call or fold, not re-raise. */
   bettingOpen: boolean;
   result: HandResult | null;

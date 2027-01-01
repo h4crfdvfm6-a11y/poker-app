@@ -107,6 +107,8 @@ export function maskState(state: RuntimeState | null, viewerMemberId: string | n
       ? { deadline: state.runVote.deadline, votes: state.runVote.votes }
       : null,
     button: state.button,
+    /** who straddled, while it still matters: before the flop */
+    straddles: state.street === "preflop" ? (state.straddles ?? []) : [],
     sb: state.sb,
     bb: state.bb,
     toAct: state.toAct,

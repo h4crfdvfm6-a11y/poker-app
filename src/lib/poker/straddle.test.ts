@@ -173,3 +173,19 @@ test("min raise after a 100 straddle is to 200", () => {
   const ok = applyAction(s, 4, "raise", 200);
   assert.equal(ok.currentBet, 200);
 });
+
+test("the table knows who straddled, until the flop", async () => {
+  const { maskState } = await import("../table-mask");
+  const opts = { straddle: true, mississippi: true, straddleSeats: [3, 4], mississippiSeats: [] as number[] };
+  const shown = (s: EngineState) => (maskState(s, null) as { straddles?: number[] }).straddles;
+  const two = applyStraddles(table(6), opts);
+  assert.deepEqual(shown(two), [3, 4]);
+  assert.deepEqual(shown(applyStraddles(table(6), { ...opts, mississippiSeats: [5] })), [5], "only the Mississippi straddle");
+  assert.deepEqual(shown(applyStraddles(table(6), { ...opts, straddleSeats: [4] })), [], "ticked, but not their turn to straddle");
+  assert.deepEqual(shown(table(6)), []);
+  let st = two;
+  for (const seat of [5, 0, 1, 2, 3]) st = applyAction(st, seat, "call");
+  st = applyAction(st, 4, "check");
+  assert.equal(st.street, "flop");
+  assert.deepEqual(shown(st), []);
+});
