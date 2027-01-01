@@ -67,6 +67,17 @@ export const TABLE_OPTIONS: readonly OptionDef[] = [
     help: "Only used with a table length. When the time is up, the table stays open for as long as two or more players are seated. Bots don't count.",
   },
   {
+    key: "returnHours",
+    type: "number",
+    label: "Hours to come back with the same chips",
+    help: "A player who leaves and returns to this table within this time must sit down with at least the chips they left with, or all they have if that is less. 0 means no rule, 0.5 is half an hour. Nobody is ever stopped from leaving.",
+    default: 0,
+    min: 0,
+    max: 168,
+    decimals: true,
+    least: 0.25,
+  },
+  {
     key: "runMore",
     type: "switch",
     label: "Run it more than once",
