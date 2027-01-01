@@ -1183,6 +1183,8 @@ export default function TablePage() {
                 )}
                 {live?.allIn ? (
                   <div className="bt allin">ALL-IN</div>
+                ) : hand?.straddles?.includes(seat.seat) && !live?.folded ? (
+                  <div className="bt">STRADDLE</div>
                 ) : seat.memberId && view.squid?.scores?.[seat.memberId] ? (
                   <div className="bt">
                     🦑 {view.squid.scores[seat.memberId]}/{view.squid.target}
@@ -1206,11 +1208,13 @@ export default function TablePage() {
           .map((s) => {
             const b = betPoint(slotOf(s.seat), seatCount);
             const chip = potStacks(s.bet, view.table.bb)[0]?.color ?? "orange";
+            // top seats: the STRADDLE line makes the name box taller, so the bet moves down a little
+            const lower = b.anchor === "center" && slotOf(s.seat) !== 0 && hand?.straddles?.includes(s.seat) ? 2.5 : 0;
             return (
               <div
                 key={`bet-${s.seat}`}
                 className={`cs-bet ${b.anchor}`}
-                style={{ left: b.left, top: `${b.top}%` }}
+                style={{ left: b.left, top: `${b.top + lower}%` }}
               >
                 <i
                   style={
@@ -1281,6 +1285,8 @@ export default function TablePage() {
                 <div className="bt allin">FOLDED</div>
               ) : me?.allIn ? (
                 <div className="bt allin">ALL-IN</div>
+              ) : me && hand?.straddles?.includes(me.seat) ? (
+                <div className="bt">STRADDLE</div>
               ) : null}
               {view.meSeat != null && winnerOf(view.meSeat) ? (
                 <div className="cs-winner">
