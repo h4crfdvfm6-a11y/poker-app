@@ -48,8 +48,9 @@ import { getMemberCosmetics } from "./shop";
 import { readOptions } from "./option-store";
 import { TABLE_OPTIONS } from "./play-options";
 import { closeIfTimeUp, tableTimeUp } from "./table-length";
+import { checkEarlyLeave } from "./early-leave";
 import { tableRules } from "./table-rules";
-import { legalActions } from "./legal-actions";
+import { decisionKey, legalActions } from "./legal-actions";
 import { isViewerSeat, maskMemberId, maskState } from "./table-mask";
 import { countHandPlayed } from "./time-bank";
 import { applyPendingAddOns, pendingAddOn } from "./table-addon";
@@ -1028,6 +1029,8 @@ export async function getTableView(
     /** chips you asked to add, waiting for the next deal */
     addonPending: await pendingAddOn(tableId, viewerMemberId),
     actions: legal.actions,
+    /** send this back with the move, see decisionKey() */
+    decision: legal.actions.length ? decisionKey(runtime.state as EngineState, mySeat!.seat) : null,
     sizing: legal.sizing,
     phase: runtime.phase,
     version: runtime.version,
@@ -1401,6 +1404,7 @@ export async function sitAtTable(
     if (!member) throw new Error("Player not found");
     if (member.status === "removed") throw new Error("You are no longer in this club");
     if (member.club_id !== open!.club_id) throw new Error("This table belongs to another club");
+    await checkEarlyLeave(tableId, memberId, q);
     if (num(member.chip_balance) < buyIn) throw new Error("Not enough club chips");
     const claimed = await q(
       `update table_seats
@@ -1735,7 +1739,7 @@ export async function playerAction(
   memberId: string,
   type: ActionType,
   amount = 0,
-  opts: { timedOut?: boolean } = {},
+  opts: { timedOut?: boolean; decision?: string } = {},
 ) {
   const runtime = await readRuntime(tableId);
   if (!runtime.state) throw new Error("No hand in progress");
@@ -1745,6 +1749,10 @@ export async function playerAction(
   const seat = runtime.state.seats.find((s) => s.memberId === memberId);
   if (!seat) throw new Error("Not at this table");
   if (runtime.state.toAct !== seat.seat) throw new Error("Not your turn");
+  // writeRuntime only saves over the version read here, so this check can't go stale
+  if (opts.decision !== undefined && opts.decision !== decisionKey(runtime.state, seat.seat)) {
+    throw new Error("That turn is over");
+  }
   if (
     isAllInOrFold(runtime.state.gameType) &&
     type !== "fold" &&
