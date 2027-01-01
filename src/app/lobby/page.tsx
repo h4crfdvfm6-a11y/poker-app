@@ -11,6 +11,7 @@ import { ruleWords, type TableRules } from "@/lib/table-rules";
 import "../admin/hub.css";
 import type { ShownNotice } from "@/lib/notices";
 import { NoticeBoard, NoticePopups } from "./club-notices";
+import { MiniTable } from "./mini-table";
 import "./club-home.css";
 
 type LobbyTable = {
@@ -319,8 +320,7 @@ export default function LobbyPage() {
         {myTables.length ? (
           <section className="hub-card" style={{ display: "grid", gap: "0.4rem" }}>
             <b>
-              You still have a seat at {myTables.length} {myTables.length === 1 ? "table" : "tables"}. You can miss
-              your turn while you are here.
+              You have a seat at {myTables.length} {myTables.length === 1 ? "table" : "tables"}
             </b>
             {myTables.map((table) => (
               <div key={table.table_id} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
@@ -330,9 +330,10 @@ export default function LobbyPage() {
                   className="btn btn-ghost !py-1 !text-sm"
                   onClick={() => {
                     if (
-                      table.format === "tournament" &&
                       !window.confirm(
-                        `Forfeit ${table.title}? You are out of the tournament and your buy-in is not given back.`,
+                        table.format === "tournament"
+                          ? `Forfeit ${table.title}? You are out of the tournament and your buy-in is not given back.`
+                          : `Leave ${table.title}? If you are in a hand, you fold.`,
                       )
                     ) {
                       return;
@@ -691,6 +692,7 @@ export default function LobbyPage() {
           </button>
         )
       ) : null}
+      {myTables.length ? <MiniTable tables={myTables} changed={load} /> : null}
     </main>
   );
 }
