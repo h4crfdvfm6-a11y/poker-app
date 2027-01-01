@@ -1,6 +1,6 @@
 "use client";
 
-import type { TableRules } from "@/lib/table-rules";
+import type { ReturnStack, TableRules } from "@/lib/table-rules";
 import { type CSSProperties, useState } from "react";
 import { CARD_BACK_STYLES } from "@/lib/cosmetics";
 import { LOGO_NAME_SRC } from "../../brand-mark";
@@ -63,6 +63,8 @@ export type TableView = {
   }>;
   bombHandsLeft?: number | null;
   rules?: TableRules | null;
+  /** only for you, when you left this table a short while ago and it has the rule */
+  returnStack?: ReturnStack | null;
   hand: null | {
     handNo: number;
     street: string;
@@ -143,6 +145,7 @@ export type TableView = {
   rebuyWaiting?: boolean;
   cosmetics?: null | { avatar: string; felt: string; cardBack: string };
   actions: Array<{ type: string; label: string; amount?: number }>;
+  decision?: string | null;
   sizing: null | {
     kind: "bet" | "raise";
     min: number;

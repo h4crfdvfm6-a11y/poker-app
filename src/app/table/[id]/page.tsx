@@ -21,6 +21,7 @@ import { AVATAR_GLYPH } from "@/lib/cosmetics";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
 import "./table-skin.css";
 import "./table-inputs.css";
+import { LeaveAsk } from "./leave-ask";
 import {
   betPoint,
   dealerPoint,
@@ -33,7 +34,7 @@ import { potBetTo, potView } from "@/lib/pot-view";
 
 import { JackpotBurst } from "./jackpot-burst";
 import { ConnectionNotice, netFetch } from "./connection";
-import { ruleWords } from "@/lib/table-rules";
+import { returnWords, ruleWords } from "@/lib/table-rules";
 import { TableMenu } from "./table-menu";
 import { avatarFor, chipAsset, OfcBoard, type OfcRow, PlayingCard, SKIN_VARS, SUITS, type TableView } from "./table-parts";
 
@@ -99,6 +100,7 @@ export default function TablePage() {
   const [addAmt, setAddAmt] = useState("");
   // the buy-in box is filled with the table minimum once; after that it's yours to type
   const buyInFilled = useRef(false);
+  const returnNeed = useRef(0);
   // the bet amount starts at the minimum for every new decision
   const decisionKey = useRef("");
   // the "you were taken off the table" message is shown once
@@ -108,6 +110,8 @@ export default function TablePage() {
   const lastOk = useRef(Date.now());
   const [connLost, setConnLost] = useState(false);
   const [myTables, setMyTables] = useState<Array<{ id: string; title: string; yourTurn: boolean }>>([]);
+
+  const [askLeave, setAskLeave] = useState(false);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -147,6 +151,12 @@ export default function TablePage() {
     if (!buyInFilled.current && json.table) {
       buyInFilled.current = true;
       setBuyIn(String(json.table.buyinMin));
+    }
+    // back soon after leaving with a win: fill in what you need to sit down again
+    const need = json.returnStack?.need ?? 0;
+    if (need !== returnNeed.current) {
+      returnNeed.current = need;
+      if (need) setBuyIn(String(need));
     }
     if (json.sizing) {
       const key = `${json.hand?.handNo}:${json.hand?.street}:${json.hand?.currentBet}:${json.hand?.toAct}`;
@@ -364,7 +374,12 @@ export default function TablePage() {
     view.hand.street === "waiting" ||
     view.hand.street === "showdown";
   const canLeave = seated;
+  const leaveAsks = seated && !isDemo && view?.tournament?.status !== "finished";
   const canSit = !seated && (betweenHands || Boolean(view?.botFill));
+
+  const buyInLeast = view?.returnStack?.need ?? view?.table.buyinMin ?? 0;
+  // the chips you left with can include part of a chip
+  const wholeBuyIn = Number.isInteger(buyInLeast);
 
   async function sit(seat: number) {
     if (isDemo) {
@@ -405,7 +420,7 @@ export default function TablePage() {
   }
 
   async function goToLobby() {
-    // Seats stay. Leave is a separate choice, so another table can be opened.
+    // Seats stay, and the lobby shows this table in a small window. Leave is a separate choice.
     router.push("/lobby");
   }
 
@@ -420,7 +435,8 @@ export default function TablePage() {
     const res = await netFetch(`/api/table/${tableId}/action`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ type, amount }),
+      // the turn on screen, so a late tap can't land on a later one
+      body: JSON.stringify({ type, amount, decision: view?.decision ?? undefined }),
     });
     const json = await res.json();
     setBusy(false);
@@ -1325,23 +1341,24 @@ export default function TablePage() {
               Buy-in {CHIP_SIGN}
               <input
                 type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
+                inputMode={wholeBuyIn ? "numeric" : "decimal"}
+                pattern={wholeBuyIn ? "[0-9]*" : "[0-9.]*"}
                 aria-label="Buy-in amount"
-                placeholder={String(view.table.buyinMin)}
+                placeholder={String(buyInLeast)}
                 value={buyIn}
                 onFocus={(e) => e.target.select()}
-                onChange={(e) => setBuyIn(e.target.value.replace(/[^0-9]/g, ""))}
+                onChange={(e) => setBuyIn(e.target.value.replace(wholeBuyIn ? /[^0-9]/g : /[^0-9.]/g, ""))}
               />
             </div>
           ) : null}
+          {view.returnStack && canSit ? <div className="cs-wait">{returnWords(view.returnStack)}</div> : null}
           <div className="cs-wait">
             {isTournament
               ? tournamentDone
                 ? "Head back to the lobby for the next event."
                 : "Watching this tournament table."
               : canSit
-                ? `Tap SIT on an empty seat (buy-in ${fmt(view.table.buyinMin)}–${fmt(view.table.buyinMax)})`
+                ? `Tap SIT on an empty seat (buy-in ${fmt(buyInLeast)}–${fmt(Math.max(buyInLeast, view.table.buyinMax))})`
                 : "Hand in progress — you can sit when it ends."}
           </div>
           {!isTournament && ruleWords(view.rules).length ? (
@@ -1639,7 +1656,7 @@ export default function TablePage() {
           setMuted={setMuted}
           setAddAmt={setAddAmt}
           addChips={addChips}
-          leave={leave}
+          leave={() => (leaveAsks ? setAskLeave(true) : leave())}
           toLobby={goToLobby}
           react={react}
           rebuy={rebuy}
@@ -1647,6 +1664,25 @@ export default function TablePage() {
           setSitOut={setSitOut}
           setStraddleTick={setStraddleTick}
           testSound={testSound}
+        />
+      ) : null}
+      {askLeave && leaveAsks ? (
+        <LeaveAsk
+          seat={{
+            tournament: isTournament,
+            handRunning: !betweenHands,
+            inHand: Boolean(me && !me.folded),
+            allIn: Boolean(me?.allIn),
+            openFace: hand?.mode === "ofc",
+            stack: myStackNow,
+          }}
+          busy={busy}
+          early={view.rules?.earlyLeave ? { tableId, blinds: `${fmt(view.table.sb)}/${fmt(view.table.bb)}` } : null}
+          leave={() => {
+            setAskLeave(false);
+            void leave();
+          }}
+          stay={() => setAskLeave(false)}
         />
       ) : null}
     </main>

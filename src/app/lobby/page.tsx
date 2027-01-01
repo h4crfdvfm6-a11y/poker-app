@@ -6,11 +6,13 @@ import { AskChips } from "./ask-chips";
 import { LoginOrJoin, SetupLogin, logOut } from "./login-box";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gameGroup, gameTag } from "@/lib/game-groups";
-import { CHIP_SIGN, gbp } from "@/lib/money";
+import { CHIP_SIGN, gbp, plainChips } from "@/lib/money";
 import { ruleWords, type TableRules } from "@/lib/table-rules";
 import "../admin/hub.css";
 import type { ShownNotice } from "@/lib/notices";
 import { NoticeBoard, NoticePopups } from "./club-notices";
+import { earlyWords } from "@/lib/leave-words";
+import { MiniTable } from "./mini-table";
 import "./club-home.css";
 
 type LobbyTable = {
@@ -227,6 +229,26 @@ export default function LobbyPage() {
     };
   }, [canAdmin]);
 
+  async function leaveFromLobby(table: { table_id: string; title: string; format: string }) {
+    const url = `/api/table/${table.table_id}/leave`;
+    let words = `Forfeit ${table.title}? You are out of the tournament and your buy-in is not given back.`;
+    if (table.format !== "tournament") {
+      // a table where leaving early means a wait says so first
+      const early = await fetch(url, { cache: "no-store" })
+        .then((r) => r.json())
+        .catch(() => ({}));
+      const at = data?.tables.find((t) => t.id === table.table_id);
+      const warning = earlyWords(
+        Number(early.handsToGo) || 0,
+        at ? `${plainChips(at.sb)}/${plainChips(at.bb)}` : "these blinds",
+      );
+      words = `Leave ${table.title}? If you are in a hand, you fold.${warning ? ` ${warning}` : ""}`;
+    }
+    if (!window.confirm(words)) return;
+    await fetch(url, { method: "POST" }).catch(() => undefined);
+    await load();
+  }
+
   async function saveNotice() {
     setSaving(true);
     const res = await fetch("/api/admin/notice", {
@@ -319,8 +341,7 @@ export default function LobbyPage() {
         {myTables.length ? (
           <section className="hub-card" style={{ display: "grid", gap: "0.4rem" }}>
             <b>
-              You still have a seat at {myTables.length} {myTables.length === 1 ? "table" : "tables"}. You can miss
-              your turn while you are here.
+              You have a seat at {myTables.length} {myTables.length === 1 ? "table" : "tables"}
             </b>
             {myTables.map((table) => (
               <div key={table.table_id} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
@@ -328,17 +349,7 @@ export default function LobbyPage() {
                 <button
                   type="button"
                   className="btn btn-ghost !py-1 !text-sm"
-                  onClick={() => {
-                    if (
-                      table.format === "tournament" &&
-                      !window.confirm(
-                        `Forfeit ${table.title}? You are out of the tournament and your buy-in is not given back.`,
-                      )
-                    ) {
-                      return;
-                    }
-                    void fetch(`/api/table/${table.table_id}/leave`, { method: "POST" }).then(() => load());
-                  }}
+                  onClick={() => void leaveFromLobby(table)}
                 >
                   {table.format === "tournament" ? "Forfeit" : "Leave"}
                 </button>
@@ -691,6 +702,7 @@ export default function LobbyPage() {
           </button>
         )
       ) : null}
+      {myTables.length ? <MiniTable tables={myTables} changed={load} /> : null}
     </main>
   );
 }

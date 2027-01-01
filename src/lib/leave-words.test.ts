@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { leaveWords } from "./leave-words";
+import { CHIP_SIGN } from "./money";
+
+// Each test file runs in its own Node worker. Never use a deployment database.
+process.env.DATABASE_URL = "";
+process.env.TEST_BOTS = "0";
+
+const cash = { tournament: false, handRunning: false, inHand: false, allIn: false, openFace: false, stack: 480 };
+
+void test("one short line with the chips you take back", () => {
+  const live = { ...cash, handRunning: true, inHand: true };
+  const line = (seat: typeof cash) => leaveWords(seat).line;
+  assert.equal(line(live), `You fold. You take back ${CHIP_SIGN}480.`);
+  assert.equal(line(cash), `You take back ${CHIP_SIGN}480.`);
+  assert.equal(line({ ...live, inHand: false }), `You take back ${CHIP_SIGN}480.`);
+  // not known until the hand is over
+  assert.equal(line({ ...live, allIn: true, stack: 0 }), "Your chips come back when the hand ends.");
+  assert.equal(line({ ...live, openFace: true }), "Your chips come back when the hand ends.");
+});
+
+void test("a tournament warns that the buy-in is lost", () => {
+  const words = leaveWords({ ...cash, tournament: true, handRunning: true, inHand: true });
+  assert.deepEqual(words, {
+    title: "Leave the tournament?",
+    leave: "Forfeit",
+    line: "You won't get your buy-in back.",
+  });
+});
+
+void test("leaving really does what the question says", { timeout: 60_000 }, async (t) => {
+  const { sql, closeDatabase } = await import("./db");
+  t.after(closeDatabase);
+  const { ensureClubSeeded, DEFAULT_CLUB_ID } = await import("./club");
+  const { getTableView, sitAtTable } = await import("./table-play");
+  const { processPendingLeaves, requestLeave } = await import("./seat-presence");
+  await ensureClubSeeded();
+  await sql(
+    `insert into cash_tables (id, club_id, title, format, sb, bb, seats, buyin_min, buyin_max,
+       rake_percent, rake_cap_bb, bbjp_enabled)
+     values ('lw_t', $1, 'ask', 'ring', 10, 20, 6, 100, 1000, 0, 0, false)`,
+    [DEFAULT_CLUB_ID],
+  );
+  const people = ["lw_a", "lw_b", "lw_c"];
+  for (const [seat, who] of people.entries()) {
+    await sql(
+      `insert into members (id, club_id, display_name, role, chip_balance) values ($1, $2, $1, 'player', 1000)`,
+      [who, DEFAULT_CLUB_ID],
+    );
+    // the first sits down normally; the others take their seats before a hand can start
+    if (seat === 0) await sitAtTable("lw_t", who, seat, 500);
+    else {
+      await sql("update table_seats set member_id = $2, display_name = $2, stack = 500 where table_id = 'lw_t' and seat_no = $1", [seat, who]);
+      await sql("update members set chip_balance = 500 where id = $1", [who]);
+    }
+  }
+  const balance = async (who: string) =>
+    Number((await sql<{ b: string }>("select chip_balance as b from members where id = $1", [who]))[0]!.b);
+
+  let view = await getTableView("lw_t", "lw_a", { advance: true });
+  assert.equal(view.hand?.street, "preflop");
+  assert.equal(view.hand!.seats.length, 3);
+  const shown = view.hand!.seats.find((s) => s.name === "lw_a")!.stack;
+  assert.equal(await requestLeave("lw_t", "lw_a"), "after-hand");
+  view = await getTableView("lw_t", "lw_b");
+  assert.equal(view.hand!.seats.find((s) => s.name === "lw_a")?.folded, true, "folded at once");
+  assert.equal(await balance("lw_a"), 500, "chips wait for the hand to end");
+  for (const who of ["lw_b", "lw_c"]) await requestLeave("lw_t", who);
+  await processPendingLeaves("lw_t");
+  assert.equal(await balance("lw_a"), 500 + shown, "exactly the amount shown in the question");
+  const total = (await balance("lw_a")) + (await balance("lw_b")) + (await balance("lw_c"));
+  assert.equal(total, 3000, "every chip came back");
+});

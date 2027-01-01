@@ -1,0 +1,166 @@
+/* your table, live, in a corner of the lobby (clear of the admin bar, under pop-ups) */
+.mt {
+  position: fixed;
+  right: max(0.7rem, calc(50% - 15.3rem));
+  bottom: calc(5.2rem + env(safe-area-inset-bottom));
+  z-index: 15;
+  width: 11.5rem;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border: 1px solid var(--hub-gold);
+  border-radius: 1rem;
+  background: var(--hub-top);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  font-size: 0.8rem;
+}
+.mt.turn {
+  border-color: #ffd34d;
+  box-shadow: 0 0 0 2px #ffd34d, 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.mt.small {
+  width: auto;
+  min-width: 8rem;
+}
+.mt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.mt-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--hub-text);
+  text-decoration: none;
+}
+.mt-top button {
+  flex: none;
+  width: 2.2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--hub-card);
+  color: var(--hub-text);
+}
+.mt-felt {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.3rem;
+  min-height: 7.5rem;
+  padding: 0.6rem 0.3rem;
+  border: 3px solid #4a2a1a;
+  border-radius: 2.6rem;
+  background: radial-gradient(circle at 50% 35%, #1f7a4a, #0d4327);
+  color: #fff;
+  text-decoration: none;
+}
+.mt-pot {
+  font-size: 0.72rem;
+  color: #ffe08a;
+}
+.mt-cards {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.mt-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.7rem;
+  border-radius: 4px;
+  background: #fff;
+  color: #10151f;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.mt-card i {
+  font-style: normal;
+}
+.mt-card.red {
+  color: #cf1f2e;
+}
+.mt-card.back {
+  background: #12257a;
+  border: 1px solid #fff;
+}
+.mt-cards.folded {
+  opacity: 0.45;
+}
+.mt-status {
+  font-weight: 800;
+}
+.mt.turn .mt-status {
+  color: #ffd34d;
+}
+.mt-stack {
+  font-weight: 700;
+  color: #8ff0b6;
+}
+.mt-error {
+  color: #ffb4b6;
+  font-size: 0.72rem;
+}
+.mt-buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.4rem;
+}
+.mt-btn {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: var(--hub-card);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.mt-btn.fold {
+  background: linear-gradient(#c22a3b, #851323);
+}
+.mt-btn.go {
+  background: linear-gradient(#23a765, #12693d);
+}
+.mt-btn:disabled {
+  opacity: 0.5;
+}
+.mt-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+.mt-tabs button {
+  flex: 1;
+  min-height: 2.1rem;
+  border: 1px solid var(--hub-line);
+  border-radius: 0.5rem;
+  background: var(--hub-card2);
+  color: var(--hub-muted);
+  font-weight: 700;
+}
+.mt-tabs button[aria-pressed="true"] {
+  border-color: var(--hub-gold);
+  color: var(--hub-text);
+}
+.mt-tabs button.turn[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px #fff;
+}
+.mt-tabs button.turn {
+  background: #ffd34d;
+  color: #1b1405;
+}
+/* room to scroll the last table in the list out from under it */
+.hub.ch:has(.mt) {
+  padding-bottom: 24rem;
+}

@@ -1,6 +1,16 @@
 import { potLimitMaxTo, publicPot, type ActionType, type EngineState } from "./poker/engine";
 import { isAllInOrFold, isPotLimit } from "./poker/variants";
 
+/**
+ * A name for the decision a player has to make now: the hand, and how many moves
+ * they have in it so far. Each move makes the next name different, and what others
+ * do meanwhile (somebody leaving the table) doesn't change it. Buttons send it back,
+ * so a tap that arrives late (slow phone, second tap, another phone) can't act on a later turn.
+ */
+export function decisionKey(state: EngineState, seatNo: number): string {
+  return `${state.handNo}.${(state.history ?? []).filter((e) => e.seat === seatNo).length}`;
+}
+
 /** The buttons a player gets on their turn, and how much they can bet. */
 
 export type LegalAction = {
