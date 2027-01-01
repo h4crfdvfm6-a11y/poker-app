@@ -19,6 +19,8 @@ export async function POST(
   const body = (await request.json().catch(() => ({}))) as {
     type?: ActionType | "ofc_set" | "run_vote";
     amount?: number;
+    /** the decision this move is for, from the table view */
+    decision?: unknown;
     placements?: OfcPlacement[];
     discardIndex?: number | number[] | null;
     handNo?: number;
@@ -49,7 +51,10 @@ export async function POST(
       return Response.json({ error: "Bad bet size" }, { status: 400 });
     }
     return Response.json(
-      orderHands(await playerAction(id, playerId, body.type, amount)),
+      orderHands(await playerAction(id, playerId, body.type, amount, {
+        // a page opened before this existed sends none
+        decision: typeof body.decision === "string" ? body.decision : undefined,
+      })),
     );
   } catch (error) {
     return Response.json(

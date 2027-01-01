@@ -8,6 +8,7 @@ export type MiniView = {
   tournament?: { status: string } | null;
   seats: Array<{ seat: number; stack: number; sittingOut?: boolean }>;
   actions: Array<{ type: string; amount?: number }>;
+  decision?: string | null;
   actionMsLeft?: number | null;
   hand: null | {
     street: string;

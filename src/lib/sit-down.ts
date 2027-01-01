@@ -18,10 +18,7 @@ export async function sitDown(tableId: string, memberId: string, seatNo: number,
     [tableId],
   );
   // a table nobody has opened yet: the normal way sets it up
-  if (!seatRows.length) {
-    await checkEarlyLeave(tableId, memberId);
-    return sitAtTable(tableId, memberId, seatNo, buyIn);
-  }
+  if (!seatRows.length) return sitAtTable(tableId, memberId, seatNo, buyIn);
 
   const [table] = await sql<{
     status: string;

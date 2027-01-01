@@ -19,56 +19,75 @@ import { EARLY_HANDS, EARLY_WAIT_MINUTES } from "./table-rules";
  */
 const QUIET_MINUTES = 3;
 
-/** Hands this player was dealt here since they sat down. Stops counting at 10. */
-async function handsSince(q: SqlFn, tableId: string, memberId: string, since: Date | string) {
+/**
+ * How many more hands were needed when leaving at `at` (null = asking now, still
+ * seated). 0 = free to go. Times stay as the database's own text, so nothing is rounded.
+ *
+ * While asking, the hand being played counts too: the player is in it, and it is
+ * finished before they can leave. What happened at the table after `at` never
+ * matters, so nobody gets a wait they weren't warned about.
+ */
+async function handsShort(q: SqlFn, table: { id: string; club_id: string }, memberId: string, at: string | null) {
+  const [sat] = await q<{ at: string }>(
+    `select created_at::text as at from chip_ledger
+     where member_id = $1 and reason = $2 and created_at <= coalesce($3::timestamptz, now())
+     order by chip_ledger.created_at desc limit 1`,
+    [memberId, `table_buyin:${table.id}`, at],
+  );
+  if (!sat) return 0;
+  const current = at ? null : await unsavedHand(q, table.id, memberId);
+  // club_id is there for the index on (club_id, created_at)
+  const [live] = await q<{ playing: boolean }>(
+    `select exists (select 1 from hand_fees where club_id = $1 and table_id = $2
+       and created_at > coalesce($3::timestamptz, now()) - make_interval(mins => ${QUIET_MINUTES})
+       and created_at <= coalesce($3::timestamptz, now())) as playing`,
+    [table.club_id, table.id, at],
+  );
+  if (!live?.playing && !current) return 0;
+  // only hands with this player in them, and they can't be dealt one after leaving: no end time needed
   const [row] = await q<{ n: string | number }>(
     `select count(*) as n from (
        select 1 from hand_fees f join hand_records r on r.hand_fee_id = f.id
-       where f.table_id = $1 and f.created_at >= $2::timestamptz and r.players_json::jsonb @> $3::jsonb
+       where f.club_id = $1 and f.table_id = $2 and f.created_at >= $3::timestamptz
+         and r.players_json::jsonb @> $4::jsonb
        limit ${EARLY_HANDS}) h`,
-    [tableId, new Date(since).toISOString(), JSON.stringify([{ memberId }])],
+    [table.club_id, table.id, sat.at, JSON.stringify([{ memberId }])],
   );
-  return Number(row?.n ?? 0);
+  return Math.max(0, EARLY_HANDS - Number(row?.n ?? 0) - (current?.dealtIn ? 1 : 0));
 }
 
-/** How many more hands were needed when leaving at `at` (null = now). 0 = free to go. */
-async function handsShort(q: SqlFn, tableId: string, memberId: string, at: Date | string | null) {
-  const when = at ? new Date(at).toISOString() : null;
-  const [sat] = await q<{ created_at: Date | string }>(
-    `select created_at from chip_ledger
-     where member_id = $1 and reason = $2 and created_at <= coalesce($3::timestamptz, now())
-     order by created_at desc limit 1`,
-    [memberId, `table_buyin:${tableId}`, when],
+/** The hand at the table that isn't in the saved hands yet, and whether this player was dealt in. */
+async function unsavedHand(q: SqlFn, tableId: string, memberId: string) {
+  const [row] = await q<{ state_json: string }>(
+    `select r.state_json from table_runtime r
+     where r.table_id = $1 and (r.phase = 'hand' or (r.phase = 'showdown' and r.settled_hand_no <> r.hand_no))
+       and not exists (select 1 from hand_fees f where f.table_id = r.table_id and f.hand_no = r.hand_no)`,
+    [tableId],
   );
-  if (!sat) return 0;
-  const [live] = await q<{ playing: boolean }>(
-    `select exists (select 1 from hand_fees where table_id = $1
-       and created_at > coalesce($2::timestamptz, now()) - make_interval(mins => ${QUIET_MINUTES})) as playing`,
-    [tableId, when],
-  );
-  if (!live?.playing) return 0;
-  return Math.max(0, EARLY_HANDS - (await handsSince(q, tableId, memberId, sat.created_at)));
+  if (!row?.state_json || row.state_json === "{}") return null;
+  const state = JSON.parse(row.state_json) as { seats?: Array<{ memberId?: string; hole?: unknown[] }> };
+  return { dealtIn: Boolean(state.seats?.some((s) => s.memberId === memberId && s.hole?.length)) };
 }
 
 const ruled = (gameType: string) => !(isGameType(gameType) && (isAllInOrFold(gameType) || isOfc(gameType)));
 
 /** For the Leave question: hands still to play before leaving is free. 0 = no wait. */
 export async function handsBeforeLeaving(tableId: string, memberId: string): Promise<number> {
-  const [table] = await sql<{ game_type: string | null }>(
-    `select t.game_type from cash_tables t join table_seats s on s.table_id = t.id
+  const [table] = await sql<{ id: string; club_id: string; game_type: string | null }>(
+    `select t.id, t.club_id, t.game_type from cash_tables t join table_seats s on s.table_id = t.id
      where t.id = $1 and s.member_id = $2 and not s.is_bot and t.status = 'open'
        and coalesce(t.format, 'ring') <> 'tournament'`,
     [tableId, memberId],
   );
   if (!table || !ruled(table.game_type || "NLH")) return 0;
   if ((await readOptions("table", tableId)).earlyLeave !== true) return 0;
-  return handsShort(sql, tableId, memberId, null);
+  return handsShort(sql, table, memberId, null);
 }
 
 /** Seconds before this player can sit down at this table, after leaving the same game and blinds early. */
 export async function earlyLeaveWait(tableId: string, memberId: string, q: SqlFn = sql): Promise<number> {
-  const left = await q<{ id: string; game_type: string | null; at: Date | string; seconds: string | number }>(
-    `select t.id, t.game_type, l.created_at as at,
+  const left = await q<{ id: string; club_id: string; game_type: string | null; at: string; seconds: string | number }>(
+    `select t.id, t.club_id, t.game_type, l.created_at::text as at,
             extract(epoch from l.created_at + make_interval(mins => ${EARLY_WAIT_MINUTES}) - now()) as seconds
      from chip_ledger l
      join cash_tables t on t.id = substr(l.reason, length('table_cashout:') + 1)
@@ -84,7 +103,7 @@ export async function earlyLeaveWait(tableId: string, memberId: string, q: SqlFn
   const options = await readManyOptions("table", left.map((t) => t.id), optionDefs("table"), q);
   for (const t of left) {
     if (options.get(t.id)?.earlyLeave !== true || !ruled(t.game_type || "NLH")) continue;
-    if ((await handsShort(q, t.id, memberId, t.at)) > 0) return Math.max(1, Math.ceil(num(t.seconds)));
+    if ((await handsShort(q, t, memberId, t.at)) > 0) return Math.max(1, Math.ceil(num(t.seconds)));
   }
   return 0;
 }
