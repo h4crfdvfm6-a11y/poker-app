@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { miniTable, type MiniView } from "./mini-table";
+import { miniTable, waitsFor, type MiniView } from "./mini-table";
 
 const view = (over: Partial<MiniView> = {}, hand: Partial<NonNullable<MiniView["hand"]>> = {}): MiniView => ({
   meSeat: 1,
@@ -46,7 +46,8 @@ void test("Open Face and the run-it choice open the full table", () => {
   assert.deepEqual([ofc.status, ofc.cards, ofc.buttons], ["Your turn", [], [{ kind: "open", label: "Open" }]]);
   const vote = (votes: Record<string, number>) => miniTable(view({}, { toAct: null, runVote: { votes }, seats: me({ allIn: true }) }));
   assert.equal(vote({}).status, "Your choice");
-  assert.equal(vote({ me: 2 }).status, "All-in");
+  assert.equal(vote({ "1": 2 }).status, "All-in", "votes are kept by seat number");
+  assert.equal(vote({ "0": 2 }).status, "Your choice", "somebody else has chosen");
 });
 
 void test("what it says when there is nothing to do", () => {
@@ -66,4 +67,30 @@ void test("what it says when there is nothing to do", () => {
   assert.equal(status(view({}, { seats: me({ hole: [] }) })), "Next hand");
   // two boards on a bomb pot
   assert.equal(miniTable(view({}, { boards: [["Ah"], ["2c"]] })).boards.length, 2);
+});
+
+void test("a table waits for you on your turn and for your run-it choice", async () => {
+  assert.equal(waitsFor({ toAct: 1, seats: me({}) }, "me"), true);
+  assert.equal(waitsFor({ toAct: 0, seats: me({}) }, "me"), false);
+  assert.equal(waitsFor({ toAct: 1, seats: me({}) }, "watcher"), false);
+  for (const nothing of [null, {}, { seats: [] }]) assert.equal(waitsFor(nothing, "me"), false);
+
+  // a real hand from the engine, all-in on the flop or before
+  const { applyAction, startHand, voteRunMore } = await import("./poker/engine");
+  const state = startHand(
+    ["me", "other", "third"].map((memberId, seat) => ({ seat, memberId, name: memberId, stack: 100 })),
+    { handNo: 1, button: 0, sb: 1, bb: 2, rakePercent: 0, rakeCapBb: 0, bbjpEnabled: false, bbjpTrigger: "AAAKK", runMore: true },
+  );
+  for (let i = 0; i < 6 && !state.runVote; i++) {
+    const who = state.seats.find((s) => s.seat === state.toAct)!;
+    applyAction(state, who.seat, who.memberId === "third" ? "fold" : "allin");
+  }
+  assert.ok(state.runVote);
+  assert.equal(state.toAct, null);
+  assert.equal(waitsFor(state, "me"), true);
+  assert.equal(waitsFor(state, "other"), true);
+  assert.equal(waitsFor(state, "third"), false, "folded");
+  voteRunMore(state, state.seats.find((s) => s.memberId === "me")!.seat, 2);
+  assert.equal(waitsFor(state, "me"), false, "already chosen");
+  assert.equal(waitsFor(state, "other"), true);
 });
