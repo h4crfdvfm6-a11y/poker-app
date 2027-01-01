@@ -2,6 +2,7 @@ import { actionClock, enforceActionTimeout } from "@/lib/action-timeout";
 import { applyShownCards } from "@/lib/hand-shows";
 import { orderHands } from "@/lib/poker/hand-order";
 import { keepOtherTablesMoving, markSeen, mySeatedTables, processPendingLeaves, recentLeave } from "@/lib/seat-presence";
+import { returnStack } from "@/lib/return-stack";
 import { straddleView } from "@/lib/straddle-settings";
 import { getTableView } from "@/lib/table-play";
 import { manageTestBots, TEST_BOTS } from "@/lib/test-bots";
@@ -50,6 +51,9 @@ export async function GET(
     const straddle = await straddleView(id, playerId).catch(() => null);
     // you were taken off this table (went to the lobby, away too long, sat out too long)
     const left = playerId && view.meSeat == null ? await recentLeave(id, playerId) : null;
+    // tables with the "come back with the same chips" rule: what you need to sit down again
+    const back =
+      playerId && view.meSeat == null && view.rules?.returnHours ? await returnStack(id, playerId).catch(() => null) : null;
     // tournament lines in the middle of the table (next blinds, places paid, average, your rank)
     const tourneyInfo = view.tournament
       ? await tournamentInfo(view.tournament.id, playerId).catch(() => null)
@@ -80,6 +84,7 @@ export async function GET(
       leftReason: left ? `${left.reason}@${left.at}` : null,
       myTables,
       ...view,
+      returnStack: back,
       // you can tap SIT at any time: during a hand you are dealt in from the next one
       botFill: true,
       actionMsLeft: clock?.msLeft ?? null,

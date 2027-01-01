@@ -44,9 +44,10 @@ export async function readOptions(
   kind: OptionKind,
   id: string,
   defs: readonly OptionDef[] = optionDefs(kind),
+  q: SqlFn = sql,
 ): Promise<OptionValues> {
   const [row] = defs.length
-    ? await sql<{ value: string }>("select value from app_settings where key = $1", [optionsKey(kind, id)])
+    ? await q<{ value: string }>("select value from app_settings where key = $1", [optionsKey(kind, id)])
     : [];
   return withDefaults(defs, parse(row?.value));
 }

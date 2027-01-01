@@ -140,7 +140,7 @@ void test("at the table", { timeout: 180_000 }, async (t) => {
   await t.test("the ante is taken from everyone, every hand", async () => {
     const { view } = await headsUp({ ante: 5 });
     assert.equal(view.hand?.pot, 40);
-    assert.deepEqual(view.rules, { thinkSeconds: null, ante: 5, endsAt: null, autoExtend: false });
+    assert.deepEqual(view.rules, { thinkSeconds: null, ante: 5, endsAt: null, autoExtend: false, returnHours: null });
     assert.equal(view.hand?.seats.reduce((sum, s) => sum + s.stack, 0), 1960);
   });
 
