@@ -9,6 +9,7 @@ import { gbp, plainChips } from "@/lib/money";
 import { AvatarPicker, DeckPicker, FacePicker } from "./looks-menu";
 import { PlayersSafety } from "./safety-menu";
 import { TICKED, type TableView } from "./table-parts";
+import { RabbitHunt } from "./rabbit-hunt";
 
 /** Everything the table menu needs from the table page. */
 export type TableMenuProps = {
@@ -139,6 +140,7 @@ export function TableMenu(props: TableMenuProps) {
           <option value="sound">Sound</option>
           <option value="players">Report a player</option>
           <option value="log">Hand log</option>
+          {view.rabbit ? <option value="rabbit">Rabbit hunt · hand #{view.rabbit.handNo}</option> : null}
         </select>
         {notice ? (
           <p className="cs-menu-notice" role="status">
@@ -151,6 +153,9 @@ export function TableMenu(props: TableMenuProps) {
           </p>
         ) : null}
 
+        {menuSection === "rabbit" && view.rabbit ? (
+          <RabbitHunt key={`${tableId}:${view.rabbit.handNo}`} tableId={tableId} handNo={view.rabbit.handNo} />
+        ) : null}
         {menuSection === "seat" ? (
           <>
             <h3>Seat</h3>
