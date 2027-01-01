@@ -1,4 +1,5 @@
 import { gbp } from "./money";
+import { EARLY_WAIT_MINUTES } from "./table-rules";
 
 /**
  * The short question a seated player gets when they tap Leave table:
@@ -35,4 +36,10 @@ export function leaveWords(seat: LeaveSeat): LeaveWords {
         ? `You fold. ${back}`
         : back;
   return { title: "Leave the table?", leave: "Leave table", line };
+}
+
+/** At a table with "Wait after leaving early". Empty when leaving is free. */
+export function earlyWords(handsToGo: number, blinds: string): string {
+  if (handsToGo <= 0) return "";
+  return `Play ${handsToGo} more ${handsToGo === 1 ? "hand" : "hands"}, or wait ${EARLY_WAIT_MINUTES} minutes to join ${blinds} again.`;
 }

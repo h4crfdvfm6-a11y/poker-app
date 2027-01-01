@@ -2,6 +2,8 @@ import { gbp } from "./money";
 import { sql, withTransaction } from "./db";
 import { id } from "./ids";
 import { DEFAULT_CLUB_ID, num } from "./club";
+import { checkEarlyLeave } from "./early-leave";
+import { returnStack } from "./return-stack";
 import { getTableView, sitAtTable } from "./table-play";
 
 /**
@@ -16,7 +18,10 @@ export async function sitDown(tableId: string, memberId: string, seatNo: number,
     [tableId],
   );
   // a table nobody has opened yet: the normal way sets it up
-  if (!seatRows.length) return sitAtTable(tableId, memberId, seatNo, buyIn);
+  if (!seatRows.length) {
+    await checkEarlyLeave(tableId, memberId);
+    return sitAtTable(tableId, memberId, seatNo, buyIn);
+  }
 
   const [table] = await sql<{
     status: string;
@@ -29,7 +34,7 @@ export async function sitDown(tableId: string, memberId: string, seatNo: number,
   if (table.status !== "open") throw new Error("Table not open");
   if (table.format === "tournament") throw new Error("Tournament seats are assigned at start");
   if (!Number.isInteger(seatNo) || seatNo < 0 || seatNo >= table.seats) throw new Error("Invalid seat");
-  if (!(buyIn >= num(table.buyin_min) && buyIn <= num(table.buyin_max))) {
+  if (!(buyIn >= num(table.buyin_min))) {
     throw new Error(`Buy-in must be ${gbp(table.buyin_min)}–${gbp(table.buyin_max)}`);
   }
 
@@ -51,6 +56,17 @@ export async function sitDown(tableId: string, memberId: string, seatNo: number,
     if (!member) throw new Error("Player not found");
     if (member.status === "removed") throw new Error("You are no longer in this club");
     if (member.club_id !== open.club_id) throw new Error("This table belongs to another club");
+    // left the same game and blinds before 10 hands: 5 minutes first
+    await checkEarlyLeave(tableId, memberId, q);
+    // back soon after leaving with a win: at least the same chips, even above the table maximum.
+    // Checked here, with the player locked, so two taps or a leave at the same moment can't slip past.
+    const back = await returnStack(tableId, memberId, q);
+    if (back && buyIn < back.need) {
+      throw new Error(`You left this table with ${gbp(back.left)}. You need at least ${gbp(back.need)} to sit down again for now.`);
+    }
+    if (buyIn > Math.max(num(table.buyin_max), back?.need ?? 0)) {
+      throw new Error(`Buy-in must be ${gbp(back?.need ?? table.buyin_min)}–${gbp(Math.max(num(table.buyin_max), back?.need ?? 0))}`);
+    }
     if (num(member.chip_balance) < buyIn) throw new Error("Not enough club chips");
     const claimed = await q(
       `update table_seats

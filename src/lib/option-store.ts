@@ -44,9 +44,10 @@ export async function readOptions(
   kind: OptionKind,
   id: string,
   defs: readonly OptionDef[] = optionDefs(kind),
+  q: SqlFn = sql,
 ): Promise<OptionValues> {
   const [row] = defs.length
-    ? await sql<{ value: string }>("select value from app_settings where key = $1", [optionsKey(kind, id)])
+    ? await q<{ value: string }>("select value from app_settings where key = $1", [optionsKey(kind, id)])
     : [];
   return withDefaults(defs, parse(row?.value));
 }
@@ -56,10 +57,11 @@ export async function readManyOptions(
   kind: OptionKind,
   ids: string[],
   defs: readonly OptionDef[] = optionDefs(kind),
+  q: SqlFn = sql,
 ): Promise<Map<string, OptionValues>> {
   const rows =
     defs.length && ids.length
-      ? await sql<{ key: string; value: string }>(
+      ? await q<{ key: string; value: string }>(
           "select key, value from app_settings where key = any($1::text[])",
           [ids.map((id) => optionsKey(kind, id))],
         )
