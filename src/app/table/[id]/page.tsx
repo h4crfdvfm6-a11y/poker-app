@@ -21,6 +21,7 @@ import { AVATAR_GLYPH } from "@/lib/cosmetics";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
 import "./table-skin.css";
 import "./table-inputs.css";
+import { LobbyAsk } from "./lobby-ask";
 import {
   betPoint,
   dealerPoint,
@@ -108,6 +109,8 @@ export default function TablePage() {
   const lastOk = useRef(Date.now());
   const [connLost, setConnLost] = useState(false);
   const [myTables, setMyTables] = useState<Array<{ id: string; title: string; yourTurn: boolean }>>([]);
+
+  const [askLobby, setAskLobby] = useState(false);
 
   const load = useCallback(async () => {
     if (isDemo) {
@@ -364,6 +367,7 @@ export default function TablePage() {
     view.hand.street === "waiting" ||
     view.hand.street === "showdown";
   const canLeave = seated;
+  const lobbyAsks = seated && !isDemo && view?.tournament?.status !== "finished";
   const canSit = !seated && (betweenHands || Boolean(view?.botFill));
 
   async function sit(seat: number) {
@@ -405,8 +409,9 @@ export default function TablePage() {
   }
 
   async function goToLobby() {
-    // Seats stay. Leave is a separate choice, so another table can be opened.
-    router.push("/lobby");
+    // seated: ask first, so nobody forgets a seat or gives one up by accident
+    if (lobbyAsks) setAskLobby(true);
+    else router.push("/lobby");
   }
 
   async function act(type: string, amount?: number) {
@@ -1647,6 +1652,25 @@ export default function TablePage() {
           setSitOut={setSitOut}
           setStraddleTick={setStraddleTick}
           testSound={testSound}
+        />
+      ) : null}
+      {askLobby && lobbyAsks ? (
+        <LobbyAsk
+          seat={{
+            tournament: isTournament,
+            handRunning: !betweenHands,
+            inHand: Boolean(me && !me.folded),
+            allIn: Boolean(me?.allIn),
+            openFace: hand?.mode === "ofc",
+          }}
+          myTurn={myTurn}
+          busy={busy}
+          keep={() => router.push("/lobby")}
+          leave={() => {
+            setAskLobby(false);
+            void leave();
+          }}
+          stay={() => setAskLobby(false)}
         />
       ) : null}
     </main>
