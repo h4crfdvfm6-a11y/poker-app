@@ -145,6 +145,7 @@ export type TableView = {
   rebuyWaiting?: boolean;
   cosmetics?: null | { avatar: string; felt: string; cardBack: string };
   actions: Array<{ type: string; label: string; amount?: number }>;
+  decision?: string | null;
   sizing: null | {
     kind: "bet" | "raise";
     min: number;

@@ -147,6 +147,43 @@ void test("leaving before 10 hands", { timeout: 180_000 }, async (t) => {
     await sitDown(table, who, 0, 100);
   });
 
+  await t.test("a hand played after you left never adds a wait", async () => {
+    const { table, who } = await seated(true, 0);
+    assert.equal(await handsBeforeLeaving(table, who), 0);
+    await leaveTable(table, who);
+    assert.equal(await earlyLeaveWait(table, who), 0);
+    await savedHand(table, ["someone", "else"]);
+    assert.equal(await earlyLeaveWait(table, who), 0);
+  });
+
+  await t.test("a table nobody has opened checks it in the same step as the payment", async () => {
+    const { table, who } = await seated(true, 2);
+    await leaveTable(table, who);
+    await assert.rejects(sitAtTable(await makeTable(false), who, 0, 100), /before 10 hands/);
+    assert.equal(await balance(who), 5000);
+  });
+
+  await t.test("the hand being played counts, once", async () => {
+    const table = await makeTable(true);
+    const [a, b] = [await makePlayer(), await makePlayer()];
+    await sitAtTable(table, a, 0, 500);
+    await sitAtTable(table, b, 1, 500);
+    await getTableView(table, a, { advance: true });
+    // first hand at a table that was quiet: the warning is already right
+    assert.equal(await handsBeforeLeaving(table, a), 9);
+    for (let i = 0; i < 8; i++) await savedHand(table, [a, b]);
+    assert.equal(await handsBeforeLeaving(table, a), 1);
+    await savedHand(table, [a, b]);
+    assert.equal(await handsBeforeLeaving(table, a), 0, "nine finished and the tenth being played");
+    for (const who of [a, b]) await playerAction(table, who, "fold").catch(() => undefined);
+    assert.equal(await handsBeforeLeaving(table, a), 0);
+    await leaveTable(table, a);
+    assert.equal(await earlyLeaveWait(table, a), 0);
+    // not dealt in yet: the running hand doesn't count for them
+    const late = await seated(true, 3);
+    assert.equal(await handsBeforeLeaving(late.table, late.who), 7);
+  });
+
   await t.test("a real hand is counted", async () => {
     const table = await makeTable(true);
     const [a, b] = [await makePlayer(), await makePlayer()];

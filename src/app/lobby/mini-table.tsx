@@ -88,7 +88,7 @@ export function MiniTable({ tables, changed }: { tables: Seat[]; changed: () => 
     const res = await netFetch(`/api/table/${id}/${b.kind === "act" ? "action" : "sitout"}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(b.kind === "act" ? { type: b.type, amount: b.amount } : { out: false }),
+      body: JSON.stringify(b.kind === "act" ? { type: b.type, amount: b.amount, decision: view?.decision ?? "" } : { out: false }),
     });
     if (!res.ok) setError((await res.json().catch(() => ({}))).error || "Try again");
     await load();
