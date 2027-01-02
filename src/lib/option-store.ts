@@ -109,6 +109,9 @@ export async function saveOptions(
        on conflict (key) do update set value = excluded.value`,
       [key, JSON.stringify({ ...parse(row?.value), ...changes })],
     );
+    if (kind === "table" && (Object.hasOwn(changes, "minimumVpip") || Object.hasOwn(changes, "minimumVpipHands"))) {
+      await q("delete from app_settings where key = $1", [`table-vpip-warnings:${id}`]);
+    }
     await writeAdminLog(
       q,
       kind === "table" ? "Table options" : "Tournament options",
@@ -123,6 +126,7 @@ export async function saveOptions(
 /** Forget the options of one table or tournament. */
 export async function removeOptions(kind: OptionKind, id: string, q: SqlFn = sql) {
   await q("delete from app_settings where key = $1", [optionsKey(kind, id)]);
+  if (kind === "table") await q("delete from app_settings where key = $1", [`table-vpip-warnings:${id}`]);
 }
 
 /** Give a new table or tournament the same options as another one (repeating Sit & Go). */

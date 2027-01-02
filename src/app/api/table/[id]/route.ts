@@ -14,6 +14,7 @@ import { tournamentInfo } from "@/lib/tournament-info";
 import { runDueTournamentsNowAndThen } from "@/lib/tournament-autostart";
 import { after } from "next/server";
 import { sql } from "@/lib/db";
+import { enforceMinimumVpip, minimumVpipWarning, logMinimumVpipError } from "@/lib/minimum-vpip";
 import { rabbitOffer } from "@/lib/rabbit-hunt";
 
 export async function GET(
@@ -32,6 +33,7 @@ export async function GET(
     // a player out of time (10 s / 15 s + a free Time Bank card) is checked or folded
     await enforceActionTimeout(id).catch(() => undefined);
     await processPendingLeaves(id).catch(() => undefined);
+    await enforceMinimumVpip(id).catch(logMinimumVpipError);
     // test mode: bots keep the table full and free a seat for anyone joining
     await manageTestBots(id, playerId).catch(() => undefined);
     // Omaha hands are shown sorted high to low, for everyone
@@ -82,6 +84,7 @@ export async function GET(
       myTables,
       ...view,
       returnStack: back,
+      minimumVpipWarning: await minimumVpipWarning(id, playerId).catch((error) => { logMinimumVpipError(error); return null; }),
       rabbit: await rabbitOffer(id, playerId).catch(() => null),
       // you can tap SIT at any time: during a hand you are dealt in from the next one
       botFill: true,

@@ -1131,6 +1131,8 @@ async function maybeRunBots(
 }
 
 async function beginNextHand(tableId: string) {
+  const { enforceMinimumVpip, logMinimumVpipError } = await import("./minimum-vpip");
+  await enforceMinimumVpip(tableId).catch(logMinimumVpipError);
   await maybeAdvanceTournamentBlinds(tableId);
   const table = await getTable(tableId);
   let runtime = await readRuntime(tableId);
@@ -1438,6 +1440,7 @@ export async function leaveTable(
   tableId: string,
   memberId: string,
   stillPending?: (q: SqlFn) => Promise<boolean>,
+  automatic = false,
 ) {
   let runtime = await readRuntime(tableId);
   // Allow leave on showdown (between-hand pause) as well as waiting — continuous
@@ -1571,7 +1574,7 @@ export async function leaveTable(
   if (isTournament) {
     await maybeFinishTournament(tableId);
   }
-  return getTableView(tableId, wasBot ? null : memberId, { advance: true, trusted: true });
+  return getTableView(tableId, automatic || wasBot ? null : memberId, { advance: !automatic, trusted: true });
 }
 
 export async function addBot(tableId: string, seatNo?: number) {

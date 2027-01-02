@@ -160,6 +160,7 @@ export type TableView = {
   botFill?: boolean;
   /** you were taken off this table: "lobby" | "away" | "sitout" @ time */
   leftReason?: string | null;
+  minimumVpipWarning?: string | null;
   /** tournament lines in the middle of the table (GG style) */
   tourneyInfo?: null | {
     title: string;

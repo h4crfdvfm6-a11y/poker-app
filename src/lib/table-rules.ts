@@ -19,6 +19,8 @@ export type TableRules = {
   returnHours: number | null;
   /** leaving before 10 hands means a 5 minute wait for the same game and blinds */
   earlyLeave: boolean;
+  minimumVpip?: number;
+  minimumVpipHands?: number;
 };
 
 export const EARLY_HANDS = 10;
@@ -47,6 +49,7 @@ export function tableRules(
     endsAt: hours > 0 ? new Date(new Date(table.created_at).getTime() + hours * 3_600_000).toISOString() : null,
     autoExtend: hours > 0 && options?.autoExtend === true,
     returnHours: Number(options?.returnHours) || null,
+    ...(Number(options?.minimumVpip) > 0 && !(isGameType(game) && (isOfc(game) || isBombPot(game))) ? { minimumVpip: Number(options?.minimumVpip), minimumVpipHands: Number(options?.minimumVpipHands) || 20 } : {}),
     earlyLeave: options?.earlyLeave === true && !(isGameType(game) && (isAllInOrFold(game) || isOfc(game))),
   };
 }
@@ -65,6 +68,7 @@ export function ruleWords(rules: TableRules | null | undefined, now = Date.now()
     if (end.getTime() > now) out.push(rules.autoExtend ? `Ends ${when} or later` : `Ends ${when}`);
     else out.push(rules.autoExtend ? "Open while 2 or more play" : "Closing");
   }
+  if (rules.minimumVpip) out.push(`Minimum VPIP ${rules.minimumVpip}% after ${rules.minimumVpipHands} hands · 1 minute warning before leaving`);
   if (rules.returnHours) out.push(`Back within ${hoursWords(rules.returnHours)}: bring the same chips`);
   if (rules.earlyLeave) out.push(`Leave before ${EARLY_HANDS} hands: ${EARLY_WAIT_MINUTES} min wait`);
   return out;

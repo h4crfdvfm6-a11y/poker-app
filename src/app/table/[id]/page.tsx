@@ -23,6 +23,7 @@ import { StraddleTag } from "./straddle-tag";
 import "./table-skin.css";
 import "./table-inputs.css";
 import { betAt, betName, betPosition, betSteps } from "@/lib/bet-slider";
+import { MinimumVpipNotice } from "./minimum-vpip-notice";
 import { LeaveAsk } from "./leave-ask";
 import {
   betPoint,
@@ -176,7 +177,9 @@ export default function TablePage() {
       leftShown.current = json.leftReason;
       const why = String(json.leftReason).split("@")[0];
       setError(
-        why === "away"
+        why === "vpip"
+          ? "You left because your VPIP stayed below this table’s minimum after the warning. Your chips are back in your club balance."
+          : why === "away"
           ? "You were taken off the table because the app was closed or in the background for 3 minutes. Your chips are back in your club balance."
           : why === "sitout"
             ? "You were taken off the table after sitting out for too long. Your chips are back in your club balance."
@@ -1373,6 +1376,7 @@ export default function TablePage() {
         </div>
       ) : meSittingOut && !me?.hole?.length && !busted ? (
         <div className="cs-controls idle">
+          <MinimumVpipNotice message={view.minimumVpipWarning} />
           <div className="cs-actions">
             <button
               type="button"
@@ -1387,6 +1391,7 @@ export default function TablePage() {
         </div>
       ) : hand?.mode === "ofc" ? null : (
         <div className={`cs-controls ${canSize ? "" : "idle"}`}>
+          <MinimumVpipNotice message={view.minimumVpipWarning} />
           <div className="cs-presets">
             {(
               [

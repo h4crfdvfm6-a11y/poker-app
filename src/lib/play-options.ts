@@ -29,6 +29,9 @@ export type OptionValues = Record<string, OptionValue>;
 export type OptionKind = "table" | "tournament";
 
 export const TABLE_OPTIONS: readonly OptionDef[] = [
+  { key: "minimumVpip", type: "number", label: "Minimum VPIP (%)", default: 0, min: 0, max: 100,
+    help: "0 means off. Cash Hold’em and Omaha only. Uses up to the last 300 completed hands since sitting down. Below the minimum, players get one minute’s warning, then leave between hands with all remaining chips. Bots are exempt." },
+  { key: "minimumVpipHands", type: "number", label: "Hands before minimum VPIP applies", default: 20, min: 10, max: 300 },
   {
     key: "rabbitHunt",
     type: "switch",
