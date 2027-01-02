@@ -202,7 +202,7 @@ a {
 }
 
 /* Table felt: the owner's Shark Club logo (two sharks + name) under the flop,
-   replacing the old "SHARK CLUB" text (table-landscape.css .cs-center::after). */
+   replacing the old "SHARK CLUB" text (table-skin.css .cs-center::after). */
 .cs-room .cs-center::after {
   content: "";
   width: min(44cqw, 180px);

@@ -142,7 +142,7 @@ The £ sign is on many screens today. The draft PR "Shark Club's own chip sign i
 
 ### Pictures from outside the repo
 
-Two places in the code point to an older outside address: `table-landscape.css` (screens 600 pixels wide or more) and `table-parts.tsx` (`landscape-casino.jpg`, for very wide screens). At 1024×768 the app did ask that address for its background. Suggested fix: use the copy already in `public/banners`. It could not be compared with the outside file, because that address is blocked here.
+Two places in the code point to an older outside address: `table-skin.css` (screens 600 pixels wide or more) and `table-parts.tsx` (`landscape-casino.jpg`, for very wide screens). At 1024×768 the app did ask that address for its background. Suggested fix: use the copy already in `public/banners`. It could not be compared with the outside file, because that address is blocked here.
 
 ### Sounds
 

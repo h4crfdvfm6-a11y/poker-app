@@ -119,7 +119,7 @@ export default function TablePage() {
     if (isDemo) {
       const q = new URLSearchParams(window.location.search);
       const n = Number(q.get("players")) || 6;
-      setView(demoView(n, Number(q.get("cards")) || 2) as unknown as TableView);
+      setView(demoView(n, Number(q.get("cards")) || 2, Number(q.get("button") ?? 2)) as unknown as TableView);
       setRaiseTo((prev) => prev || "100");
       return;
     }
@@ -1199,11 +1199,12 @@ export default function TablePage() {
                   // sitting out: same size box, the words replace the chip count
                   <div className="st out">Sitting out</div>
                 ) : (
-                  <div className="st">{fmt(live?.stack ?? seat.stack)}</div>
+                  // all-in with nothing left: the words replace the 0, so the box doesn't grow over the cards
+                  <div className={live?.allIn && !live.stack ? "st allin" : "st"}>
+                    {live?.allIn && !live.stack ? "ALL-IN" : fmt(live?.stack ?? seat.stack)}
+                  </div>
                 )}
-                {live?.allIn ? (
-                  <div className="bt allin">ALL-IN</div>
-                ) : seat.memberId && view.squid?.scores?.[seat.memberId] ? (
+                { seat.memberId && view.squid?.scores?.[seat.memberId] ? (
                   <div className="bt">
                     🦑 {view.squid.scores[seat.memberId]}/{view.squid.target}
                   </div>

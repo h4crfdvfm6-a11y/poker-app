@@ -4,8 +4,6 @@
  * sits bottom-centre; everyone else is spread evenly around the oval.
  */
 
-import "./table-landscape.css";
-
 export type SeatPoint = {
   x: number;
   y: number;
@@ -16,7 +14,7 @@ export type SeatPoint = {
 
 /*
  * Seat spots ON the padded rail of the table in the photo, as % of the table
- * box (table-landscape.css sizes the box from the photo). Laid out like the
+ * box (table-skin.css sizes the box from the photo). Laid out like the
  * owner's drawing and mock-up: you at the bottom middle, two seats on the top
  * rail, three down each side rail (upper corner, middle, lower corner).
  */
@@ -24,11 +22,11 @@ type Spot = [number, number];
 const HERO: Spot = [50, 94.6];
 const L_LOW: Spot = [6.5, 85];
 const L_MID: Spot = [2.5, 65.5];
-const L_UP: Spot = [4, 34.5];
+const L_UP: Spot = [4, 33.8];
 const T_LEFT: Spot = [32, 20];
 const T_MID: Spot = [50, 19];
 const T_RIGHT: Spot = [68, 20];
-const R_UP: Spot = [96, 34.5];
+const R_UP: Spot = [96, 33.8];
 const R_MID: Spot = [97.5, 65.5];
 const R_LOW: Spot = [93.5, 85];
 
@@ -47,7 +45,7 @@ const LAYOUTS: Record<number, Spot[]> = {
 /**
  * Side seats sit right on the rail; on phones where the rail runs almost to
  * the screen edge they stop just inside it (--seat-min / --seat-max are set in
- * table-landscape.css from the screen and table widths).
+ * table-skin.css from the screen and table widths).
  */
 function edgeLeft(x: number): string {
   if (x < 20) return `max(${x}%, var(--seat-min))`;
@@ -68,9 +66,10 @@ export function dealerPoint(slot: number, count: number) {
   const p = seatPoint(slot, count);
   // your puck sits up-left of your cards so it never covers them (4–6 card Omaha)
   if (slot === 0) return { left: "30%", top: 79 };
-  if (p.y < 30) return { left: `${p.x + (p.x > 50 ? -10 : 10)}%`, top: p.y + 10 };
+  // top seats: on the inner side, clear of the name box, the bet under it and the pot
+  if (p.y < 30) return { left: `${p.x + (p.x > 50 ? -16 : p.x < 50 ? 16 : 20)}%`, top: p.y + 7.5 };
   return {
-    left: `calc(${p.left} ${p.x < 50 ? "+" : "-"} (var(--seat-half) + 12px))`,
+    left: `calc(${p.left} ${p.x < 50 ? "+" : "-"} (var(--seat-half) + 5px))`,
     top: p.y - 2,
   };
 }
@@ -125,7 +124,7 @@ const DEMO_NAMES = ["Luna", "Jack", "Max", "Mia", "Nova", "Leo", "Zara", "Kai"];
  * A fake, read-only table for checking the layout: /table/demo?players=2..9
  * Nothing is sent to the server.
  */
-export function demoView(players: number, cards = 2) {
+export function demoView(players: number, cards = 2, button = 2) {
   const myCards = ["6c", "Ah", "Kd", "Qs", "Jh", "Tc"].slice(0, Math.max(2, Math.min(6, cards)));
   const n = Math.min(9, Math.max(2, Math.round(players) || 6));
   const seats = Array.from({ length: n }, (_, i) => ({
@@ -141,7 +140,7 @@ export function demoView(players: number, cards = 2) {
     seat: s.seat,
     memberId: s.memberId!,
     name: s.name,
-    stack: i === 0 ? 4800 : 4750 + ((i * 50) % 200),
+    stack: i === 0 ? 4800 : n > 5 && i === 2 ? 0 : 4750 + ((i * 50) % 200),
     bet: i === 0 ? 100 : i % 3 === 1 ? 50 : i % 3 === 2 ? 250 : 0,
     folded: n > 4 && i === n - 1,
     allIn: n > 5 && i === 2,
@@ -170,7 +169,7 @@ export function demoView(players: number, cards = 2) {
       handNo: 8743921,
       street: "river",
       board: ["6d", "5c", "5d", "Ac", "6h"],
-      button: Math.min(2, n - 1),
+      button: Math.min(button, n - 1),
       toAct: 0,
       pot: 1250,
       currentBet: 50,
