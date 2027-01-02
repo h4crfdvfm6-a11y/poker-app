@@ -37,6 +37,8 @@ type LobbyTable = {
 
 type LobbyData = {
   myTables?: Array<{ table_id: string; title: string; format: string }>;
+  /** said leave during a hand: the chips come back when it ends */
+  leavingTables?: Array<{ table_id: string; title: string; format: string }>;
   canAdmin?: boolean;
   tournaments?: LobbyTournament[];
   myTournamentIds?: string[];
@@ -199,7 +201,20 @@ export default function LobbyPage() {
     }
   }
 
-  const myTables = data?.myTables ?? [];
+  // tables just left: off the screen at once, without waiting for the answer
+  const [gone, setGone] = useState<string[]>([]);
+  const [leaveError, setLeaveError] = useState("");
+  const myTables = (data?.myTables ?? []).filter((t) => !gone.includes(t.table_id));
+  const leavingCash = (data?.leavingTables ?? []).filter((t) => t.format !== "tournament");
+  // until the chips are back: keep looking, so the amount at the top is right
+  const stillLeaving = Boolean(data?.leavingTables?.length);
+  useEffect(() => {
+    if (!stillLeaving) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 2000);
+    return () => clearInterval(t);
+  }, [stillLeaving, load]);
 
   // registered in a tournament: keep the list fresh so "Go to your table" appears when it starts
   const waitingForTournament = Boolean(data?.tournaments?.some((t) => data.myTournamentIds?.includes(t.id)));
@@ -245,8 +260,15 @@ export default function LobbyPage() {
       words = `Leave ${table.title}? If you are in a hand, you fold.${warning ? ` ${warning}` : ""}`;
     }
     if (!window.confirm(words)) return;
-    await fetch(url, { method: "POST" }).catch(() => undefined);
+    setLeaveError("");
+    setGone((ids) => [...ids, table.table_id]);
+    const res = await fetch(url, { method: "POST" }).catch(() => null);
+    const why = res?.ok ? "" : ((await res?.json().catch(() => null)) as { error?: string } | null)?.error;
+    // "Not seated": already off the table
+    if (!res?.ok && why !== "Not seated") setLeaveError(`You are still at ${table.title}. Please try Leave again.`);
     await load();
+    // from here the lobby's own list decides, so sitting down there again shows it again
+    setGone((ids) => ids.filter((x) => x !== table.table_id));
   }
 
   async function saveNotice() {
@@ -338,6 +360,12 @@ export default function LobbyPage() {
           </div>
         </section>
 
+        {leaveError ? <p className="hub-card" role="alert" style={{ color: "#ffb4b6", fontSize: "0.9rem" }}>{leaveError}</p> : null}
+        {leavingCash.map((t) => (
+          <p key={t.table_id} className="hub-card" role="status" style={{ fontSize: "0.9rem" }}>
+            You left {t.title}. Your chips come back when the hand ends.
+          </p>
+        ))}
         {myTables.length ? (
           <section className="hub-card" style={{ display: "grid", gap: "0.4rem" }}>
             <b>
