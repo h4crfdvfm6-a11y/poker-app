@@ -62,7 +62,7 @@ export async function GET(
       : null;
     const myTables = playerId
       ? await Promise.all(
-          (await mySeatedTables(playerId).catch(() => [])).map(async (table) => {
+          (await mySeatedTables(playerId).catch(() => [])).filter((table) => !table.leaving).map(async (table) => {
             const [rt] = await sql<{ state_json: string }>(
               "select state_json from table_runtime where table_id = $1",
               [table.table_id],
