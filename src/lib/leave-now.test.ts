@@ -9,7 +9,7 @@ void test("leave and sit out take effect without waiting on a disabled button", 
   const { ensureClubSeeded, DEFAULT_CLUB_ID } = await import("./club");
   const { sitAtTable, getTableView, playerAction } = await import("./table-play");
   const { sitDown } = await import("./sit-down");
-  const { requestLeave, markSeen, processPendingLeaves, setSitOut } = await import("./seat-presence");
+  const { requestLeave, keepLeavingTablesMoving, markSeen, mySeatedTables, processPendingLeaves, setSitOut } = await import("./seat-presence");
   await ensureClubSeeded();
 
   let counter = 0;
@@ -91,6 +91,9 @@ void test("leave and sit out take effect without waiting on a disabled button", 
     const result = await requestLeave(table, a);
     assert.equal(result, "after-hand");
     assert.equal(await seated(table, a), true);
+    // the lobby takes the table off the screen now, not when the hand ends
+    assert.deepEqual((await mySeatedTables(a)).map((t) => [t.table_id, t.leaving]), [[table, true]]);
+    assert.deepEqual((await mySeatedTables(b)).map((t) => [t.table_id, t.leaving]), [[table, false]]);
     await markSeen(table, a);
     const [flag] = await sql<{ leave_requested: boolean }>(
       "select leave_requested from table_seats where table_id = $1 and member_id = $2",
@@ -122,6 +125,32 @@ void test("leave and sit out take effect without waiting on a disabled button", 
     const left = await getTableView(table, b);
     const stacks = left.seats.reduce((sum, seat) => sum + (seat.empty ? 0 : seat.stack), 0);
     assert.equal((await balance(a)) + (await balance(b)) + (await balance(c)) + stacks, 30000);
+  });
+
+  await t.test("nobody looks at the table after leaving: the lobby still brings the chips back", async () => {
+    const table = await makeTable();
+    const a = await makePlayer("gone_a");
+    const b = await makePlayer("gone_b");
+    const c = await makePlayer("gone_c");
+    await seatPlayer(table, a, 0, 1000);
+    await seatPlayer(table, b, 1, 1000);
+    await seatPlayer(table, c, 2, 1000);
+    await getTableView(table, a);
+    assert.equal(await requestLeave(table, a), "after-hand");
+    for (let i = 0; i < 20 && (await seated(table, a)); i++) {
+      // the others don't act, so their time runs out
+      await sql("update table_runtime set updated_at = now() - interval '5 minutes' where table_id = $1", [table]);
+      await keepLeavingTablesMoving([table]);
+    }
+    assert.equal(await seated(table, a), false);
+    assert.deepEqual(await mySeatedTables(a), []);
+    const [sum] = await sql<{ n: string }>("select coalesce(sum(stack), 0) as n from table_seats where table_id = $1", [table]);
+    const [hand] = await sql<{ state_json: string }>("select state_json from table_runtime where table_id = $1", [table]);
+    const live = JSON.parse(hand!.state_json) as { street?: string; seats?: Array<{ stack: number; contributed: number }> };
+    const onTable = live.street && live.street !== "showdown" && live.street !== "waiting"
+      ? live.seats!.reduce((n, s) => n + s.stack + s.contributed, 0)
+      : Number(sum!.n);
+    assert.equal((await balance(a)) + (await balance(b)) + (await balance(c)) + onTable, 30000);
   });
 
   await t.test("sitting out skips the next hand", async () => {
