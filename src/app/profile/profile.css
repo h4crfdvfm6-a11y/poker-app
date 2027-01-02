@@ -1,0 +1,42 @@
+.pf-preview {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 1.1rem 0.9rem;
+  text-align: center;
+}
+.pf-avatar {
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--hub-gold);
+}
+.pf-name {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.pf-block {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem;
+}
+.pf-block h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--hub-gold);
+}
+.pf-theme {
+  margin: 0.35rem 0 0.2rem;
+  font-size: 0.8rem;
+  color: var(--hub-muted);
+}
+.pf-flag-label {
+  font-size: 0.85rem;
+  color: var(--hub-muted);
+}
+.pf-preview .cs-flag,
+.cs-flag {
+  margin-right: 0.25em;
+}

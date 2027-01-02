@@ -329,6 +329,7 @@ export default function LobbyPage() {
             ) : null}
             {data.me ? (
               <div className="ch-mylinks">
+                <Link href="/profile">My profile</Link>
                 <Link href="/me">My Data</Link>
                 <Link href="/hands">Hand History</Link>
                 <Link href="/games">Game Data</Link>
