@@ -58,9 +58,9 @@ export async function GET() {
     if (me) me = { ...me, username: await loginNameFor(playerId) };
     myTournamentIds = await listMyTournamentIds(playerId);
   }
+  const late = await lateEntries(tournaments as Parameters<typeof lateEntries>[0]).catch(() => null);
   const seated = await seatedByTable(tables.map((t) => t.id));
   const options = await readManyOptions("table", tables.map((t) => t.id)).catch(() => null);
-  const late = await lateEntries(tournaments as Parameters<typeof lateEntries>[0]).catch(() => null);
   const role = String((me as { role?: string } | null)?.role ?? "");
   const canAdmin =
     (clubId === DEFAULT_CLUB_ID && (await isAdmin())) || role === "owner" || role === "manager";

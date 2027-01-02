@@ -190,6 +190,37 @@ void test("joining a tournament that is being played", { timeout: 10 * 60_000 },
     await assert.rejects(club.registerForTournament(x.id, await player()), /Late entry is closed/);
   });
 
+  await t.test("a late entry and a rebuy at the same moment: each pays once, and the prizes get both", async () => {
+    const { offerTournamentRebuys, rebuyTournament } = await import("./tournament-rebuy");
+    const x = await running({ players: 2, level: 4, bountyPct: 50 });
+    const [out, other] = x.ids as [string, string];
+    await sql("update tournaments set rebuy_until_level = 4 where id = $1", [x.id]);
+    const { table_id: table } = await tour(x.id);
+    // hand 1 is over: one player lost everything to the other and may rebuy
+    await sql("update table_seats set stack = case when member_id = $2 then 0 else 2000 end where table_id = $1 and member_id is not null", [table, out]);
+    const seats = [out, other].map((memberId, seat) => ({ seat, memberId, stack: seat * 2000, hole: ["As", "Kd"] }));
+    await sql("update table_runtime set phase = 'showdown', hand_no = 1, settled_hand_no = 1, state_json = $2 where table_id = $1", [table, JSON.stringify({ seats })]);
+    await offerTournamentRebuys(table);
+    assert.equal((await view(x.id))!.open, true);
+    const p = await player();
+    await Promise.all([
+      club.registerForTournament(x.id, p),
+      rebuyTournament(table, out, 1),
+      rebuyTournament(table, out, 1),
+    ]);
+    assert.equal(await chips(p), 890);
+    assert.equal(await chips(out), 780, "one entry and one rebuy");
+    assert.equal(Number((await tour(x.id)).prize_pool), 200, "3 entries and a rebuy, half of each buy-in");
+    const bounties = new Map((await entries(x.id)).map((e) => [e.member_id, Number(e.bounty)]));
+    assert.deepEqual([out, other, p].map((m) => bounties.get(m)), [100, 50, 50]);
+    const stacks = new Map((await sql<{ member_id: string; stack: string }>(
+      "select member_id, stack from table_seats where table_id = $1 and member_id is not null", [table])).map((r) => [r.member_id, Number(r.stack)]));
+    assert.deepEqual([out, other, p].map((m) => stacks.get(m)), [1000, 2000, 1000]);
+    await sql("update tournaments set level_started_at = now() - interval '1 minute' where id = $1", [x.id]);
+    await stopRunningTournament(x.id);
+    for (const m of [out, other, p]) assert.equal(await chips(m), 1000, "stop & refund gives back both");
+  });
+
   await t.test("stop & refund pays a late player back what they paid", async () => {
     const x = await running({ players: 3, level: 4, bountyPct: 50 });
     const p = await player();
