@@ -12,6 +12,7 @@ import { keepLeavingTablesMoving, mySeatedTables } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { tidyStalledTables } from "@/lib/stalled-tables";
 import { sql } from "@/lib/db";
+import { lateEntries } from "@/lib/late-entry";
 import { readManyOptions } from "@/lib/option-store";
 import { tableRules } from "@/lib/table-rules";
 import { shownNotices } from "@/lib/notice-store";
@@ -57,6 +58,7 @@ export async function GET() {
     if (me) me = { ...me, username: await loginNameFor(playerId) };
     myTournamentIds = await listMyTournamentIds(playerId);
   }
+  const late = await lateEntries(tournaments as Parameters<typeof lateEntries>[0]).catch(() => null);
   const seated = await seatedByTable(tables.map((t) => t.id));
   const options = await readManyOptions("table", tables.map((t) => t.id)).catch(() => null);
   const seatedAt = playerId ? await mySeatedTables(playerId).catch(() => []) : [];
@@ -89,7 +91,7 @@ export async function GET() {
       seated: seated[t.id] ?? 0,
       rules: tableRules(options?.get(t.id), t),
     })),
-    tournaments,
+    tournaments: tournaments.map((t) => ({ ...t, late: late?.get(t.id) ?? null })),
     bbjp: {
       balance: bbjp.balance,
       enabled: bbjp.enabled,

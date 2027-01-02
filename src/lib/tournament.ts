@@ -12,8 +12,17 @@ import {
 } from "./club";
 
 import { ensureRebuySchema, offerTournamentRebuys } from "./tournament-rebuy";
-import { balanceTables, finishTournament, settleBusts, tablesOf, tourneyOf } from "./mtt";
-import { maxSeatsFor, isGameType, type GameType } from "./poker/variants";
+import { lateEntryLevel } from "./late-entry";
+import {
+  balanceTables,
+  finishTournament,
+  openTournamentTable,
+  seatsPerTable,
+  settleBusts,
+  tablesOf,
+  tourneyOf,
+} from "./mtt";
+import { readOptions } from "./option-store";
 import { pickBotPersona } from "./poker/bots";
 import { shuffle } from "./poker/cards";
 
@@ -211,14 +220,16 @@ export async function startTournament(tournamentId: string) {
       throw new Error("Need at least 2 registered players to start");
     }
     const gameKey = (tournament as { game_type?: string }).game_type || "NLH";
-    /** 9 a table (fewer for games that seat fewer) */
-    const perTable = Math.min(9, maxSeatsFor((isGameType(gameKey) ? gameKey : "NLH") as GameType));
+    const perTable = seatsPerTable(gameKey);
     const tableCount = Math.ceil(entries.length / perTable);
     // shuffle the seating, then deal players round the tables so they are even
     const order = shuffle(entries);
     const groups: Array<typeof entries> = Array.from({ length: tableCount }, () => []);
     order.forEach((e, i) => groups[i % tableCount]!.push(e));
     const kind = (tournament as { kind?: string }).kind || "mtt";
+    const lateEntry =
+      entries.length < tournament.max_players &&
+      lateEntryLevel(await readOptions("tournament", tournamentId), kind) > 0;
     const collected = num(tournament.buy_in) * humanCount;
     // Bounty Hunters: part of every buy-in is a bounty on that player, the rest is the prize pool
     const bountyPct =
@@ -256,42 +267,25 @@ export async function startTournament(tournamentId: string) {
       const tableId = id("tbl");
       tableIds.push(tableId);
       const group = groups[k]!;
-      // one table: just the players; several: full-size tables so players can be moved in
-      const seats = tableCount === 1 ? group.length : perTable;
-      await sql(
-        `insert into cash_tables (
-          id, club_id, title, game_type, format, sb, bb, seats,
-          buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private, status, tournament_id
-        ) values ($1,$2,$3,$4,'tournament',$5,$6,$7,$8,$8,0,0,false,false,'open',$9)`,
-        [
-          tableId,
-          tournament.club_id,
-          spinMult
-            ? `${tournament.title} · ×${spinMult}`
-            : tableCount === 1
-              ? `${tournament.title} · final table`
-              : `${tournament.title} · Table ${k + 1}`,
-          gameType,
-          sb,
-          bb,
-          seats,
-          stack,
-          tournamentId,
-        ],
-      );
-      for (let i = 0; i < seats; i++) {
-        const entry = group[i];
-        await sql(
-          `insert into table_seats (table_id, seat_no, member_id, display_name, stack, is_bot, sitting_out)
-           values ($1,$2,$3,$4,$5,$6,false)`,
-          [tableId, i, entry?.member_id ?? null, entry?.display_name ?? "", entry ? stack : 0, Boolean(entry?.is_bot)],
-        );
-      }
-      await sql(
-        `insert into table_runtime (table_id, hand_no, button_seat, version, phase, state_json)
-         values ($1, 0, 0, 0, 'waiting', '{}')`,
-        [tableId],
-      );
+      // one table: just the players, or room for late entry; several: full-size tables so players can be moved in
+      const seats =
+        tableCount > 1 ? perTable : lateEntry ? Math.min(perTable, tournament.max_players) : group.length;
+      await openTournamentTable(sql, {
+        tableId,
+        tournamentId,
+        clubId: tournament.club_id,
+        title: spinMult
+          ? `${tournament.title} · ×${spinMult}`
+          : tableCount === 1 && !lateEntry
+            ? `${tournament.title} · final table`
+            : `${tournament.title} · Table ${k + 1}`,
+        gameType,
+        sb,
+        bb,
+        seats,
+        stack,
+        players: group,
+      });
     }
 
     const linkedRows = await sql(

@@ -121,7 +121,17 @@ export const TABLE_OPTIONS: readonly OptionDef[] = [
     help: "On a bomb pot only, both boards are dealt street by street. Each board's best hand wins half the pot.",
   },
 ];
-export const TOURNAMENT_OPTIONS: readonly OptionDef[] = [];
+export const TOURNAMENT_OPTIONS: readonly OptionDef[] = [
+  {
+    key: "lateEntryLevel",
+    type: "number",
+    label: "Late entry until the end of level",
+    help: "New players can join after the start, for the same buy-in, fee and starting stack. 0 means no late entry. It closes early when the next player out would win a prize, or when the player limit is reached. Bots fill every seat, so there is no room for late entry when bots are on.",
+    default: 0,
+    min: 0,
+    max: 17,
+  },
+];
 
 export function optionDefs(kind: OptionKind): readonly OptionDef[] {
   return kind === "table" ? TABLE_OPTIONS : TOURNAMENT_OPTIONS;

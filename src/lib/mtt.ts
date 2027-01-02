@@ -2,6 +2,7 @@ import { ensureHouseMember, houseMemberId } from "./club";
 import { sql } from "./db";
 import { id } from "./ids";
 import { effectivePayouts, readPayoutInput } from "./payouts";
+import { isGameType, maxSeatsFor, type GameType } from "./poker/variants";
 
 /**
  * Multi-table tournaments: which tournament a table belongs to, paying the
@@ -23,6 +24,52 @@ export function tablesOf(param = "$1") {
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
+
+/** 9 a table (fewer for games that seat fewer) */
+export function seatsPerTable(gameType: string | null | undefined): number {
+  return Math.min(9, maxSeatsFor((gameType && isGameType(gameType) ? gameType : "NLH") as GameType));
+}
+
+/** Open one table of a tournament, with these players in its first seats. */
+export async function openTournamentTable(
+  q: Q,
+  input: {
+    /** made by the caller when it must be known before the table exists */
+    tableId?: string;
+    tournamentId: string;
+    clubId: string;
+    title: string;
+    gameType: string;
+    sb: number;
+    bb: number;
+    seats: number;
+    stack: number;
+    players: Array<{ member_id: string; display_name: string; is_bot: boolean }>;
+  },
+): Promise<string> {
+  const tableId = input.tableId ?? id("tbl");
+  await q(
+    `insert into cash_tables (
+      id, club_id, title, game_type, format, sb, bb, seats,
+      buyin_min, buyin_max, rake_percent, rake_cap_bb, bbjp_enabled, is_private, status, tournament_id
+    ) values ($1,$2,$3,$4,'tournament',$5,$6,$7,$8,$8,0,0,false,false,'open',$9)`,
+    [tableId, input.clubId, input.title, input.gameType, input.sb, input.bb, input.seats, input.stack, input.tournamentId],
+  );
+  for (let i = 0; i < input.seats; i++) {
+    const p = input.players[i];
+    await q(
+      `insert into table_seats (table_id, seat_no, member_id, display_name, stack, is_bot, sitting_out)
+       values ($1,$2,$3,$4,$5,$6,false)`,
+      [tableId, i, p?.member_id ?? null, p?.display_name ?? "", p ? input.stack : 0, Boolean(p?.is_bot)],
+    );
+  }
+  await q(
+    `insert into table_runtime (table_id, hand_no, button_seat, version, phase, state_json)
+     values ($1, 0, 0, 0, 'waiting', '{}')`,
+    [tableId],
+  );
+  return tableId;
+}
 
 type TournamentRow = {
   id: string;
