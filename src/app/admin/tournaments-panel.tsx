@@ -6,7 +6,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { GAME_TYPES, gameTypeLabel, isOfc, maxSeatsFor } from "@/lib/poker/variants";
 import { autoPayouts, effectivePayouts, parsePayouts, payoutLabel } from "@/lib/payouts";
 import { gbp, plainChips } from "@/lib/money";
-import { draftToValues, TOURNAMENT_OPTIONS, type OptionDraft } from "@/lib/play-options";
+import { draftToValues, TOURNAMENT_OPTIONS, type OptionDraft, type OptionValues } from "@/lib/play-options";
 import { ExtraOptions } from "./extra-options";
 
 type Tournament = {
@@ -32,6 +32,7 @@ type Tournament = {
   repeats?: boolean;
   bots_enabled?: boolean;
   starts_at?: string | null;
+  options?: OptionValues;
   results?: Array<{ member_id: string; display_name: string; finish_place: number; prize: string }>;
 };
 
@@ -169,7 +170,7 @@ export function TournamentsPanel() {
         bountyPct: form.kind !== "spin" && form.bounty ? 50 : 0,
         repeats: form.repeats,
         botsEnabled: form.botsEnabled,
-        options: draftToValues(TOURNAMENT_OPTIONS, extra),
+        options: form.kind === "spin" ? undefined : draftToValues(TOURNAMENT_OPTIONS, extra),
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -366,7 +367,7 @@ export function TournamentsPanel() {
             </p>
           </div>
         ) : null}
-        <ExtraOptions defs={TOURNAMENT_OPTIONS} draft={extra} onChange={setExtra} />
+        {form.kind !== "spin" ? <ExtraOptions defs={TOURNAMENT_OPTIONS} draft={extra} onChange={setExtra} /> : null}
         {error ? <p className="text-sm text-[#ffb4b6]">{error}</p> : null}
         <button className="btn btn-gold" type="submit" disabled={busy}>
           Create
@@ -419,6 +420,9 @@ export function TournamentsPanel() {
                     ? ` · Prize ${money(t.prize_pool!)}`
                     : ""}
                   {t.rebuy_until_level ? ` · Rebuy through level ${t.rebuy_until_level}` : ""}
+                  {!spin && Number(t.options?.lateEntryLevel) > 0
+                    ? ` · Late entry through level ${t.options!.lateEntryLevel}`
+                    : ""}
                   {t.spin_multiplier ? ` · ×${t.spin_multiplier}` : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
