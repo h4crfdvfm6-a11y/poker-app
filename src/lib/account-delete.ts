@@ -476,7 +476,7 @@ export async function deleteAccount(memberId: string, password: string) {
     const optional = await q<{ t: string }>(
       `select table_name as t from information_schema.tables
        where table_schema = current_schema() and table_name = any($1::text[])`,
-      [["member_avatars", "hand_shows", "seat_leaves"]],
+      [["member_avatars", "member_flags", "hand_shows", "seat_leaves"]],
     );
     for (const table of ["chip_requests", "member_inventory", "member_time_bank", "table_addons", ...optional.map((o) => o.t)]) {
       await q(`delete from ${table} where member_id = any($1::text[])`, [ids]);

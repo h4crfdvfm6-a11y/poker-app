@@ -289,6 +289,9 @@ export default function MyDataPage() {
             </>
           )}
 
+          <Link href="/profile" className="md-link">
+            My profile <span>›</span>
+          </Link>
           <Link href="/hands" className="md-link">
             Hand History <span>›</span>
           </Link>

@@ -101,6 +101,8 @@ void test("a player deletes their own account", { timeout: 120_000 }, async (t) 
   await audit.logAdmin("Player note", "Real Person", second.id);
   await audit.logAdmin("Counter send out", "2 players × 100 = 200 · by Quokka Two", second.id);
   await avatars.setAvatar(me, "shark");
+  const flags = await import("./player-flags");
+  await flags.setFlag(me, "GB");
   await requests.requestChips(me, 50);
   await safety.makeReport({ reporterId: me, reportedId: other, clubId: sharkId, reason: "Something else", note: "hi" });
   await recordThrottleFailure("login-user:quokka_login", 10);
@@ -185,7 +187,7 @@ void test("a player deletes their own account", { timeout: 120_000 }, async (t) 
   const seen = await history.handDetail(other, String(hand.id));
   assert.deepEqual(seen!.players.map((p) => p.name).sort(), [del.DELETED_NAME, "Wombat"]);
 
-  for (const table of ["chip_requests", "member_avatars", "member_inventory", "member_time_bank"]) {
+  for (const table of ["chip_requests", "member_avatars", "member_flags", "member_inventory", "member_time_bank"]) {
     assert.equal((await sql(`select 1 from ${table} where member_id = $1`, [me])).length, 0, table);
   }
   assert.equal((await sql("select 1 from player_reports")).length, 0);

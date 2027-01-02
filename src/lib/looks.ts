@@ -8,17 +8,19 @@ export function sized(src: string, width: 64 | 128 | 256 | 384) {
   return `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=75`;
 }
 
+export const AVATAR_THEMES = ["Club captains", "Ocean navigators", "Reef players", "Deep night"] as const;
+
 export const AVATARS = [
-  { id: "shark", label: "Shark Captain", src: "/banners/Great White Shark Captain-1.png" },
-  { id: "octopus", label: "Octopus", src: "/banners/Amber-Eyed Octopus Poker Strategist-2.png" },
-  { id: "turtle", label: "Turtle", src: "/banners/Emerald Turtle Navigator-3.png" },
-  { id: "cuttlefish", label: "Cuttlefish", src: "/banners/Burnt-orange cuttlefish illusionist-4.png" },
-  { id: "seahorse", label: "Seahorse", src: "/banners/Golden Seahorse Ocean Poker Herald-5.png" },
-  { id: "lobster", label: "Lobster", src: "/banners/Crimson lobster admiral-6.png" },
-  { id: "anglerfish", label: "Anglerfish", src: "/banners/Midnight anglerfish poker avatar-7.png" },
-  { id: "orca", label: "Orca", src: "/banners/Glacier Blue Orca Guardian-8.png" },
-  { id: "dolphin", label: "Dolphin", src: "/banners/Red-Neckerchief Dolphin Racer-9.png" },
-  { id: "pufferfish", label: "Pufferfish", src: "/banners/Golden Pufferfish Scout-10.png" },
+  { id: "shark", label: "Shark Captain", src: "/banners/Great White Shark Captain-1.png", theme: "Club captains" },
+  { id: "octopus", label: "Octopus", src: "/banners/Amber-Eyed Octopus Poker Strategist-2.png", theme: "Reef players" },
+  { id: "turtle", label: "Turtle", src: "/banners/Emerald Turtle Navigator-3.png", theme: "Ocean navigators" },
+  { id: "cuttlefish", label: "Cuttlefish", src: "/banners/Burnt-orange cuttlefish illusionist-4.png", theme: "Reef players" },
+  { id: "seahorse", label: "Seahorse", src: "/banners/Golden Seahorse Ocean Poker Herald-5.png", theme: "Ocean navigators" },
+  { id: "lobster", label: "Lobster", src: "/banners/Crimson lobster admiral-6.png", theme: "Club captains" },
+  { id: "anglerfish", label: "Anglerfish", src: "/banners/Midnight anglerfish poker avatar-7.png", theme: "Deep night" },
+  { id: "orca", label: "Orca", src: "/banners/Glacier Blue Orca Guardian-8.png", theme: "Ocean navigators" },
+  { id: "dolphin", label: "Dolphin", src: "/banners/Red-Neckerchief Dolphin Racer-9.png", theme: "Reef players" },
+  { id: "pufferfish", label: "Pufferfish", src: "/banners/Golden Pufferfish Scout-10.png", theme: "Reef players" },
 ] as const;
 
 export type AvatarId = (typeof AVATARS)[number]["id"];

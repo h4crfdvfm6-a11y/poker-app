@@ -5,6 +5,7 @@ import { type CSSProperties, useState } from "react";
 import { CARD_BACK_STYLES } from "@/lib/cosmetics";
 import { LOGO_NAME_SRC } from "../../brand-mark";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
+import { FlagMark } from "../../flag-mark";
 import { gbp } from "@/lib/money";
 
 /* Table page building blocks (split out of page.tsx to keep it small): the table
@@ -213,9 +214,10 @@ export const OFC_ROWS = [
 ] as const;
 export type OfcRow = (typeof OFC_ROWS)[number]["id"];
 
-export function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, gameType }: {
+export function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, flagsBySeat, cardBack, gameType }: {
   hand: NonNullable<TableView["hand"]>;
   avatarBySeat: Record<string, string>;
+  flagsBySeat?: Record<string, string>;
   cardBack?: string;
   gameType: string;
   meSeat: number | null;
@@ -259,7 +261,10 @@ export function OfcBoard({ hand, meSeat, busy, submit, avatarBySeat, cardBack, g
             // eslint-disable-next-line @next/next/no-img-element
             <img src={sized(avatar, 128)} alt="" />
           ) : <span aria-hidden="true">{avatarFor(seat.name)}</span>}
-          <b>{seat.name || (own ? "You" : "")}</b>
+          <b>
+            <FlagMark code={flagsBySeat?.[String(seat.seat)]} />
+            {seat.name || (own ? "You" : "")}
+          </b>
           <span>{gbp(seat.stack)}</span>
           {seat.seat === hand.button && <span className="cs-ofc-dealer" aria-label="Dealer">D</span>}
           {acting && <small>{own ? "Your turn" : "Setting"}</small>}

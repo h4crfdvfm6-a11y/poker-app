@@ -20,6 +20,7 @@ import {
 import { AVATAR_GLYPH } from "@/lib/cosmetics";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
 import { StraddleTag } from "./straddle-tag";
+import { FlagMark } from "../../flag-mark";
 import "./table-skin.css";
 import "./table-inputs.css";
 import { LeaveAsk } from "./leave-ask";
@@ -84,9 +85,13 @@ export default function TablePage() {
   const [avatars, setAvatars] = useState<{
     bySeat: Record<string, string>;
     mine: string | null;
+    flagsBySeat: Record<string, string>;
+    myFlag: string | null;
   }>({
     bySeat: {},
     mine: null,
+    flagsBySeat: {},
+    myFlag: null,
   });
   const [now, setNow] = useState(() => Date.now());
   // pre-actions before your turn (like GG): CHECK / FOLD, CHECK, or CALL the amount shown
@@ -222,7 +227,12 @@ export default function TablePage() {
     }).catch(() => null);
     const json = res?.ok ? await res.json().catch(() => null) : null;
     if (json)
-      setAvatars({ bySeat: json.bySeat ?? {}, mine: json.mine ?? null });
+      setAvatars({
+        bySeat: json.bySeat ?? {},
+        mine: json.mine ?? null,
+        flagsBySeat: json.flagsBySeat ?? {},
+        myFlag: json.myFlag ?? null,
+      });
   }, [tableId, isDemo]);
 
   useEffect(() => {
@@ -1192,7 +1202,10 @@ export default function TablePage() {
                 style={clockFor(seat.seat).style}
               >
                 {clockFor(seat.seat).badge}
-                <div className="n">{seat.name}</div>
+                <div className="n">
+                  <FlagMark code={avatars.flagsBySeat[String(seat.seat)]} />
+                  {seat.name}
+                </div>
                 {seat.sittingOut ? (
                   // sitting out: same size box, the words replace the chip count
                   <div className="st out">Sitting out</div>
@@ -1288,7 +1301,15 @@ export default function TablePage() {
               {bountyFor(view.meMemberId) != null ? (
                 <div className="cs-bounty hero">{gbp(bountyFor(view.meMemberId)!)}</div>
               ) : null}
-              <div className="n">{meSeatInfo?.name || "You"}</div>
+              <div className="n">
+                <FlagMark
+                  code={
+                    avatars.myFlag ??
+                    (view.meSeat != null ? avatars.flagsBySeat[String(view.meSeat)] : null)
+                  }
+                />
+                {meSeatInfo?.name || "You"}
+              </div>
               {meSittingOut ? (
                 <div className="st out">Sitting out</div>
               ) : (
@@ -1331,6 +1352,7 @@ export default function TablePage() {
           busy={busy}
           submit={submitOfc}
           avatarBySeat={avatars.bySeat}
+          flagsBySeat={avatars.flagsBySeat}
           cardBack={view.cosmetics?.cardBack}
           gameType={view.table.gameType || "OFC_PINEAPPLE"}
         />

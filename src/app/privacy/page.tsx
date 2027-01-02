@@ -6,13 +6,17 @@ export const metadata: Metadata = { title: "Privacy · Shark Club" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="28 December 2026">
+    <LegalPage title="Privacy" updated="2 January 2027">
       <p>This is the privacy policy for Shark Club – Poker Simulator.</p>
 
       <h2>What we collect</h2>
       <ul>
         <li>What you give us: username, table name, password (stored scrambled), chip requests and reports.</li>
         <li>What the app records: your clubs, chips, hands, results and chosen looks.</li>
+        <li>
+          An optional country flag, only if you pick one. It is off until then. The app never guesses
+          it. Other players can see the flag by your seat.
+        </li>
         <li>Your internet (IP) address, to limit repeated login attempts.</li>
         <li>For club admins who turn on alerts: their phone&apos;s notification address.</li>
         <li>Cookies, only to keep you logged in and limit login attempts.</li>
@@ -23,7 +27,7 @@ export default function PrivacyPage() {
 
       <h2>Who can see it</h2>
       <p>
-        Players see your table name, looks and shown cards. Your club&apos;s admins see your chips and results. Our
+        Players see your table name, looks, chosen flag and shown cards. Your club&apos;s admins see your chips and results. Our
         hosting and database providers store the data for us and must protect it.
       </p>
 

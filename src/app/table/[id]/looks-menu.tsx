@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AVATARS, DECKS, DECK_KEY, FACES, FACE_KEY, sized } from "@/lib/looks";
+import { AVATAR_THEMES, AVATARS, DECKS, DECK_KEY, FACES, FACE_KEY, sized } from "@/lib/looks";
 
 /** Table menu: choose your avatar (everyone sees it). */
 export function AvatarPicker({
@@ -14,26 +14,35 @@ export function AvatarPicker({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {AVATARS.map((a) => (
-        <button
-          key={a.id}
-          type="button"
-          aria-label={a.label}
-          title={a.label}
-          disabled={disabled}
-          onClick={() => onPick(a.id)}
-          className="shrink-0 overflow-hidden rounded-full p-0"
-          style={{
-            width: 40,
-            height: 40,
-            border: current === a.id ? "2px solid #ffd34d" : "2px solid rgba(255,255,255,0.25)",
-            boxShadow: current === a.id ? "0 0 8px rgba(255, 211, 77, 0.7)" : "none",
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={sized(a.src, 128)} alt="" className="h-full w-full object-cover" />
-        </button>
+    <div className="grid gap-2">
+      {AVATAR_THEMES.map((theme) => (
+        <div key={theme}>
+          <p className="pf-theme" style={{ margin: "0.2rem 0", fontSize: "0.8rem" }}>
+            {theme}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {AVATARS.filter((a) => a.theme === theme).map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                aria-label={a.label}
+                title={a.label}
+                disabled={disabled}
+                onClick={() => onPick(a.id)}
+                className="shrink-0 overflow-hidden rounded-full p-0"
+                style={{
+                  width: 40,
+                  height: 40,
+                  border: current === a.id ? "2px solid #ffd34d" : "2px solid rgba(255,255,255,0.25)",
+                  boxShadow: current === a.id ? "0 0 8px rgba(255, 211, 77, 0.7)" : "none",
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sized(a.src, 128)} alt="" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

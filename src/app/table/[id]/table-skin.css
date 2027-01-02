@@ -339,6 +339,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cs-flag {
+  margin-right: 0.2em;
+}
 .cs-plate .st {
   font-size: clamp(11px, 3.3cqw, 16px);
   font-weight: 900;
