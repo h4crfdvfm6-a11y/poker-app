@@ -8,7 +8,7 @@ import { gbp, plainChips } from "@/lib/money";
 import "./mini-table.css";
 
 type Seat = { table_id: string; title: string; format: string };
-type Loaded = MiniView & { id: string; myTables?: Array<{ id: string; yourTurn: boolean }> };
+type Loaded = MiniView & { minimumVpipWarning?: string | null; id: string; myTables?: Array<{ id: string; yourTurn: boolean }> };
 
 const SUIT: Record<string, string> = { c: "♣", d: "♦", h: "♥", s: "♠" };
 
@@ -133,6 +133,7 @@ export function MiniTable({ tables, changed }: { tables: Seat[]; changed: () => 
             ) : null}
             {mini ? <span className="mt-stack">{chips(mini.stack)}</span> : null}
           </Link>
+          {view?.id === id && view.minimumVpipWarning ? <div className="mt-error" role="alert">{view.minimumVpipWarning}</div> : null}
           {error ? <div className="mt-error">{error}</div> : null}
           {mini?.buttons.length ? (
             <div className="mt-buttons">

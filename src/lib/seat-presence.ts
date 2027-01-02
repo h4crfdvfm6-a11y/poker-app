@@ -10,7 +10,7 @@ import { foldLeavingPlayer, getTableView, leaveTable } from "./table-play";
 // generous: a phone that switches app or locks for a minute shouldn't lose its seat
 const AWAY_SECONDS = 180;
 
-export type LeaveReason = "lobby" | "away" | "sitout" | "ended";
+export type LeaveReason = "lobby" | "away" | "sitout" | "ended" | "vpip";
 
 /** Why a player was taken off a table, so their screen can tell them. */
 export async function recordLeave(tableId: string, memberId: string, reason: LeaveReason) {

@@ -175,7 +175,9 @@ export default function TablePage() {
       leftShown.current = json.leftReason;
       const why = String(json.leftReason).split("@")[0];
       setError(
-        why === "away"
+        why === "vpip"
+          ? "You left because your VPIP stayed below this table’s minimum after the warning. Your chips are back in your club balance."
+          : why === "away"
           ? "You were taken off the table because the app was closed or in the background for 3 minutes. Your chips are back in your club balance."
           : why === "sitout"
             ? "You were taken off the table after sitting out for too long. Your chips are back in your club balance."
@@ -923,6 +925,7 @@ export default function TablePage() {
         </div>
       ) : null}
 
+      {view.minimumVpipWarning && !error && !notice ? <div className="cs-toast error" role="alert">{view.minimumVpipWarning}</div> : null}
       {error ? (
         <button
           type="button"
