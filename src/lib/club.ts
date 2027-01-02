@@ -1161,6 +1161,11 @@ export async function listMyTournamentIds(memberId: string) {
 export async function registerForTournament(tournamentId: string, memberId: string) {
   await ensureClubSeeded();
   const tournament = await getTournament(tournamentId);
+  if (tournament.status === "running") {
+    const { enterLate } = await import("./late-entry");
+    await enterLate(tournamentId, memberId);
+    return getTournament(tournamentId);
+  }
   if (tournament.status !== "scheduled") {
     throw new Error("Tournament is not open for registration");
   }
