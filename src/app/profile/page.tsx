@@ -6,30 +6,29 @@ import { AvatarPicker } from "../table/[id]/looks-menu";
 import { FlagMark } from "../flag-mark";
 import { FLAGS } from "@/lib/flags";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
+import { loadProfile, saveAvatar, saveFlag, type ProfileView } from "@/lib/profile-save";
 import "../admin/hub.css";
 import "./profile.css";
 
-type Profile = { tableName: string; avatar: string; flag: string | null };
-
 /** Your profile: avatar, table name and optional flag, as other players see them. */
 export default function ProfilePage() {
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<ProfileView | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const res = await fetch("/api/me/profile", { cache: "no-store" });
-    if (res.status === 401) {
+    const result = await loadProfile();
+    if (result.needLogin) {
       setNeedLogin(true);
       return;
     }
-    const body = (await res.json().catch(() => ({}))) as { profile?: Profile; error?: string };
-    if (!res.ok || !body.profile) {
-      setError(body.error || "Could not load your profile");
+    if (result.error || !result.profile) {
+      setError(result.error || "Could not load your profile");
       return;
     }
-    setProfile(body.profile);
+    setError("");
+    setProfile(result.profile);
   }
 
   useEffect(() => {
@@ -39,29 +38,27 @@ export default function ProfilePage() {
   async function pickAvatar(id: string) {
     setBusy(true);
     setError("");
-    const res = await fetch("/api/me/avatar", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ avatar: id }),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) setError(json.error || "Could not change avatar");
-    await load();
-    setBusy(false);
+    try {
+      const result = await saveAvatar(id);
+      if (result.needLogin) setNeedLogin(true);
+      else if (result.error || !result.profile) setError(result.error || "Could not change avatar");
+      else setProfile(result.profile);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function pickFlag(code: string) {
     setBusy(true);
     setError("");
-    const res = await fetch("/api/me/flag", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ flag: code }),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) setError(json.error || "Could not change flag");
-    await load();
-    setBusy(false);
+    try {
+      const result = await saveFlag(code);
+      if (result.needLogin) setNeedLogin(true);
+      else if (result.error || !result.profile) setError(result.error || "Could not change flag");
+      else setProfile(result.profile);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const shownAvatar = profile
@@ -80,7 +77,14 @@ export default function ProfilePage() {
       {needLogin ? (
         <p className="hub-empty">Log in to see your profile.</p>
       ) : !profile ? (
-        <p className="hub-empty">{error || "Loading…"}</p>
+        <div className="hub-body">
+          <p className="hub-empty">{error || "Loading…"}</p>
+          {error ? (
+            <button type="button" className="hub-download" onClick={() => void load()}>
+              Try again
+            </button>
+          ) : null}
+        </div>
       ) : (
         <div className="hub-body">
           <section className="hub-card pf-preview" aria-label="How other players see you">

@@ -34,6 +34,7 @@ test("a flag is only a code the player chose, never a guess", () => {
     "src/lib/profile.ts",
     "src/app/api/me/flag/route.ts",
     "src/app/profile/page.tsx",
+    "src/lib/profile-save.ts",
   ].map((p) => readFileSync(p, "utf8"));
   for (const src of sources) {
     assert.doesNotMatch(src, /navigator\.language|Accept-Language|timeZone|timezone|geoip|Intl\.Locale/i);
@@ -90,4 +91,47 @@ void test("flag stays off until the player picks one, then shows at the seat", {
   await flags.setFlag(me, null);
   assert.equal(await flags.myFlag(me), null);
   assert.deepEqual(await flags.flagsAtTable("flag_t"), {});
+});
+
+function jsonResponse(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+void test("a dropped profile request returns an error and a later try can succeed", async () => {
+  const { loadProfile, saveAvatar, saveFlag } = await import("./profile-save");
+  const profile = { tableName: "ReefTester", avatar: "orca", flag: "IE" };
+
+  const dropped = (async () => {
+    throw new TypeError("Failed to fetch");
+  }) as typeof fetch;
+  assert.deepEqual(await saveAvatar("orca", dropped), { error: "Could not change avatar" });
+  assert.deepEqual(await saveFlag("IE", dropped), { error: "Could not change flag" });
+  assert.deepEqual(await loadProfile(dropped), { error: "Could not load your profile" });
+
+  let posts = 0;
+  const failReload = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/api/me/profile")) throw new TypeError("Failed to fetch");
+    posts += 1;
+    return jsonResponse(200, url.includes("/flag") ? { flag: "IE" } : { avatar: "orca" });
+  }) as typeof fetch;
+  assert.deepEqual(await saveFlag("IE", failReload), {
+    error: "Saved, but could not refresh your profile. Try again.",
+  });
+  assert.equal(posts, 1);
+
+  const recovered = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/api/me/profile")) return jsonResponse(200, { profile });
+    return jsonResponse(200, { flag: "IE" });
+  }) as typeof fetch;
+  assert.deepEqual(await saveFlag("IE", recovered), { profile });
+  assert.deepEqual(await loadProfile(recovered), { profile });
+
+  const page = readFileSync("src/app/profile/page.tsx", "utf8");
+  assert.match(page, /finally \{\s*setBusy\(false\);/);
+  assert.match(page, /Try again/);
 });
