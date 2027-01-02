@@ -4,6 +4,8 @@ import { sortHoleIds } from "./poker/hand-order";
 import type { HistoryEvent, HistoryKind, StartStack } from "./poker/engine";
 import { summarizePreflop, type PreflopSummary } from "./poker/hand-stats";
 import { summarizeStreets, type StreetSummary } from "./poker/street-stats";
+import { rabbitBoards } from "./poker/rabbit";
+import { readOptions } from "./option-store";
 
 /**
  * Hand history (ClubGG style). Every finished cash hand that is kept in
@@ -33,13 +35,14 @@ export type HistoryStep = {
 export const HISTORY_VERSION = 3;
 
 /** The saved history JSON. `complete` is true only for a hand that has finished (state.result is set). */
-export function historyPayload(state: EngineState): string {
+export function historyPayload(state: EngineState, rabbit?: string[][] | null): string {
   return JSON.stringify({
     v: HISTORY_VERSION,
     complete: Boolean(state.result),
     startStacks: state.startStacks ?? [],
     history: state.history ?? [],
     boards: state.boards?.map((board) => serializeCards(board)),
+    ...(rabbit ? { rabbit } : {}),
   });
 }
 
@@ -97,6 +100,8 @@ export function recordPlayers(tableId: string, state: EngineState, chosen: Set<n
 /** Called by recordHandFees right after the hand_fees row is made. Never throws. */
 export async function recordHand(handFeeId: string, tableId: string, state: EngineState) {
   try {
+    const rabbit = rabbitBoards(state);
+    const saveRabbit = rabbit && (await readOptions("table", tableId).catch(() => null))?.rabbitHunt === true;
     let chosen = new Set<number>();
     try {
       const rows = await sql<{ seat_no: number }>(
@@ -117,7 +122,7 @@ export async function recordHand(handFeeId: string, tableId: string, state: Engi
         state.button ?? 0,
         JSON.stringify(recordPlayers(tableId, state, chosen)),
         JSON.stringify((state.log || []).slice(-60)),
-        historyPayload(state),
+        historyPayload(state, saveRabbit ? rabbit : null),
       ],
     );
   } catch (error) {

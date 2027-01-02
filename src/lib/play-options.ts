@@ -30,6 +30,12 @@ export type OptionKind = "table" | "tournament";
 
 export const TABLE_OPTIONS: readonly OptionDef[] = [
   {
+    key: "rabbitHunt",
+    type: "switch",
+    label: "Rabbit hunt",
+    help: "After a cash hand ends early, players dealt in can see the board that would have come. No hole cards are shown. The next hand starts as usual. Off by default; applies to hands finished while on.",
+  },
+  {
     key: "thinkSeconds",
     type: "number",
     label: "Thinking time (seconds)",
