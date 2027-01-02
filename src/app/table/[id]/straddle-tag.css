@@ -1,0 +1,46 @@
+/* a straight ribbon with a swallow tail, across the top edge of the cards */
+.cs-seat-cards,
+.cs-hero-cards {
+  position: relative;
+}
+.cs-straddle {
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 11px 2px 6px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  background: linear-gradient(#1aa3c4, #0a5c8f);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%);
+  text-shadow: 0 1px 1px rgba(0, 20, 40, 0.6);
+}
+.cs-straddle svg {
+  width: 13px;
+  height: 9px;
+  fill: #bff3ff;
+}
+/* your own: bigger, above the right-hand card, so it never covers a card's number or your bet */
+.cs-hero-cards .cs-straddle {
+  left: calc(100% - 20px);
+  top: -17px;
+  transform: none;
+  font-size: 12px;
+  padding: 3px 13px 3px 8px;
+}
+/* Omaha: a wider hand, so the ribbon can sit over the cards */
+.cs-hero-cards.n4 .cs-straddle,
+.cs-hero-cards.n5 .cs-straddle,
+.cs-hero-cards.n6 .cs-straddle {
+  left: auto;
+  right: -14px;
+  top: -21px;
+}

@@ -104,6 +104,7 @@ export function applyStraddles(state: EngineState, opts: StraddleOptions): Engin
     if (pick) {
       post(pick, straddleAmount);
       recordPost(state, pick, "blind");
+      state.straddles = [pick.seat];
       state.currentBet = straddleAmount;
       state.minRaise = straddleAmount;
       state.acted = [];
@@ -125,6 +126,7 @@ export function applyStraddles(state: EngineState, opts: StraddleOptions): Engin
     amount *= 2;
     post(seat, amount);
     recordPost(state, seat, "blind");
+    state.straddles = [...(state.straddles ?? []), seat.seat];
     log(state, `${seat.name} straddles ${amount}`);
     last = next;
   }

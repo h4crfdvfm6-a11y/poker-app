@@ -74,6 +74,7 @@ export type TableView = {
     boards?: string[][];
     runVote?: { deadline: number; votes: Record<string, 1 | 2 | 3> } | null;
     button: number;
+    straddles?: number[];
     toAct: number | null;
     pot: number;
     currentBet: number;

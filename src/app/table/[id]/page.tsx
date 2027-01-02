@@ -19,6 +19,7 @@ import {
 } from "@/lib/sounds";
 import { AVATAR_GLYPH } from "@/lib/cosmetics";
 import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
+import { StraddleTag } from "./straddle-tag";
 import "./table-skin.css";
 import "./table-inputs.css";
 import { LeaveAsk } from "./leave-ask";
@@ -1183,6 +1184,7 @@ export default function TablePage() {
                         cardBack={view.cosmetics?.cardBack}
                       />
                     ))}
+                  {live && !live.folded && hand?.straddles?.includes(live.seat) ? <StraddleTag /> : null}
                 </div>
               ) : null}
               <div
@@ -1261,6 +1263,7 @@ export default function TablePage() {
                     />
                   </div>
                 ))}
+                {!me.folded && hand?.straddles?.includes(me.seat) ? <StraddleTag /> : null}
               </div>
             ) : null}
             <div

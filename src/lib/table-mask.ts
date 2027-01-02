@@ -107,6 +107,8 @@ export function maskState(state: RuntimeState | null, viewerMemberId: string | n
       ? { deadline: state.runVote.deadline, votes: state.runVote.votes }
       : null,
     button: state.button,
+    /** who straddled this hand, for the tag on their cards */
+    straddles: state.straddles ?? [],
     sb: state.sb,
     bb: state.bb,
     toAct: state.toAct,
