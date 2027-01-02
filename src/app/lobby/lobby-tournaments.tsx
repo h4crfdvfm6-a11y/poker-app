@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { gameTypeLabel, type GameType } from "@/lib/poker/variants";
 import { effectivePayouts, payoutLabel } from "@/lib/payouts";
+import { lateEntryWords, type LateEntry } from "@/lib/late-entry-words";
 import { gbp, plainChips } from "@/lib/money";
 import { START_GRACE_MINUTES, startCountdown, startLabel } from "@/lib/start-time";
 
@@ -30,6 +31,8 @@ export type LobbyTournament = {
   /** starts by itself at this time; empty = the admin presses Start */
   starts_at?: string | null;
   bots_enabled?: boolean;
+  /** joining after the start; empty = this tournament doesn't have it */
+  late?: LateEntry | null;
 };
 
 /** When it starts, in this phone's own time zone, with a countdown on the day. */
@@ -85,6 +88,11 @@ export function LobbyTournaments({
     const json = await res.json().catch(() => ({}));
     setBusy(null);
     if (!res.ok) setError(json.error || "Something went wrong");
+    // joined one that is being played: straight to the table, or the first hands are missed
+    else if (json.tableId) {
+      window.location.href = `/table/${json.tableId}`;
+      return;
+    }
     await onChange();
   }
 
@@ -127,6 +135,9 @@ export function LobbyTournaments({
                 Buy-in {money(t.buy_in)} + {money(t.fee)} · Stack {plainChips(t.starting_stack)}
                 {spin ? " · Prize: buy-in × random multiplier" : ` · Blinds up every ${t.blind_minutes} min`}
               </p>
+              {t.late && !isMine ? (
+                <p className="text-sm text-[var(--gold)]">{lateEntryWords(t.late, playing)}</p>
+              ) : null}
               {t.starts_at && !playing ? <StartsAt at={t.starts_at} needed={t.bots_enabled ? 1 : 2} /> : null}
               {isMine && !playing ? (
                 <p className="mt-1 text-sm text-[var(--gold)]">
@@ -143,6 +154,15 @@ export function LobbyTournaments({
                   <Link href={`/table/${t.table_id}`} className="btn btn-gold !py-2 !text-sm">
                     Go to your table
                   </Link>
+                ) : null}
+                {playing && signedIn && !isMine && t.late?.open ? (
+                  <button
+                    className="btn btn-gold !py-2 !text-sm"
+                    disabled={busy === t.id}
+                    onClick={() => void register(t, "register")}
+                  >
+                    Join now · {money(Number(t.buy_in) + Number(t.fee))}
+                  </button>
                 ) : null}
                 {!playing && signedIn && !isMine ? (
                   <button
