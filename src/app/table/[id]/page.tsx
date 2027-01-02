@@ -22,6 +22,7 @@ import { avatarSrc, defaultAvatar, sized } from "@/lib/looks";
 import { StraddleTag } from "./straddle-tag";
 import "./table-skin.css";
 import "./table-inputs.css";
+import { betAt, betName, betPosition, betSteps } from "@/lib/bet-slider";
 import { LeaveAsk } from "./leave-ask";
 import {
   betPoint,
@@ -775,6 +776,7 @@ export default function TablePage() {
     return Math.min(sizing.max, Math.max(sizing.min, target));
   };
   const canSize = Boolean(sizing && myTurn && !busy);
+  const betLabel = sizing ? betName(raiseValue, sizing.max, allinAction?.amount, sizing.kind) : "RAISE TO";
   const nudge = (dir: 1 | -1) => {
     if (!sizing) return;
     setRaiseTo(
@@ -1427,11 +1429,14 @@ export default function TablePage() {
                 type="range"
                 aria-label="Raise amount"
                 disabled={!canSize}
-                min={sizing?.min ?? 0}
-                max={sizing?.max ?? 0}
-                step={raiseStep}
-                value={raiseValue}
-                onChange={(e) => setRaiseTo(e.target.value)}
+                aria-valuetext={sizing ? `${betLabel} ${raiseValue}` : undefined}
+                min={0}
+                max={sizing ? betSteps(sizing.min, sizing.max, raiseStep) : 0}
+                step={1}
+                value={sizing ? betPosition(raiseValue, sizing.min, sizing.max, raiseStep) : 0}
+                onChange={(e) =>
+                  sizing && setRaiseTo(String(betAt(Number(e.target.value), sizing.min, sizing.max, raiseStep)))
+                }
               />
             </div>
             <button
@@ -1531,8 +1536,8 @@ export default function TablePage() {
                 </button>
               )}
               {/* no separate ALL-IN button (owner: too easy to hit by mistake);
-                  FOLD | CHECK | CALL | RAISE. All-in = raise to the max, or the
-                  RAISE button becomes ALL-IN when that's the only bet left. */}
+                  FOLD | CHECK | CALL | RAISE. The RAISE button becomes ALL-IN with the
+                  slider all the way up, or when that's the only bet left. */}
               {preEligible ? (
                 // not your turn yet: tick CHECK only (never folds)
                 <button
@@ -1608,15 +1613,16 @@ export default function TablePage() {
               ) : (
                 <button
                   type="button"
-                  className="cs-action raise"
+                  className={`cs-action ${betLabel === "ALL-IN" ? "allin" : "raise"}`}
                   disabled={busy || !myTurn || !sizing}
-                  onClick={() => sizing && act(sizing.kind, raiseValue)}
+                  onClick={() => sizing && act(betLabel === "ALL-IN" ? "allin" : sizing.kind, raiseValue)}
                 >
-                  {sizing?.kind === "bet" ? "BET" : "RAISE TO"}
+                  {betLabel}
                   {sizing && myTurn ? (
                     <>
                       <br />
-                      {fmt(raiseValue)}
+                      {/* long amounts a little smaller, so they stay inside the button */}
+                      <span style={fmt(raiseValue).length > 8 ? { fontSize: "0.82em" } : undefined}>{fmt(raiseValue)}</span>
                     </>
                   ) : null}
                 </button>
