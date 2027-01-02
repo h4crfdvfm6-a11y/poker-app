@@ -134,3 +134,29 @@ main.cs-room .cs-corner-info .cs-bbjp-hand {
   font-size: 0.9rem;
   text-decoration: none;
 }
+
+/* Kept outside the controls' grid so the existing slider/action rows never move. */
+.cs-vpip-notice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid #ff586488;
+  border-radius: 10px;
+  background: #0b1018f5;
+  color: #ffb4b6;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.cs-vpip-notice span { flex: 1; }
+.cs-vpip-notice button {
+  flex: 0 0 32px;
+  min-height: 32px;
+  border: 1px solid #ff586488;
+  border-radius: 6px;
+  background: transparent;
+}

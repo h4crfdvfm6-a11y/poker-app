@@ -68,15 +68,30 @@ export async function tablesFull(memberId: string, tableId: string) {
   return !seated.some((t) => t.table_id === tableId) && seated.length >= MAX_TABLES;
 }
 
-/** Tables this player is sitting at, cash or tournament. */
+/** Tables this player is sitting at, cash or tournament. `leaving`: they said leave, and the hand is still going. */
 export async function mySeatedTables(memberId: string) {
-  return sql<{ table_id: string; title: string; format: string }>(
-    `select s.table_id, t.title, coalesce(t.format, 'ring') as format
+  await ensurePresenceSchema();
+  return sql<{ table_id: string; title: string; format: string; leaving: boolean }>(
+    `select s.table_id, t.title, coalesce(t.format, 'ring') as format, s.leave_requested as leaving
      from table_seats s join cash_tables t on t.id = s.table_id
      where s.member_id = $1 and not s.is_bot and t.status = 'open'
      order by t.title`,
     [memberId],
   );
+}
+
+/**
+ * The lobby stops showing a table as soon as the player says leave, so nothing
+ * asks for it any more. This moves its hand on until their chips are back.
+ */
+export async function keepLeavingTablesMoving(tableIds: string[]) {
+  const { enforceActionTimeout } = await import("./action-timeout");
+  for (const id of tableIds) {
+    await processPendingLeaves(id).catch(() => undefined);
+    await enforceActionTimeout(id).catch(() => undefined);
+    await getTableView(id, null, { advance: true, trusted: true }).catch(() => undefined);
+    await processPendingLeaves(id).catch(() => undefined);
+  }
 }
 
 /** Keep the player's other tables moving while they look at one of them. */

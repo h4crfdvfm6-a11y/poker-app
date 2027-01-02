@@ -110,6 +110,7 @@ export function MiniTable({ tables, changed }: { tables: Seat[]; changed: () => 
           {small ? "▴" : "▾"}
         </button>
       </div>
+      {view?.id === id && view.minimumVpipWarning ? <div className="mt-error" role="alert">{view.minimumVpipWarning}</div> : null}
       {small ? null : (
         <>
           <Link href={href} className="mt-felt" aria-label={`Open ${current.title}`}>
@@ -133,7 +134,6 @@ export function MiniTable({ tables, changed }: { tables: Seat[]; changed: () => 
             ) : null}
             {mini ? <span className="mt-stack">{chips(mini.stack)}</span> : null}
           </Link>
-          {view?.id === id && view.minimumVpipWarning ? <div className="mt-error" role="alert">{view.minimumVpipWarning}</div> : null}
           {error ? <div className="mt-error">{error}</div> : null}
           {mini?.buttons.length ? (
             <div className="mt-buttons">

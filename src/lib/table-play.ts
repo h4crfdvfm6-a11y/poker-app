@@ -1131,8 +1131,8 @@ async function maybeRunBots(
 }
 
 async function beginNextHand(tableId: string) {
-  const { enforceMinimumVpip } = await import("./minimum-vpip");
-  await enforceMinimumVpip(tableId);
+  const { enforceMinimumVpip, logMinimumVpipError } = await import("./minimum-vpip");
+  await enforceMinimumVpip(tableId).catch(logMinimumVpipError);
   await maybeAdvanceTournamentBlinds(tableId);
   const table = await getTable(tableId);
   let runtime = await readRuntime(tableId);

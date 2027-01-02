@@ -40,7 +40,26 @@ void test("minimum VPIP warns, then cashes out safely between hands", { timeout:
   await enforceMinimumVpip(table.id); assert.equal(await warn(),null,"sample too small");
   await recordHandFees(table.id,club.DEFAULT_CLUB_ID,hand(10,true));
   await Promise.all(Array.from({length:4},()=>enforceMinimumVpip(table.id)));
+  // Only looking at A while other phones poll B must not start B's grace period.
+  const other = await club.createTable({ title: "Other screen", clubId: club.DEFAULT_CLUB_ID, sb: 1, bb: 2, seats: 6, buyinMin: 100, buyinMax: 500, rakePercent: 0, rakeCapBb: 0, bbjpEnabled: false, isPrivate: false, gameType: "NLH" } as never);
+  await getTableView(other.id, null, { trusted: true });
+  await sql("update table_seats set member_id=$2, display_name=$2, stack=100 where table_id=$1 and seat_no=0", [other.id, ids[1]]);
+  assert.equal(await minimumVpipWarning(other.id, ids[1]!), null);
+  const beforeDelivery = (await sql<{value:string}>("select value from app_settings where key=$1", [minimumVpipKey(table.id)]))[0]!.value;
+  assert.equal(JSON.parse(beforeDelivery)[ids[1]!].at, 0);
+  const realNow = Date.now;
+  Date.now = () => realNow() + 120_000;
+  try { await enforceMinimumVpip(table.id); } finally { Date.now = realNow; }
+  assert.ok((await sql("select 1 from table_seats where table_id=$1 and member_id=$2", [table.id, ids[1]])).length, "unseen warning never removes a player");
+  assert.equal((await sql<{value:string}>("select value from app_settings where key=$1", [minimumVpipKey(table.id)]))[0]!.value, beforeDelivery, "unchanged polls do not alter warning state");
   assert.match((await warn())!,/Your VPIP is 0%/);
+  const delivered = (await sql<{value:string}>("select value from app_settings where key=$1", [minimumVpipKey(table.id)]))[0]!.value;
+  assert.ok(JSON.parse(delivered)[ids[1]!].at > 0, "the player's own response starts their minute");
+  const version = async () => (await sql<{version:string}>("select xmin::text as version from app_settings where key=$1", [minimumVpipKey(table.id)]))[0]!.version;
+  const untouchedVersion = await version();
+  for (let i=0;i<4;i++) { await enforceMinimumVpip(table.id); await warn(); }
+  assert.equal(await version(), untouchedVersion, "unchanged warnings cause no database writes");
+  assert.equal((await sql<{value:string}>("select value from app_settings where key=$1", [minimumVpipKey(table.id)]))[0]!.value, delivered, "polls neither restart grace nor rewrite warnings");
   assert.equal(await minimumVpipWarning(table.id,ids[0]!),null,"compliant player");
   assert.equal(await minimumVpipWarning(table.id,"watcher"),null,"private warning");
   const [sat] = await sql("select 1 from table_seats where table_id=$1 and member_id=$2",[table.id,ids[1]]); assert.ok(sat,"grace period");
@@ -70,6 +89,12 @@ void test("minimum VPIP warns, then cashes out safely between hands", { timeout:
   await sql("update table_seats set is_bot=false where table_id=$1 and seat_no=1",[table.id]);
   await sql("update cash_tables set format='tournament' where id=$1",[table.id]);
   await enforceMinimumVpip(table.id); assert.equal(await warn(),null);
+  // Broken optional state must not block the next hand.
+  await sql("update cash_tables set format='ring' where id=$1", [table.id]);
+  await sql("update app_settings set value='broken-json' where key=$1", [minimumVpipKey(table.id)]);
+  await sql("update table_runtime set state_json='{}',phase='waiting' where table_id=$1", [table.id]);
+  const recovered = await getTableView(table.id, ids[0]!, { trusted: true, advance: true });
+  assert.ok(recovered.hand, "next hand dealt despite corrupt warning state");
   await removeOptions("table",table.id);
   assert.equal((await sql("select 1 from app_settings where key=$1",[minimumVpipKey(table.id)])).length,0);
 });

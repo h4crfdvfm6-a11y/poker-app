@@ -8,7 +8,7 @@ import {
 } from "@/lib/club";
 import { after } from "next/server";
 import { runDueTournaments } from "@/lib/tournament-autostart";
-import { mySeatedTables } from "@/lib/seat-presence";
+import { keepLeavingTablesMoving, mySeatedTables } from "@/lib/seat-presence";
 import { getPlayerId, isAdmin } from "@/lib/session";
 import { tidyStalledTables } from "@/lib/stalled-tables";
 import { sql } from "@/lib/db";
@@ -59,6 +59,10 @@ export async function GET() {
   }
   const seated = await seatedByTable(tables.map((t) => t.id));
   const options = await readManyOptions("table", tables.map((t) => t.id)).catch(() => null);
+  const seatedAt = playerId ? await mySeatedTables(playerId).catch(() => []) : [];
+  // said leave during a hand: gone from the lobby now, the chips follow when the hand ends
+  const leaving = seatedAt.filter((t) => t.leaving);
+  if (leaving.length) after(() => keepLeavingTablesMoving(leaving.map((t) => t.table_id)).catch(() => undefined));
   const role = String((me as { role?: string } | null)?.role ?? "");
   const canAdmin =
     (clubId === DEFAULT_CLUB_ID && (await isAdmin())) || role === "owner" || role === "manager";
@@ -98,6 +102,7 @@ export async function GET() {
     },
     me,
     myTournamentIds,
-    myTables: playerId ? await mySeatedTables(playerId).catch(() => []) : [],
+    myTables: seatedAt.filter((t) => !t.leaving),
+    leavingTables: leaving,
   });
 }
